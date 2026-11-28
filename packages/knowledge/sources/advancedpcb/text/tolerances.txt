@@ -1,0 +1,190 @@
+Back
+Tools
+Trace Width Calculator
+Get a Quote
+PCB Artist Software
+Free DFM Filecheck
+View All Tools
+Solutions
+Quick-Turn Prototypes
+Advanced Technology PCBs
+Standard Technology PCBs
+Rigid PCBs
+Flex & Rigid-Flex
+Prototype Assembly
+Global Services
+Design Services
+DFM Verification
+View All Solutions
+Resources
+Manufacturing Capabilities
+Certifications
+Laminates
+Stackup Guides
+Tolerances
+Finishes
+Online Specials
+PCB Glossary
+Blog
+Company
+About Us
+Quality Assurance
+Careers
+Markets Served
+Why Choose AdvancedPCB?
+Engineering Student Sponsorships
+FAQs
+View All Company
+Contact Us
+Regional Sales Contacts
+Facilities
+Where to Buy
+View All Contact Us
+Get a Quote
+Contact AdvancedPCB
+Login
+1-800-979-4722
+Search
+Suggested term
+Get a Quote
+Login
+1-800-979-4722
+Home
+/
+PCB Design and Manufacturing Resources
+/
+Tolerances
+# Tolerances
+### Assure Proper Manufacturing of Your Printed Circuit Boards
+AdvancedPCB provides you below with the required in-house tolerance guidelines to ensure quality manufacturing of your printed circuit boards. Adhering to these tolerances will allow for proper manufacturing of your PCBs. Within these parameters, there is enough variation to allow us to manufacture the board and then also for it to work properly in your application. If you have any questions or want to discuss unique requirements, please call 1-800-979-4722 to contact us.
+##### Inner Layer Clearances
+We require a minimum of 0.010" inner layer clearance.
+##### Copper to Edge of Printed Circuit Board
+Minimum of 0.010" (outer layers) and 0.015" for inner layers (0.020" preferred for inner layers). For scoring, minimum of .015 for outer layers and .020 for inner layers.
+##### Pad Size/Annular Ring
+Pad size should be at least + 0.010" over finished hole size for vias and + 0.014" over finished hole size for component holes. This means the annular ring (radius of the pad) should be at least .005" for vias and a minimum of 0.007" for component holes.
+##### Hole Size
++/- 0.005" Standard Spec (applies to holes up to .250", larger holes will be routed, see Rout tolerances below)
++/- 0.005" Custom Spec
++/- 0.003" Custom Spec upon request 1 oz and 2 oz finished copper weight and 3 oz finished copper weight (when starting with 2 oz foil) only.
+If your hole tolerances are zero (see below), then AdvancedPCB will assume that you are OK with our default hole tolerance. Our default hole tolerance is listed above.
+##### Example: Customer Drill Chart with Zero Hole Tolerance
+Our minimum finished hole size; 0.004". Call your salesperson if you required a finished hole size less than 0.004".
+##### Printed Circuit Board Thickness:
+Thickness tolerances may vary 10% (min.+/- 0.005")
+##### Minimum Board Thickness
+Thickness | Default | File Review Req |
+2-Layer | .020" | .010" |
+4-Layer | .020" | .015" |
+6-Layer | .031" | .025" |
+8-Layer | .047" | .031" |
+10-Layer | .062" | .040" |
+##### PCB Inner Layer Thickness
+Tolerances do not apply to the inner layers of prototypes.
+##### Rout (Board Outline and Internal Cutouts)
+The Outer Layer Tolerances on Standard Spec defined boards is +/- 0.010"
+(+/- 0.005" available for Custom Spec upon request)
+Note: We rout to your board size using the center of the board outline on your mask layer.
+##### Copper Trace Width/Spacing
+Copper spacing is the minimum air gap between any two adjacent copper features. Trace width is the minimum width of a copper feature, usually traces.
+Requirements: A premium is charged for trace width/spacing less than .007".
+(We can process .004" for 1 oz. CU. finished (outer layers) and .5 oz. CU finished (inner layers).
+For 1 oz. finished copper weight (inner layers), the minimum trace width/space is 0.003"
+For 2 oz. finished copper weight (inner & outer), the minimum trace width/space is 0.005"
+For 3 oz. finished copper weight (inner & outer), the minimum trace width/space is 0.009"
+For 4 oz. finished copper weight (inner & outer), the minimum trace width/space is 0.010"
+Note: AdvancedPCB does not offer weights such as 1.5 or 2.5 ounce finished on standard and custom spec orders.
+##### Trace Width/Air Gap
+The greater of +/- 20% or +/- 0.002"
+##### Soldermask Swell
+This is the expansion of mask relief over pad area. Our minimum is 0.005" over pad dimension or 0.0025" each side.
+AdvancedPCB will modify files to meet the minimum dimension.
+##### Slot Width
+Minimum 0.031" in width. For smaller width, call your salesperson for pricing and turntime.
+##### Tab Rout Spacing
+Please allow 0.100" spacing between your individual pcbs for tab rout spacing. When scoring there should be no spacing between boards.
+##### Silkscreen (Legend)
+0.005" minimum line width.
+##### Controlled Impedance Tolerance
+The standard is +/-10% or +/- 5 Ohms (for anything less than 50 Ohms).
+FAQs for PCB Tolerances
+How tight can PCB manufacturing tolerances be?
+PCB manufacturers can achieve tighter tolerances for many advanced designs, but achievable limits depend on the specific feature, materials, copper thickness, board construction, and manufacturing process. The tightest available capability should not automatically be used as a design rule. Providing reasonable manufacturing margin generally improves yield, repeatability, cost, and lead time.
+What are standard PCB tolerances?
+PCB tolerances define the acceptable variation between the dimensions specified in a PCB design and the finished circuit board. There is no single standard tolerance that applies to every PCB feature. Typical tolerances vary by feature, material, board thickness, manufacturing process, technology, and required IPC performance class.
+What are typical PCB hole size tolerances?
+Finished plated through-hole tolerances commonly fall around ±0.003 to ±0.004 in. (±0.076 to ±0.102 mm), although actual capabilities vary by manufacturer and board construction. Designers should normally specify the required finished hole diameter and allow the PCB manufacturer to select the appropriate drill size to account for plating.
+What is the typical PCB thickness tolerance?
+PCB thickness tolerance depends on materials, copper weights, layer count, stackup, and fabrication processes. A finished thickness tolerance of approximately ±10% is common for many commercial PCB constructions, but tighter or different tolerances may be available. Critical thickness requirements should always be specified on the fabrication drawing and confirmed with the PCB manufacturer.
+What PCB tolerances should be specified on a fabrication drawing?
+A PCB fabrication drawing should identify tolerances for features that are critical to function or assembly. These may include board dimensions, critical cutouts, finished hole sizes and locations, PCB thickness, controlled impedance, plating requirements, and bow and twist. The drawing should also identify applicable materials and IPC performance requirements. Critical tolerances should be reviewed with the PCB manufacturer before production.
+## We value your privacy
+We use cookies to enhance your browsing experience, serve personalized content, and analyze traffic to better serve your needs. By clicking "Accept All" you consent to our use of cookies. Read more in the privacy policy
+Customize
+Accept All
+Contact us
+Get In Touch Today
+CMMC Certified
+ISO 9001:2015
+MIL-PRF-31032
+ITAR Registered
+All Certifications
+linkedIn
+youtube
+#### Locations
+Aurora, CO (Headquarters) -
+21101 E. 32nd Pkwy.
+Aurora,
+CO
+80011
+- Phone: (303)-576-6610
+Santa Clara, CA -
+3495 De La Cruz Blvd
+Santa Clara,
+CA
+95054
+- Phone: (408)-727-6442
+Chandler, AZ -
+6615 W. Boston St.
+Chandler,
+AZ
+85226
+- Phone: (800)-678-0233
+Anaheim, CA -
+250 E. Emerson Ave
+Orange,
+CA
+92865
+- Phone: (714)-921-0860
+Maple Grove, MN -
+8860 Zachary Ln.
+Maple Grove,
+MN
+55369
+- Phone: (763)-424-3788
+Orange County, CA -
+1900 Petra Lane
+Placentia,
+CA
+92870
+- Phone: (714)-993-0270
+Free DFM Filecheck
+About Us
+Trace Width Calculator
+Get a Quote
+Facilities
+Quality Assurance
+Pricing
+PCB Artist Software
+My AdvancedPCB
+Blog
+Flex & Rigid-Flex
+1-800-979-4722
+Privacy Policy
+ITAR Compliance
+Warranty
+Terms & Conditions
+Cookie Settings
+&copy; Copyright 2026
+AdvancedPCB All rights reserved.
+Scroll to Top

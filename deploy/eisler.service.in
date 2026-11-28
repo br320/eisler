@@ -1,0 +1,32 @@
+# Eisler user unit. install.sh fills in the @...@ fields and writes ~/.config/systemd/user/eisler.service.
+# Edit this template and run install.sh again, not the installed file.
+[Unit]
+Description=Eisler PCB design agent
+After=network-online.target
+# A start that keeps failing (KiCad missing, bad config) stops after five tries instead of looping for ever.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+WorkingDirectory=@REPO@
+EnvironmentFile=%h/.config/eisler/eisler.env
+Environment=PATH=@NODE_BIN@:/usr/local/bin:/usr/bin:/bin
+# The mark kill-stray-kicad.sh recognises this unit's KiCad processes by; everything the server starts inherits it.
+Environment=EISLER_UNIT=%n
+ExecStart=@NODE@ packages/app/dist/main.js serve
+Restart=on-failure
+RestartSec=5
+# SIGTERM goes to the server only, which finishes the commit it is making; what is left in the unit's control
+# group after 90 s is killed.
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=90
+# KiCad from Flatpak is not in the unit's control group (flatpak run moves it into a scope of its own), so the
+# kill above does not reach it. This runs after every stop, crash or kill, before the next start.
+ExecStopPost=@REPO@/deploy/kill-stray-kicad.sh
+# About 60 % / 80 % of this host's memory. KiCad from Flatpak runs in its own scope and is not counted here.
+MemoryHigh=@MEMORY_HIGH@
+MemoryMax=@MEMORY_MAX@
+
+[Install]
+WantedBy=default.target

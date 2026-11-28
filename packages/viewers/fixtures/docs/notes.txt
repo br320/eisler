@@ -1,0 +1,10 @@
+Routing plan — pic_programmer
+
+1. Power first: +12 V input to U3 (7805) and U4 (LT1373), 0.8 mm tracks.
+2. Switching node of U4 kept short; L1, D10 and C3 form the hot loop.
+3. Programming signals from J1 through U2 to the sockets, 0.4 mm.
+4. Ground pour on the bottom layer, stitched near every decoupling capacitor.
+
+Open points
+- Confirm the clearance between P2 and the 40-pin ZIF socket lever.
+- R12/R13 could move closer to U2.

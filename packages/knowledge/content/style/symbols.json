@@ -1,0 +1,224 @@
+[
+  {
+    "id": "sym.pin-grid",
+    "appliesTo": "symbol",
+    "statement": "Every pin's connection point lies on the 100 mil grid: in KiCad both coordinates of each pin `(at x y)` are multiples of 2.54 mm.",
+    "check": {
+      "kind": "multiple-of",
+      "property": "symbol.pin.position",
+      "value": 2.54,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad 10 defaults and stock-library practice, adopted as the house value"
+  },
+  {
+    "id": "sym.pin-length",
+    "appliesTo": "symbol",
+    "exempt": [
+      "power-symbol"
+    ],
+    "statement": "Pin length is 2.54 mm (100 mil) when every pin number has one or two characters, 5.08 mm for three or four characters, 7.62 mm beyond that; one length per symbol.",
+    "check": {
+      "kind": "one-of",
+      "property": "symbol.pin.length",
+      "value": [
+        2.54,
+        5.08,
+        7.62
+      ],
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad's 100 mil pin grid; the length steps keep pin numbers clear of the body. A power symbol's single pin has length 0 and is exempt"
+  },
+  {
+    "id": "sym.text-size",
+    "appliesTo": "symbol",
+    "statement": "Pin names, pin numbers and property text are 50 mil (1.27 mm) high.",
+    "check": {
+      "kind": "equals",
+      "property": "symbol.text.size",
+      "value": 1.27,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad 10 defaults and stock-library practice, adopted as the house value"
+  },
+  {
+    "id": "sym.body-stroke",
+    "appliesTo": "symbol",
+    "exempt": [
+      "power-symbol"
+    ],
+    "statement": "Body outlines and symbol graphics are drawn 0.254 mm (10 mil) wide.",
+    "check": {
+      "kind": "equals",
+      "property": "symbol.body.stroke-width",
+      "value": 0.254,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad 10 defaults and stock-library practice, adopted as the house value"
+  },
+  {
+    "id": "sym.body-grid",
+    "appliesTo": "symbol",
+    "exempt": [
+      "power-symbol"
+    ],
+    "statement": "Body outline corners lie on the 50 mil grid (multiples of 1.27 mm) so pins meet the outline exactly.",
+    "check": {
+      "kind": "multiple-of",
+      "property": "symbol.body.corner",
+      "value": 1.27,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad 10 defaults and stock-library practice, adopted as the house value"
+  },
+  {
+    "id": "sym.pin-type",
+    "appliesTo": "symbol",
+    "statement": "Every pin has an electrical type taken from the datasheet; `unspecified` is not used.",
+    "check": {
+      "kind": "one-of",
+      "property": "symbol.pin.electrical-type",
+      "value": [
+        "input",
+        "output",
+        "bidirectional",
+        "tri_state",
+        "passive",
+        "free",
+        "power_in",
+        "power_out",
+        "open_collector",
+        "open_emitter",
+        "no_connect"
+      ]
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "ERC depends on pin types; Eisler practice"
+  },
+  {
+    "id": "sym.pin-number-unique",
+    "appliesTo": "symbol",
+    "statement": "Pin numbers are unique within a symbol and equal the datasheet's pin or ball designators exactly (including an exposed pad, e.g. `EP` or the datasheet's number for it).",
+    "check": {
+      "kind": "equals",
+      "property": "symbol.pin.number.duplicates",
+      "value": 0
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Eisler practice; symbol-pin to footprint-pad agreement is checked by verification"
+  },
+  {
+    "id": "sym.pin-sides",
+    "appliesTo": "symbol",
+    "statement": "Inputs and control pins on the left, outputs on the right, positive supplies at the top, grounds and negative supplies at the bottom; pins are grouped by function, not by package order.",
+    "source": {
+      "document": "iec-61082"
+    },
+    "provenance": "internal",
+    "basis": "Signal flow left to right and potentials top to bottom as commonly practised under IEC 61082; the standard was not read"
+  },
+  {
+    "id": "sym.pin-names",
+    "appliesTo": "symbol",
+    "statement": "Pin names are the datasheet's names; active-low names use KiCad's overbar form `~{NAME}`; alternate functions are separated by `/`.",
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Eisler practice"
+  },
+  {
+    "id": "sym.multi-unit",
+    "appliesTo": "symbol",
+    "statement": "A part with repeated independent functions (gates, op-amps, FET halves) is split into one unit per function plus one power unit; a part with more than about 40 pins is split by function group.",
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Eisler practice"
+  },
+  {
+    "id": "sym.power-pins-visible",
+    "appliesTo": "symbol",
+    "exempt": [
+      "power-symbol"
+    ],
+    "statement": "Power pins are visible and typed `power_in` / `power_out`; hidden power pins are not used.",
+    "check": {
+      "kind": "equals",
+      "property": "symbol.pin.hidden-power",
+      "value": 0
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Eisler practice; hidden pins make implicit connections. A power symbol's own pin is the one permitted hidden power pin"
+  },
+  {
+    "id": "sym.origin",
+    "appliesTo": "symbol",
+    "exempt": [
+      "power-symbol"
+    ],
+    "statement": "The symbol origin (0,0) is the centre of the body: the bounding-box centre of the body graphics lies within 1.27 mm of the origin on both axes (the slack lets pins stay on the 2.54 mm grid when the body is an odd number of grid units wide).",
+    "check": {
+      "kind": "max",
+      "property": "symbol.body.center-offset",
+      "value": 1.27,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad stock-library practice, adopted as the house rule. A power symbol's origin is its pin and is exempt"
+  },
+  {
+    "id": "sym.two-terminal-orientation",
+    "appliesTo": "symbol",
+    "statement": "Two-terminal symbols have their pins on one axis through the origin: resistors, capacitors, inductors, fuses and ferrites are drawn vertical with pin 1 at the top; diodes and LEDs are drawn horizontal with the cathode (pin 1, named K) on the left and the anode (pin 2, named A) on the right; a polarised capacitor has its positive terminal (pin 1) at the top.",
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "House convention matching KiCad stock symbols and the footprint zero-orientation rule fp.zero-orientation-polarity (pad 1 = cathode / positive)"
+  },
+  {
+    "id": "sym.fields",
+    "appliesTo": "symbol",
+    "statement": "`Reference` and `Value` are visible and placed outside the body (reference above or to the right, value below it); `Footprint`, `Datasheet` and `Description` are hidden; a power symbol shows only its `Value`.",
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad stock-library practice, adopted as the house rule"
+  }
+]

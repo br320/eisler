@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Operates the installed Eisler service. Every subcommand works over SSH without a terminal.
+#
+#   eislerctl start | stop | restart
+#   eislerctl status                     systemd state, listening addresses, server health
+#   eislerctl logs [-f]                  the service's journal (last 200 lines, or follow)
+#   eislerctl url                        the links that open the UI — they carry the access token
+#   eislerctl doctor                     the environment checks of "eisler doctor"
+#   eislerctl update [--prebuilt <dir>]  git pull, rebuild, restart, check
+#   eislerctl uninstall                  stop and remove the service; data and token stay
+set -euo pipefail
+# shellcheck source=deploy/lib.sh
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib.sh"
+
+usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+need_node() {
+	NODE="$(find_node)" || die "node >= $MIN_NODE_MAJOR not found (run deploy/install.sh)"
+	[[ -f "$MAIN_JS" ]] || die "$MAIN_JS is missing: Eisler is not built (run deploy/install.sh)"
+	load_env
+}
+
+status() {
+	local state port
+	state="$(systemctl --user is-active "$UNIT_NAME" 2>/dev/null || true)"
+	echo "service:   ${state:-unknown} ($(systemctl --user is-enabled "$UNIT_NAME" 2>/dev/null || echo "not installed"))$(systemctl --user show "$UNIT_NAME" -p ActiveEnterTimestamp --value 2>/dev/null | sed 's/^\(..*\)$/, since \1/')"
+	echo "linger:    $(loginctl show-user "$LOGIN_USER" -p Linger --value 2>/dev/null || echo unknown) (yes = starts at boot without a login)"
+	need_node
+	port="$(config_port)"
+	echo "listening: $(ss -ltnH "sport = :$port" | awk '{ print $4 }' | tr '\n' ' ')"
+	echo "health:    $(curl -s --max-time 20 -H "Authorization: Bearer ${EISLER_TOKEN:-}" "http://127.0.0.1:$port/api/health" || echo "no answer on 127.0.0.1:$port")"
+	echo "urls:      $(bare_urls | tr '\n' ' ')(with the token: eislerctl url)"
+	[[ "$state" == active ]]
+}
+
+# The Tailscale address again under this node's MagicDNS name, when the tailnet has one.
+magic_dns_url() {
+	command -v tailscale >/dev/null 2>&1 || return 0
+	local name address
+	name="$(tailscale status --json 2>/dev/null | "$NODE" -e '
+		let text = "";
+		process.stdin.on("data", (chunk) => (text += chunk)).on("end", () => {
+			try { console.log((JSON.parse(text).Self?.DNSName ?? "").replace(/\.$/, "")); } catch { /* Tailscale is not running */ }
+		});')"
+	address="$(tailscale ip -4 2>/dev/null | head -n 1)"
+	[[ -n "$name" && -n "$address" ]] || return 0
+	eisler url | grep -F "//$address:" | sed "s|//$address:|//$name:|" || true
+}
+
+update() {
+	local install_args=(--restart) prebuilt
+	if [[ "${1:-}" == --prebuilt ]]; then
+		[[ $# -ge 2 ]] || die "--prebuilt needs a directory"
+		# Resolved here, against the caller's directory, and checked before anything is pulled or built.
+		prebuilt="$(readlink -f -- "$2")"
+		[[ -f "$prebuilt/index.html" ]] || die "--prebuilt $prebuilt has no index.html: copy packages/web/dist-static from a host that built it"
+		install_args+=(--prebuilt "$prebuilt")
+	elif (($# > 0)); then
+		die "unknown option \"$1\" for update"
+	fi
+	cd "$REPO"
+	if git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null 2>&1; then
+		git pull --ff-only
+	else
+		echo "This checkout has no upstream branch: nothing pulled, rebuilding what is here."
+	fi
+	exec "$DEPLOY_DIR/install.sh" "${install_args[@]}"
+}
+
+uninstall() {
+	systemctl --user disable --now "$UNIT_NAME" 2>/dev/null || true
+	rm -f "$UNIT_FILE" "$RUNNING_STAMP"
+	systemctl --user daemon-reload
+	systemctl --user reset-failed "$UNIT_NAME" 2>/dev/null || true
+	if [[ "$(readlink -f "$HOME/.local/bin/eislerctl" 2>/dev/null || true)" == "$DEPLOY_DIR/eislerctl" ]]; then rm -f "$HOME/.local/bin/eislerctl"; fi
+	load_env
+	echo "The Eisler service is stopped and removed. Left in place:"
+	echo "  data    $(workspace_dir)"
+	echo "  token   $ENV_FILE"
+	echo "  code    $REPO"
+	echo "deploy/install.sh brings the service back with the same data and token."
+}
+
+command="${1:-}"
+shift || true
+case "$command" in
+	start | stop | restart)
+		[[ -f "$UNIT_FILE" ]] || die "the service is not installed (run deploy/install.sh)"
+		[[ "$command" == stop ]] || systemctl --user reset-failed "$UNIT_NAME" 2>/dev/null || true
+		systemctl --user "$command" "$UNIT_NAME"
+		if [[ "$command" != stop ]]; then
+			need_node
+			build_fingerprint >"$RUNNING_STAMP"
+			wait_for_server 120 || die "the service did not come up (eislerctl logs)"
+			echo "Eisler is running: $(bare_urls | tr '\n' ' ')"
+		fi
+		;;
+	status) status ;;
+	logs)
+		if [[ "${1:-}" == -f ]]; then exec journalctl --user -u "$UNIT_NAME" --no-pager -f -n 50; fi
+		exec journalctl --user -u "$UNIT_NAME" --no-pager -n 200
+		;;
+	url)
+		need_node
+		eisler url
+		magic_dns_url
+		;;
+	doctor)
+		need_node
+		eisler doctor
+		;;
+	update) update "$@" ;;
+	uninstall) uninstall ;;
+	-h | --help | help | "")
+		usage
+		[[ -n "$command" ]] || exit 2
+		;;
+	*)
+		echo "eislerctl: unknown command \"$command\"" >&2
+		usage >&2
+		exit 2
+		;;
+esac

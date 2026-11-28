@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Runs KiCad 10's kicad-cli on another machine over SSH. See README.md in this directory. UNTESTED on a real Pi.
+set -euo pipefail
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/remote.sh"
+remote_exec bin/kicad-cli "$@"

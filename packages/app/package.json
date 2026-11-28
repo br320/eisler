@@ -1,0 +1,44 @@
+{
+  "name": "@eisler/app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.7.0",
+    "@eisler/contracts": "*",
+    "@eisler/harness": "*",
+    "@eisler/kicad-core": "*",
+    "@eisler/kicad-lib": "*",
+    "@eisler/kicad-pcb": "*",
+    "@eisler/kicad-runner": "*",
+    "@eisler/kicad-sch": "*",
+    "@eisler/knowledge": "*",
+    "@eisler/parts": "*",
+    "@eisler/report": "*",
+    "@eisler/server": "*",
+    "@eisler/sim": "*",
+    "@eisler/store": "*",
+    "@eisler/verification": "*",
+    "@eisler/viewers": "*",
+    "@eisler/web": "*"
+  },
+  "bin": {
+    "eisler": "./dist/main.js"
+  },
+  "files": [
+    "dist",
+    "examples"
+  ]
+}

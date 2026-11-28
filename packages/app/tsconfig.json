@@ -1,0 +1,60 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../contracts"
+    },
+    {
+      "path": "../kicad-core"
+    },
+    {
+      "path": "../kicad-runner"
+    },
+    {
+      "path": "../store"
+    },
+    {
+      "path": "../knowledge"
+    },
+    {
+      "path": "../harness"
+    },
+    {
+      "path": "../kicad-lib"
+    },
+    {
+      "path": "../parts"
+    },
+    {
+      "path": "../sim"
+    },
+    {
+      "path": "../server"
+    },
+    {
+      "path": "../viewers"
+    },
+    {
+      "path": "../report"
+    },
+    {
+      "path": "../kicad-sch"
+    },
+    {
+      "path": "../kicad-pcb"
+    },
+    {
+      "path": "../verification"
+    },
+    {
+      "path": "../web"
+    }
+  ]
+}

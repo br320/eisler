@@ -1,0 +1,31 @@
+# Sources (generated from `sources.json` by `npm run sources:import`; edit `sources.json`, not this file)
+
+Every document a knowledge rule cites, whether a copy is held, and how it was obtained. A rule may be
+`verified` only when its source is `obtained` and its quotation occurs in the saved copy (a test checks this).
+
+| Id | Title | Status | Retrieved | How obtained / why not | Used for |
+|---|---|---|---|---|---|
+| `advancedpcb-tolerances` | AdvancedPCB — Tolerances | **obtained** | 2026-11-27 | direct HTTP GET with curl (default client, no special headers) on 2026-11-27; HTTP 200; raw HTML saved | fab profile: design guidelines (trace, annular ring, edge, mask, slot, silkscreen) |
+| `advancedpcb-capabilities` | AdvancedPCB — Manufacturing Capabilities (six facilities × Standard / Advanced / Development) | **obtained** | 2026-11-27 | direct HTTP GET with curl (default client, no special headers) on 2026-11-27; HTTP 200; raw HTML saved | fab profile: Standard-column limits per facility |
+| `advancedpcb-stackups` | AdvancedPCB — PCB Stackup Resources | **obtained** | 2026-11-27 | direct HTTP GET with curl (default client, no special headers) on 2026-11-27; HTTP 200; raw HTML saved | fab profile: finished thickness options, prepreg thickness guide (the standard stackup drawings are images and were not read) |
+| `advancedpcb-finishes` | AdvancedPCB — PCB Finishes | **obtained** | 2026-11-27 | direct HTTP GET with curl (default client, no special headers) on 2026-11-27; HTTP 200; raw HTML saved | fab profile: available surface finishes |
+| `octopart-style-guide` | Octopart CAD Model Style Guide (not used) | **not-read** | 2026-11-27 | HTTP 403 Forbidden to every automated fetch on 2026-11-27 (planner; builder's WebFetch; builder's plain curl). No copy is held, nothing from it was read, and access controls were not circumvented. | Nothing. It was the first choice for the library style; the owner replaced it with the documented house style on 2026-11-27 (REQUIREMENTS §3). No rule cites it; the entry records why. |
+| `iec-60617` | IEC 60617 — Graphical symbols for diagrams | **not-read** | — | Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so. | symbol shapes (rectangular resistor etc.), written from common practice |
+| `iec-60062` | IEC 60062 — Marking codes for resistors and capacitors (RKM value code, tolerance letters) | **not-read** | — | Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so. | value and tolerance codes of the part-number scheme (PLAN §5.2) |
+| `iec-61082` | IEC 61082-1 — Preparation of documents used in electrotechnology | **not-read** | — | Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so. | schematic drawing conventions (signal flow, power up / ground down) |
+| `ipc-7351` | IPC-7351B — Generic requirements for surface mount design and land pattern standard | **not-read** | — | Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so. | footprint conventions of the house style (courtyard, zero-orientation, origin), written from common practice |
+| `ipc-2221` | IPC-2221 — Generic standard on printed board design | **not-read** | — | Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so. | trace current formula and clearance guidance in design/, quoted from common engineering use |
+| `ipc-2152` | IPC-2152 — Standard for determining current-carrying capacity in printed board design | **not-read** | — | Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so. | named as the better reference for trace current; not used numerically |
+| `usb-type-c` | USB Type-C Cable and Connector Specification / USB Power Delivery Specification (USB-IF) | **not-read** | — | Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so. | design/usb-c-pd.md, written from common engineering knowledge; USB-IF documents were not opened by the builder |
+| `kicad-10-install` | KiCad 10.0.5 installation: demo projects and `.kicad_pro` / `.kicad_dru` files | **obtained** | 2026-11-27 | Read in place from the Flatpak install on the dev host (`$KICAD_APP/demos/…`); files are not copied here. The rendered rule file is tested against `bin/kicad-cli pcb drc`. | custom-rule (.kicad_dru) syntax and project rule keys |
+| `eisler-internal` | Eisler internal engineering practice | **internal** | — | Written by the builder from general engineering practice. No external document; each rule's `basis` says where the convention comes from. | the library house style, internal rules, checklists, design guidance, prompts |
+
+## Files
+
+| Id | URL | Raw file | Extracted text | Bytes | SHA-256 |
+|---|---|---|---|---|---|
+| `advancedpcb-tolerances` | https://www.advancedpcb.com/en-us/resources/tolerances/ | advancedpcb/tolerances.html | advancedpcb/text/tolerances.txt | 71427 | `fa6bbe27aaab5dc768957df5780c81213ede7aa94c3dceb4b7b2e01693cc2406` |
+| `advancedpcb-capabilities` | https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/ | advancedpcb/manufacturing-capabilities.html | advancedpcb/text/manufacturing-capabilities.txt | 378998 | `b770e5870139376f5593391bf578b28bbda567ea621c3af1f0dbb5634718be2d` |
+| `advancedpcb-stackups` | https://www.advancedpcb.com/en-us/resources/stackups/ | advancedpcb/stackups.html | advancedpcb/text/stackups.txt | 92106 | `fb0e41cd1e3ccb4d5721e4086e0349d57f227b72650f896b497aa0e67774636f` |
+| `advancedpcb-finishes` | https://www.advancedpcb.com/en-us/resources/pcb-finishes/ | advancedpcb/pcb-finishes.html | advancedpcb/text/pcb-finishes.txt | 69833 | `e3139871751806aaa9dbda3ed3bdada92de33c2a002ac1592d42429782deb50f` |
+| `octopart-style-guide` | https://octopart.com/documentation/style-guide | — | — | — | — |

@@ -1,0 +1,4 @@
+{"id":"D-0001","kind":"decision","stageKey":"concept:usb-pd","title":"Four-switch buck-boost for the output stage","author":{"role":"generator"}}
+{"id":"D-0002","kind":"assumption","stageKey":"intake","title":"5 A requires an e-marked cable","author":{"role":"generator"}}
+{"id":"D-0003","kind":"exclusion","stageKey":"schematic","title":"J1 pin 1 is intentionally unconnected","supersedes":null}
+{"id":"D-0004","kind":"human","stageKey":"gate","title":"Owner prefers the smaller inductor","supersedes":"D-0001"}

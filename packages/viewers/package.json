@@ -1,0 +1,49 @@
+{
+  "name": "@eisler/viewers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./viewers.css": "./dist/viewers.css"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "dev": "vite --open",
+    "build": "vite build && tsc -b",
+    "typecheck": "tsc -b && tsc -p tsconfig.dev.json",
+    "test": "vitest run",
+    "check:gallery": "node dev/check-gallery.mjs",
+    "vendor": "node scripts/vendor-pcb-stackup.mjs"
+  },
+  "dependencies": {
+    "@eisler/contracts": "*",
+    "marked": "^18.3.0",
+    "mermaid": "^12.4.0",
+    "pcb-stackup": "^4.2.8",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "happy-dom": "^21.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^7.3.8"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

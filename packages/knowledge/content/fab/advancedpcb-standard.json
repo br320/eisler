@@ -1,0 +1,690 @@
+{
+  "id": "advancedpcb-standard",
+  "fab": "AdvancedPCB",
+  "tier": "Standard",
+  "retrievedAt": "2026-11-27",
+  "selectionPolicy": "Values come from the fab's Tolerances page (its stated design guidelines) and the Standard column of its Manufacturing Capabilities page, which lists six facilities separately. Where the facilities differ, or the two pages differ, the most conservative value is used, because the facility that will build a board is not known. Each rule's `basis` records the choice. One exception: mask.swell uses the Tolerances page's 0.0025 in per side although one facility (Maple Grove) lists 0.004 in, because the fab enlarges mask openings to its own minimum and a larger design value would only remove mask web. Naming the facility would relax several minimums.",
+  "rules": [
+    {
+      "id": "trace.outer-1oz.min-width",
+      "description": "Minimum outer-layer trace width on 1 oz base copper, Standard tier.",
+      "valueIn": 0.0055,
+      "valueMm": 0.1397,
+      "kicad": "minTrackWidth",
+      "basis": "Most conservative Standard-column value of the six facilities (the facility that will build the board is not known); the quoted row is the facility that sets it. Santa Clara, Chandler and Anaheim print 0.0055; Orange County and Aurora 0.005; Maple Grove 0.004. The Tolerances page says 0.004\" can be processed at 1 oz finished; the larger value is used.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility SantaClaraCA, column Standard",
+        "quote": "SantaClaraCA | Outer Layer Width - 1 oz. Cu. Base | 0.0055 | 0.004 | 0.003"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "trace.outer-1oz.min-space",
+      "description": "Minimum outer-layer copper spacing (trace to trace) on 1 oz base copper, Standard tier.",
+      "valueIn": 0.006,
+      "valueMm": 0.1524,
+      "kicad": "minClearance",
+      "basis": "Most conservative Standard-column value of the six facilities (the facility that will build the board is not known); the quoted row is the facility that sets it. Other facilities print 0.0055 or 0.005. KiCad has one board-wide clearance, so the outer-layer value (the larger) also governs inner layers.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility OrangeCountyCA, column Standard",
+        "quote": "OrangeCountyCA | Outer Layer Space - Trace to Trace - 1 oz. Cu. Base | 0.006 | 0.0055 | 0.005"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "trace.inner-1oz.min-width",
+      "description": "Minimum inner-layer trace width on 1 oz copper, Standard tier.",
+      "valueIn": 0.0045,
+      "valueMm": 0.1143,
+      "basis": "Most conservative Standard-column value of the six facilities (the facility that will build the board is not known); the quoted row is the facility that sets it. Not mapped: the outer-layer minimum is larger and is applied to all layers.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility SantaClaraCA, column Standard",
+        "quote": "SantaClaraCA | Inner Layer Width - 1 oz. Cu | 0.0045 | 0.0035 | 0.003"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "trace.inner-1oz.min-space",
+      "description": "Minimum inner-layer copper spacing on 1 oz copper, Standard tier.",
+      "valueIn": 0.005,
+      "valueMm": 0.127,
+      "basis": "Most conservative Standard-column value of the six facilities (the facility that will build the board is not known); the quoted row is the facility that sets it. Not mapped: the outer-layer minimum is larger.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility OrangeCountyCA, column Standard",
+        "quote": "OrangeCountyCA | Inner Layer Space - Trace to Trace - 1 oz. Cu | 0.005 | 0.004 | 0.0035"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "trace.outer-2oz.min-width",
+      "description": "Minimum outer-layer trace width on 2 oz base copper, Standard tier.",
+      "valueIn": 0.007,
+      "valueMm": 0.1778,
+      "basis": "Santa Clara row; not compared across facilities. Use when a board is specified with 2 oz copper.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility SantaClaraCA, column Standard",
+        "quote": "SantaClaraCA | Outer Layer Width - 2 oz. Cu. Base | 0.007 | 0.0055 | 0.004"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "trace.process-limit-1oz",
+      "description": "Smallest trace width / spacing the fab says it can process at 1 oz finished outer and 0.5 oz finished inner copper.",
+      "valueIn": 0.004,
+      "valueMm": 0.1016,
+      "basis": "Information only. The profile's minimum is the larger per-facility Standard value.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Copper Trace Width/Spacing",
+        "quote": "We can process .004\" for 1 oz. CU. finished (outer layers) and .5 oz. CU finished (inner layers)."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "trace.premium-threshold",
+      "description": "Trace width / spacing below this is charged a premium; prefer at or above it when the design allows.",
+      "valueIn": 0.007,
+      "valueMm": 0.1778,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Copper Trace Width/Spacing",
+        "quote": "A premium is charged for trace width/spacing less than .007\"."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "trace.min-2oz",
+      "description": "Minimum trace width / space at 2 oz finished copper (inner and outer).",
+      "valueIn": 0.005,
+      "valueMm": 0.127,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Copper Trace Width/Spacing",
+        "quote": "For 2 oz. finished copper weight (inner & outer), the minimum trace width/space is 0.005\""
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "trace.min-3oz",
+      "description": "Minimum trace width / space at 3 oz finished copper (inner and outer).",
+      "valueIn": 0.009,
+      "valueMm": 0.2286,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Copper Trace Width/Spacing",
+        "quote": "For 3 oz. finished copper weight (inner & outer), the minimum trace width/space is 0.009\""
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "trace.min-4oz",
+      "description": "Minimum trace width / space at 4 oz finished copper (inner and outer).",
+      "valueIn": 0.01,
+      "valueMm": 0.254,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Copper Trace Width/Spacing",
+        "quote": "For 4 oz. finished copper weight (inner & outer), the minimum trace width/space is 0.010\""
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "trace.width-tolerance",
+      "description": "Finished trace width and air gap tolerance.",
+      "valueText": "the greater of ±20 % or ±0.002\"",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Trace Width/Air Gap",
+        "quote": "The greater of +/- 20% or +/- 0.002\""
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "copper.weights-not-offered",
+      "description": "Finished copper weights that cannot be ordered.",
+      "valueText": "1.5 oz and 2.5 oz finished copper are not offered",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Copper Trace Width/Spacing",
+        "quote": "AdvancedPCB does not offer weights such as 1.5 or 2.5 ounce finished on standard and custom spec orders."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "plane.inner-clearance",
+      "description": "Minimum inner-layer clearance (plane anti-pad / copper clearance on inner layers).",
+      "valueIn": 0.01,
+      "valueMm": 0.254,
+      "basis": "The page does not say between which features; read as plane clearance around holes. Not mapped to a KiCad constraint; a critic should check plane anti-pads against it.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Inner Layer Clearances",
+        "quote": "We require a minimum of 0.010\" inner layer clearance."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "edge.copper-inner",
+      "description": "Minimum copper to board edge on inner layers.",
+      "valueIn": 0.015,
+      "valueMm": 0.381,
+      "kicad": "copperToEdge",
+      "basis": "KiCad has one board-wide copper-to-edge clearance; the inner-layer value (larger than the 0.010\" outer value) is used for every layer.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Copper to Edge of Printed Circuit Board",
+        "quote": "Minimum of 0.010\" (outer layers) and 0.015\" for inner layers (0.020\" preferred for inner layers)."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "edge.copper-outer",
+      "description": "Minimum copper to board edge on outer layers.",
+      "valueIn": 0.01,
+      "valueMm": 0.254,
+      "basis": "Not mapped; see edge.copper-inner. Capabilities page agrees (Minimum Copper spacing To Board Edge 0.01, every facility, Standard).",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Copper to Edge of Printed Circuit Board",
+        "quote": "Minimum of 0.010\" (outer layers)"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "edge.copper-inner-preferred",
+      "description": "Preferred copper to board edge on inner layers.",
+      "valueIn": 0.02,
+      "valueMm": 0.508,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Copper to Edge of Printed Circuit Board",
+        "quote": "(0.020\" preferred for inner layers)"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "edge.copper-scored",
+      "description": "Copper to a scored (V-cut) edge: outer / inner layers.",
+      "valueText": "0.015\" outer, 0.020\" inner",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Copper to Edge of Printed Circuit Board",
+        "quote": "For scoring, minimum of .015 for outer layers and .020 for inner layers."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "edge.hole",
+      "description": "Minimum hole to board edge, Standard tier.",
+      "valueIn": 0.01,
+      "valueMm": 0.254,
+      "basis": "Same value at every facility.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility SantaClaraCA, column Standard",
+        "quote": "SantaClaraCA | Minimum hole spacing To Board Edge | 0.01 | 0.008 | 0.005"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "panel.tab-rout-spacing",
+      "description": "Spacing to leave between boards for tab routing.",
+      "valueIn": 0.1,
+      "valueMm": 2.54,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Tab Rout Spacing",
+        "quote": "Please allow 0.100\" spacing between your individual pcbs for tab rout spacing."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "outline.rout-tolerance",
+      "description": "Board outline and internal cutout routing tolerance, standard spec.",
+      "valueIn": 0.01,
+      "valueMm": 0.254,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Rout (Board Outline and Internal Cutouts)",
+        "quote": "The Outer Layer Tolerances on Standard Spec defined boards is +/- 0.010\""
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "via.min-drill",
+      "description": "Smallest mechanically drilled plated via hole, Standard tier (also limited by hole.aspect-ratio).",
+      "valueIn": 0.006,
+      "valueMm": 0.1524,
+      "kicad": "minViaDrill",
+      "basis": "Most conservative Standard-column value of the six facilities (the facility that will build the board is not known); the quoted row is the facility that sets it. Other facilities print 0.0059 (Maple Grove 0.0043). The Tolerances page gives a 0.004\" minimum finished hole; the larger value is used.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility AuroraCO, column Standard",
+        "quote": "AuroraCO | Smallest Mechanical PTH - Via (aspect ratio driven) | 0.006 | 0.004 |"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "hole.aspect-ratio",
+      "description": "Maximum plated-through-hole aspect ratio (board thickness : drilled diameter), Standard tier.",
+      "valueRatio": 10,
+      "valueText": "10:1",
+      "basis": "10:1 at every facility, for both drill ranges listed. A 1.6 mm board therefore needs holes of at least 0.16 mm.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility SantaClaraCA, column Standard",
+        "quote": "SantaClaraCA | Aspect Ratio - Plated Through Holes - > .020\" drilled | 10:1 | 12:1 | 14:1"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "hole.component-min",
+      "description": "Smallest plated component hole, Standard tier.",
+      "valueIn": 0.018,
+      "valueMm": 0.4572,
+      "kicad": "minThroughHole",
+      "basis": "Most conservative Standard-column value of the six facilities (the facility that will build the board is not known); the quoted row is the facility that sets it. Other facilities print 0.015.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility OrangeCountyCA, column Standard",
+        "quote": "OrangeCountyCA | Smallest PTH - Component | 0.018 | 0.012 |"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "hole.min-finished",
+      "description": "Smallest finished hole the fab quotes on its Tolerances page.",
+      "valueIn": 0.004,
+      "valueMm": 0.1016,
+      "basis": "Information only: smaller than every facility's Standard via drill, so via.min-drill governs.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Hole Size",
+        "quote": "Our minimum finished hole size; 0.004\"."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "hole.tolerance",
+      "description": "Finished hole size tolerance, standard spec.",
+      "valueIn": 0.005,
+      "valueMm": 0.127,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Hole Size",
+        "quote": "+/- 0.005\" Standard Spec (applies to holes up to .250\", larger holes will be routed, see Rout tolerances below)"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "hole.routed-above",
+      "description": "Holes larger than this are routed, not drilled, and take the rout tolerance.",
+      "valueIn": 0.25,
+      "valueMm": 6.35,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Hole Size",
+        "quote": "applies to holes up to .250\", larger holes will be routed"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "annular.via",
+      "description": "Minimum annular ring of a via.",
+      "valueIn": 0.005,
+      "valueMm": 0.127,
+      "kicad": "minAnnularRing",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Pad Size/Annular Ring",
+        "quote": "This means the annular ring (radius of the pad) should be at least .005\" for vias and a minimum of 0.007\" for component holes."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "annular.component-hole",
+      "description": "Minimum annular ring of a component (through-hole pad) hole.",
+      "valueIn": 0.007,
+      "valueMm": 0.1778,
+      "kicad": "minPadAnnularRing",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Pad Size/Annular Ring",
+        "quote": "a minimum of 0.007\" for component holes"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "pad.over-hole.via",
+      "description": "A via pad must be at least this much larger than the finished hole.",
+      "valueIn": 0.01,
+      "valueMm": 0.254,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Pad Size/Annular Ring",
+        "quote": "Pad size should be at least + 0.010\" over finished hole size for vias and + 0.014\" over finished hole size for component holes."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "pad.over-hole.component",
+      "description": "A component-hole pad must be at least this much larger than the finished hole.",
+      "valueIn": 0.014,
+      "valueMm": 0.3556,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Pad Size/Annular Ring",
+        "quote": "+ 0.014\" over finished hole size for component holes"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "pad.no-breakout-allowance",
+      "description": "Pad diameter over drill needed to guarantee no breakout, Standard tier (largest across facilities).",
+      "valueIn": 0.017,
+      "valueMm": 0.4318,
+      "basis": "Guidance, not a minimum: the Tolerances page states the required annular ring. Other facilities print +.010 to +.015. Use it where breakout must be excluded.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility AnaheimCA, column Standard",
+        "quote": "AnaheimCA | Drill/Pad Size - No Break Out - Thru drill. | nominal +.017 | nominal + .015 |"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "via.min-diameter",
+      "description": "Minimum via pad diameter: smallest via drill plus the required pad-over-hole allowance.",
+      "valueIn": 0.016,
+      "valueMm": 0.4064,
+      "kicad": "minViaDiameter",
+      "derivedFrom": [
+        "via.min-drill",
+        "pad.over-hole.via"
+      ],
+      "source": {
+        "document": "eisler-internal",
+        "locator": "derived: via.min-drill + pad.over-hole.via = 0.006\" + 0.010\""
+      },
+      "provenance": "internal"
+    },
+    {
+      "id": "hole.to-copper",
+      "description": "Minimum distance from a plated hole's drill to copper of another net, Standard tier.",
+      "valueIn": 0.01,
+      "valueMm": 0.254,
+      "kicad": "minHoleClearance",
+      "basis": "Most conservative Standard-column value of the six facilities (the facility that will build the board is not known); the quoted row is the facility that sets it. Orange County prints 0.008, Maple Grove 0.007.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility SantaClaraCA, column Standard",
+        "quote": "SantaClaraCA | Minimum Drill to Copper for PTH | 0.01 | 0.008 | 0.006"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "hole.to-hole",
+      "description": "Minimum hole edge to hole edge for plated holes, Standard tier.",
+      "valueIn": 0.015,
+      "valueMm": 0.381,
+      "kicad": "minHoleToHole",
+      "basis": "Most conservative Standard-column value of the six facilities (the facility that will build the board is not known); the quoted row is the facility that sets it. Other facilities print 0.012 or 0.010.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility OrangeCountyCA, column Standard",
+        "quote": "OrangeCountyCA | Minimum hole to hole edge for PTH | 0.015 | 0.008 | 0.007"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "slot.min-width",
+      "description": "Minimum routed slot width.",
+      "valueIn": 0.031,
+      "valueMm": 0.7874,
+      "kicad": "minSlotWidth",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Slot Width",
+        "quote": "Minimum 0.031\" in width."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "via.max-tented",
+      "description": "Largest via that can be tented with solder mask, Standard tier.",
+      "valueIn": 0.014,
+      "valueMm": 0.3556,
+      "basis": "Most conservative Standard-column value of the six facilities (the facility that will build the board is not known); the quoted row is the facility that sets it. Other facilities print 0.016 or 0.018.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility OrangeCountyCA, column Standard",
+        "quote": "OrangeCountyCA | Maximum Tented Via | 0.014 | 0.016 | 0.018"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "mask.swell",
+      "description": "Solder mask expansion per side over a pad. The fab enlarges smaller openings itself.",
+      "valueIn": 0.0025,
+      "valueMm": 0.0635,
+      "kicad": "solderMaskExpansion",
+      "basis": "Per-side value. The Capabilities page lists 'Solder Mask Clearance to Pad' 0.002–0.004 per facility; the Tolerances page is the fab's stated design guideline and it adjusts files to its minimum.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Soldermask Swell",
+        "quote": "Our minimum is 0.005\" over pad dimension or 0.0025\" each side."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "mask.web",
+      "description": "Minimum solder mask web between pads (over laminate), Standard tier.",
+      "valueIn": 0.004,
+      "valueMm": 0.1016,
+      "kicad": "minSolderMaskWeb",
+      "basis": "Most conservative Standard-column value of the six facilities (the facility that will build the board is not known); the quoted row is the facility that sets it. Orange County prints 0.0035; the rest 0.004.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility SantaClaraCA, column Standard",
+        "quote": "SantaClaraCA | Solder Mask Web width over laminate (i.e. between pads) | 0.004 | 0.003 | 0.002"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "silk.min-line",
+      "description": "Minimum silkscreen line width.",
+      "valueIn": 0.005,
+      "valueMm": 0.127,
+      "kicad": "minSilkLineWidth",
+      "basis": "Agrees with the largest Standard value of the Capabilities row 'Minimum Silkscreen line width / height (white only)' (Aurora 0.005; others 3.5–4 mils).",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Silkscreen (Legend)",
+        "quote": "0.005\" minimum line width."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "silk.min-height",
+      "description": "Minimum silkscreen text height (white ink), Standard tier.",
+      "valueIn": 0.02,
+      "valueMm": 0.508,
+      "kicad": "minSilkTextHeight",
+      "basis": "The page prints a range, 15-20 mils; the upper end is used.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility SantaClaraCA, column Standard",
+        "quote": "SantaClaraCA | Minimum Silkscreen line width / height (white only) | 4 mils / 15-20 mils | 3 mils /15-20 mils |"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "silk.standard",
+      "description": "Standard (preferred) silkscreen line width and text height.",
+      "valueText": "line 6 mils, height 25–30 mils (other facilities: 5 mils / 25–30 mils)",
+      "basis": "Preferred values, not minimums; use them unless space forces smaller.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility MapleGroveMN, column Standard",
+        "quote": "MapleGroveMN | Standard Silkscreen line width / height | 6 mils / 25-30 mils | |"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "board.thickness-tolerance",
+      "description": "Finished board thickness tolerance.",
+      "valueText": "±10 %, at least ±0.005\"",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Printed Circuit Board Thickness:",
+        "quote": "Thickness tolerances may vary 10% (min.+/- 0.005\")"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "board.min-thickness.2-layer",
+      "description": "Default minimum board thickness, 2-layer.",
+      "valueIn": 0.02,
+      "valueMm": 0.508,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Minimum Board Thickness",
+        "quote": "2-Layer | .020\" | .010\" |"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "board.min-thickness.4-layer",
+      "description": "Default minimum board thickness, 4-layer.",
+      "valueIn": 0.02,
+      "valueMm": 0.508,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Minimum Board Thickness",
+        "quote": "4-Layer | .020\" | .015\" |"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "board.min-thickness.6-layer",
+      "description": "Default minimum board thickness, 6-layer.",
+      "valueIn": 0.031,
+      "valueMm": 0.7874,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Minimum Board Thickness",
+        "quote": "6-Layer | .031\" | .025\" |"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "board.thickness-options.4-layer",
+      "description": "Finished thicknesses offered for 4-layer boards.",
+      "valueText": "0.020\", 0.031\", 0.040\", 0.047\", 0.062\", 0.093\", 0.125\"; max board 16\" × 22\"",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/stackups/",
+        "locator": "table of final thickness options of multilayer boards",
+        "quote": "4-Layer | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | 16\" x 22\" |"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "board.thickness-options.6-layer",
+      "description": "Finished thicknesses offered for 6-layer boards.",
+      "valueText": "0.031\", 0.040\", 0.047\", 0.062\", 0.093\", 0.125\"; max board 16\" × 22\"",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/stackups/",
+        "locator": "table of final thickness options of multilayer boards",
+        "quote": "6-Layer | X | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | 16\" x 22\" |"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "stackup.foil-1oz",
+      "description": "Thickness the fab uses for 1 oz copper foil in its stackup example.",
+      "valueIn": 0.00135,
+      "valueMm": 0.0343,
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/stackups/",
+        "locator": "Example (stackup thickness calculation)",
+        "quote": "Layer 1 | Foil: 1 oz foil thickness 0.00135” | 0.00135” |"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "stackup.dielectric-tolerance",
+      "description": "Tolerance applied to dielectric thicknesses supplied with an order.",
+      "valueText": "±10 % minimum",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/stackups/",
+        "locator": "Thickness guide, footnote **",
+        "quote": "The dielectric thickness requirements supplied with an order will be interpreted with a minimum, 10% tolerance."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "stackup.custom-inner-copper",
+      "description": "Inner-layer copper weights selectable for a custom (controlled dielectric) stackup.",
+      "valueText": "0.5, 1 or 2 oz inner copper",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/stackups/",
+        "locator": "Advanced PCBs: Multi-layer Stackups",
+        "quote": "You may select ½, 1 or 2 ounce inner layer copper foil for your printed circuit board."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "impedance.tolerance",
+      "description": "Controlled impedance tolerance, standard.",
+      "valueText": "±10 %, or ±5 Ω below 50 Ω",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+        "locator": "Controlled Impedance Tolerance",
+        "quote": "The standard is +/-10% or +/- 5 Ohms (for anything less than 50 Ohms)."
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "finish.options",
+      "description": "Surface finishes the fab lists.",
+      "valueText": "HASL, lead-free HASL, ENIG, immersion silver, OSP, immersion tin, electrolytic nickel-gold. Which are offered at the Standard tier is not stated.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/pcb-finishes/",
+        "locator": "Advanced PCBs Board Finishes (comparison table header)",
+        "quote": "| HASL | HASL Lead-Free | Electroless Nickel Gold-ENIG | Immersion Silver - IAg | Organic Solderable Coating- OSP | Immersion Tin - Isn | Electrolytic Nickel Gold-NiAU |"
+      },
+      "provenance": "verified"
+    }
+  ],
+  "kicad": {
+    "minTrackWidth": 0.1397,
+    "minClearance": 0.1524,
+    "copperToEdge": 0.381,
+    "minViaDrill": 0.1524,
+    "minThroughHole": 0.4572,
+    "minAnnularRing": 0.127,
+    "minPadAnnularRing": 0.1778,
+    "minViaDiameter": 0.4064,
+    "minHoleClearance": 0.254,
+    "minHoleToHole": 0.381,
+    "minSlotWidth": 0.7874,
+    "solderMaskExpansion": 0.0635,
+    "minSolderMaskWeb": 0.1016,
+    "minSilkLineWidth": 0.127,
+    "minSilkTextHeight": 0.508
+  },
+  "stackups": [],
+  "openQuestions": [
+    "Which facility builds prototype orders? The profile takes the worst Standard value across all six; a named facility would relax trace width (0.0055\" → as low as 0.004\"), spacing, hole-to-hole and component-hole minimums.",
+    "Standard stackups: the stackup page shows the standard 4/6/8/10-layer constructions only as images, so dielectric thicknesses and prepreg styles per layer count were not read. `stackups` is empty; `pcb.stackup` can check internal consistency only.",
+    "Is the 0.010\" 'inner layer clearance' a plane anti-pad clearance, a copper-to-copper clearance, or both?",
+    "Which surface finishes, solder mask colours and copper weights are available at the Standard tier without a custom quote?",
+    "Standard drill sizes (does the fab drill to a finished-size table or to any size?), and whether hole sizes in the drill file are taken as finished sizes.",
+    "Panel limits and minimum board size for small boards, and whether tab-routed panels of sub-25 mm boards are accepted at the Standard tier.",
+    "Are the Tolerances-page values (e.g. 0.004\" trace at 1 oz) valid at every facility at the Standard tier? They are smaller than several facilities' Standard column."
+  ]
+}

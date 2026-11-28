@@ -1,0 +1,621 @@
+import { mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import {
+	ConversationIdle,
+	GenerationTask,
+	Harness,
+	LiveDoc,
+	MemoryStorage,
+	createRegistry,
+	defineExtension,
+	hook,
+	hookTask,
+} from "@earendil-works/pi-durable";
+import type { AgentChange, Conversation, ConversationId, EntryRecord, LiveState, Observation, Storage, TaskId, ToolRegistration } from "@earendil-works/pi-durable";
+import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
+import { libraryPaths } from "@eisler/contracts";
+import type {
+	AgentIdentity,
+	AgentLive,
+	AgentRole,
+	AnyAgentDelegate,
+	AnyEislerTool,
+	EscalationResolution,
+	Feedback,
+	GateDecision,
+	NewFeedback,
+	ProjectPaths,
+	RunEvent,
+	RunState,
+	StageId,
+	StageState,
+	TranscriptItem,
+} from "@eisler/contracts";
+import { rolePrompt } from "@eisler/knowledge";
+import { PROJECT_GITIGNORE, openVersionStore, writeJson } from "@eisler/store";
+import { defaultToolPolicy, toPiTool } from "./adapter.js";
+import type { ToolContextResolver } from "./adapter.js";
+import { createBuiltinTools } from "./builtin-tools.js";
+import { createHarnessChecks } from "./checks.js";
+import { toDelegateTool } from "./delegates.js";
+import { EislerAgentDoc, EscalationSignal, GateSignal, RunDoc } from "./docs.js";
+import type { RunDocState } from "./docs.js";
+import { createGateTasks, stageCostUsd } from "./gate-task.js";
+import { LiveTracker } from "./live.js";
+import { createFeedback, describeFeedback, updateFeedback } from "./project-files.js";
+import { createRunTask } from "./run-task.js";
+import type { QueuedStage, RunTaskInput } from "./run-task.js";
+import { HARNESS_IDENTITY, agentDoc, identityOf, isoTime, runDoc } from "./runtime.js";
+import type { ProjectContext } from "./runtime.js";
+import { createStageTask } from "./stage-task.js";
+import { DEFAULT_STAGES, owningStage } from "./stages.js";
+import type { HarnessOptions } from "./types.js";
+
+const ctx = BACKGROUND_CONTEXT;
+const ACTIVE_RUN: readonly RunState["status"][] = ["running", "awaiting-gate", "awaiting-human"];
+
+export const RUN_STATE_FILE = "run-state.json";
+
+/** The contract view of the run document: the same data without the harness's own bookkeeping. */
+export function toRunState(doc: Readonly<RunDocState>, slug: string, fallbackTime: string): RunState {
+	const { runTaskId: _task, escalationCount: _count, pending: _pending, ...state } = JSON.parse(JSON.stringify(doc)) as RunDocState;
+	return { ...state, project: state.project === "" ? slug : state.project, updatedAt: state.updatedAt === "" ? fallbackTime : state.updatedAt };
+}
+
+interface ContentPart {
+	readonly type?: string;
+	readonly text?: string;
+	readonly thinking?: string;
+	readonly name?: string;
+	readonly arguments?: unknown;
+}
+
+function contentText(content: unknown): string {
+	if (typeof content === "string") return content;
+	if (!Array.isArray(content)) return "";
+	return (content as readonly ContentPart[])
+		.map((part) => (part.type === "text" ? (part.text ?? "") : part.type === "toolCall" ? `[tool call ${part.name} ${JSON.stringify(part.arguments)}]` : part.type === "image" ? "[image]" : ""))
+		.filter((text) => text !== "")
+		.join("\n");
+}
+
+/** The entry as text. An assistant entry also says what the model reasoned and whether the answer was cut off. */
+function entryText(entry: EntryRecord): Omit<TranscriptItem, "entryId"> {
+	const message = entry.model?.[0];
+	if (message === undefined) return { role: "system", text: entry.kind };
+	const at = typeof message.timestamp === "number" ? { at: isoTime(message.timestamp) } : {};
+	if (message.role === "user") return { role: "user", text: contentText(message.content), ...at };
+	if (message.role === "assistant") {
+		const thinking = (message.content as readonly ContentPart[])
+			.filter((part) => part.type === "thinking" && (part.thinking ?? "") !== "")
+			.map((part) => part.thinking)
+			.join("\n\n");
+		return {
+			role: "assistant",
+			text: contentText(message.content),
+			...at,
+			...(thinking === "" ? {} : { thinking }),
+			...(message.stopReason === "aborted" ? { interrupted: true } : {}),
+			...(message.stopReason === "error" ? { error: message.errorMessage ?? "The model request failed" } : {}),
+		};
+	}
+	if (message.role === "toolResult") return { role: "tool", text: contentText(message.content), tool: { name: message.toolName, isError: message.isError }, ...at };
+	return { role: "system", text: contentText((message as { content?: unknown }).content) || entry.kind };
+}
+
+/** One opened project: its pi durable harness, the tasks and tools bound to its paths, and its event stream. */
+export class ProjectRuntime {
+	readonly #context: ProjectContext;
+	readonly #harness: Harness;
+	readonly #root: Conversation;
+	readonly #runTask: ReturnType<typeof createRunTask>;
+	readonly #listeners: Set<(event: RunEvent) => void>;
+	#latest: Readonly<RunDocState>;
+	#emitted = new Map<string, string>();
+	#emittedRun = "";
+	#flushScheduled = false;
+	#writes: Promise<void> = Promise.resolve();
+	#observation: Observation<Readonly<RunDocState>> | undefined;
+	readonly #activity = new Map<number, { readonly role: AgentRole; readonly stageKey: string; readonly tracker: LiveTracker; detach(): void }>();
+	#stateChangedAt = 0;
+	#closed = false;
+
+	private constructor(context: ProjectContext, harness: Harness, root: Conversation, runTask: ReturnType<typeof createRunTask>, listeners: Set<(event: RunEvent) => void>, latest: Readonly<RunDocState>) {
+		this.#context = context;
+		this.#harness = harness;
+		this.#root = root;
+		this.#runTask = runTask;
+		this.#listeners = listeners;
+		this.#latest = latest;
+	}
+
+	static async open(options: HarnessOptions, project: ProjectPaths, listeners: Set<(event: RunEvent) => void>): Promise<ProjectRuntime> {
+		const stages = options.stages ?? DEFAULT_STAGES;
+		const policy = options.toolPolicy ?? defaultToolPolicy;
+		const now = options.now ?? Date.now;
+		const report = (kind: string, message: string): void => {
+			try {
+				options.onReport?.({ kind, message });
+			} catch {
+				// A reporting callback must never break the run.
+			}
+		};
+		const emit = (event: RunEvent): void => {
+			for (const listener of listeners) {
+				try {
+					listener(event);
+				} catch (error) {
+					report("listener-error", (error as Error).message);
+				}
+			}
+		};
+		const versions = openVersionStore(project.root, { gitignore: [...PROJECT_GITIGNORE] });
+		const domainTools = new Map<string, AnyEislerTool>();
+		const delegates = new Map<string, AnyAgentDelegate>();
+		for (const pkg of options.toolPackages) {
+			for (const tool of pkg.tools) domainTools.set(tool.name, tool);
+			for (const delegate of pkg.delegates ?? []) delegates.set(delegate.name, delegate);
+		}
+		const tools = new Map<string, ToolRegistration>();
+		const extensions: ProjectContext["extensions"] = {};
+		let builtinRoles: (name: string) => readonly AgentRole[] = () => [];
+
+		const context: ProjectContext = {
+			options,
+			project,
+			library: libraryPaths(options.workspace),
+			stages,
+			checks: new Map([...createHarnessChecks(stages), ...options.checks].map((check) => [check.id, check])),
+			versions,
+			limits: { ...options.limits, criticAttempts: options.limits?.criticAttempts ?? 2, generatorContinues: options.limits?.generatorContinues ?? 2 },
+			delegates,
+			now,
+			iso: () => isoTime(now()),
+			emit,
+			report,
+			requirement: (stage) => {
+				const requirement = stages.find((s) => s.stage === stage);
+				if (requirement === undefined) throw new Error(`The stage table has no stage "${stage}"`);
+				return requirement;
+			},
+			modelOf: (role) => `${options.roles[role].model.provider}/${options.roles[role].model.modelId}`,
+			agentChange: (role, stage, only) => {
+				const config = options.roles[role];
+				if (config === undefined) throw new Error(`No model is configured for role "${role}"`);
+				const names =
+					only ??
+					[...tools.keys()].filter((name) => {
+						const domain = domainTools.get(name);
+						if (domain !== undefined) return policy(role, stage, domain);
+						return delegates.has(name) ? role === "generator" : builtinRoles(name).includes(role);
+					});
+				const selected: ToolRegistration[] = [];
+				for (const name of names) {
+					const tool = tools.get(name);
+					if (tool === undefined) report("unknown-tool", `Role ${role} was to be offered tool "${name}", which is not registered`);
+					else selected.push(tool);
+				}
+				const { workflow, domain, generator } = extensions;
+				if (workflow === undefined || domain === undefined || generator === undefined) throw new Error("Extensions are not assembled yet");
+				const change: AgentChange = {
+					model: config.model,
+					thinkingLevel: config.thinkingLevel ?? null,
+					maxTurns: config.maxTurns ?? null,
+					tools: selected,
+					extensions: role === "generator" ? [workflow, domain, generator] : [workflow, domain],
+					instructions: rolePrompt(role),
+					compaction:
+						role === "generator"
+							? { enabled: true, keepRecentTokens: 40_000, ...(options.limits?.compactionModelOverrides ? { modelOverrides: options.limits.compactionModelOverrides } : {}) }
+							: null,
+				};
+				return change;
+			},
+			tools,
+			commitRepository: (message, author: AgentIdentity = HARNESS_IDENTITY) => versions.commit({ message, author }),
+			extensions,
+		};
+
+		const resolve: ToolContextResolver = async (api, callContext) => {
+			const agent = await api.snapshot(EislerAgentDoc, api.conversationId, callContext);
+			if (agent === undefined || agent.role === "") throw new Error("This conversation is not an Eisler agent");
+			return {
+				context: {
+					project,
+					library: context.library,
+					stageKey: agent.stageKey,
+					caller: identityOf(agent, api.conversationId),
+					...(agent.delegatedBy === undefined ? {} : { delegatedBy: agent.delegatedBy }),
+				},
+				onResult: async ({ isError, changed }) => {
+					if (changed.length > 0) emit({ type: "artifacts", changed });
+					await api.commit(async (tx) => {
+						const doc = await agentDoc(tx, api.conversationId);
+						doc.toolCalls += 1;
+						if (isError) doc.toolErrors += 1;
+					}, callContext);
+				},
+			};
+		};
+
+		const builtin = createBuiltinTools(context);
+		builtinRoles = builtin.rolesOf;
+		const adapted = [...domainTools.values()].map((tool) => toPiTool(tool, resolve));
+		const delegateTools = [...delegates.values()].map((delegate) => toDelegateTool(delegate, context));
+		for (const tool of [...builtin.tools, ...adapted, ...delegateTools]) {
+			if (tools.has(tool.name)) throw new Error(`Two tools are named "${tool.name}"; tool names must be unique across packages`);
+			tools.set(tool.name, tool);
+		}
+
+		const { ReviewGateTask, BudgetGuardTask } = createGateTasks(context);
+		const StageTask = createStageTask(context);
+		const RunTask = createRunTask(context, StageTask);
+		extensions.workflow = defineExtension({ name: "eisler-workflow", tools: builtin.tools, tasks: [RunTask, StageTask, ReviewGateTask, BudgetGuardTask] });
+		extensions.domain = defineExtension({ name: "eisler-domain", tools: [...adapted, ...delegateTools] });
+		extensions.generator = defineExtension({
+			name: "eisler-generator",
+			hooks: [
+				hook(GenerationTask, {
+					onYield: async () => ({ kind: "tasks", tasks: [hookTask(ReviewGateTask, null)] }),
+					afterTools: async (_assistant, _results, api, hookContext) => {
+						const limit = context.limits.stageCostUsd;
+						if (limit === undefined) return undefined;
+						const cost = await stageCostUsd(api, api.conversationId, hookContext);
+						return cost >= limit ? { tasks: [hookTask(BudgetGuardTask, null)] } : undefined;
+					},
+				}),
+			],
+		});
+		const registry = createRegistry();
+		registry.install(extensions.workflow);
+		registry.install(extensions.domain);
+		registry.install(extensions.generator);
+
+		let storage: Storage;
+		if (options.storage === "memory") storage = new MemoryStorage();
+		else {
+			await mkdir(dirname(project.runDatabase), { recursive: true });
+			storage = await openNodeSqliteStorage(project.runDatabase);
+		}
+		let runtime: ProjectRuntime | undefined;
+		const harness = await Harness.open(
+			storage,
+			{
+				models: options.models,
+				registry,
+				settings: { extensions: [extensions.workflow, extensions.domain] },
+				now,
+				onReport: (piReport) => {
+					const message = piReport.error instanceof Error ? piReport.error.message : String(piReport.error);
+					const faulted = "task" in piReport ? piReport.task : undefined;
+					const task = faulted === undefined ? "" : ` (${faulted.kind} #${faulted.id})`;
+					report(piReport.kind, `${message}${task}`);
+					if (piReport.kind === "task_faulted" && faulted?.kind === "eisler.run") void runtime?.fail(`The run task faulted: ${message}`);
+				},
+			},
+			ctx,
+		);
+		const root = await harness.root(ctx);
+		await versions.init();
+		const latest = await harness.commit(async (tx) => {
+			const run = await tx.doc(RunDoc);
+			if (run.project === "") {
+				run.project = project.slug;
+				run.updatedAt = context.iso();
+			}
+			return JSON.parse(JSON.stringify(run)) as RunDocState;
+		}, ctx);
+		runtime = new ProjectRuntime(context, harness, root, RunTask, listeners, latest);
+		await runtime.#observe();
+		harness.resume();
+		return runtime;
+	}
+
+	/** The run state with what the agents are doing at this moment. */
+	get state(): RunState {
+		return this.#withLive(this.#stored());
+	}
+
+	/** The run document as the contract's run state: what is compared, announced on change and written to disk. */
+	#stored(): RunState {
+		return toRunState(this.#latest, this.#context.project.slug, this.#context.iso());
+	}
+
+	#withLive(state: RunState): RunState {
+		const live: AgentLive[] = [];
+		let lastActivityAt = Math.max(Date.parse(state.updatedAt) || 0, this.#stateChangedAt);
+		for (const { tracker } of this.#activity.values()) {
+			const current = tracker.current;
+			if (current !== undefined) live.push(current);
+			lastActivityAt = Math.max(lastActivityAt, tracker.lastActivityAt);
+		}
+		return { ...state, live, lastActivityAt: isoTime(lastActivityAt) };
+	}
+
+	get stages() {
+		return this.#context.stages;
+	}
+
+	// ---- events ----------------------------------------------------------------------------------------------
+
+	async #observe(): Promise<void> {
+		this.#emittedRun = JSON.stringify(this.#stored());
+		for (const stage of this.#latest.stages) this.#emitted.set(stage.key, JSON.stringify(stage));
+		this.#observation = await this.#harness.observeDoc(
+			RunDoc,
+			{
+				advance: (call) => {
+					if (call.kind !== "value") return;
+					this.#latest = call.value;
+					if (this.#flushScheduled) return;
+					this.#flushScheduled = true;
+					queueMicrotask(() => this.#flush());
+				},
+				end: () => undefined,
+			},
+			ctx,
+		);
+		if (this.#observation !== undefined) this.#latest = this.#observation.value;
+		// Attached before the project is handed out, so the first state a client reads after a restart is live.
+		await Promise.all(this.#syncActivity(this.#stored()));
+	}
+
+	/** Turns the newest run document into `run`, `stage`, `gate` and `escalation` events and the state snapshot file. */
+	#flush(): void {
+		this.#flushScheduled = false;
+		const state = this.#stored();
+		const serialized = JSON.stringify(state);
+		if (serialized === this.#emittedRun) return;
+		this.#stateChangedAt = this.#context.now();
+		const previous = this.#emittedRun === "" ? undefined : (JSON.parse(this.#emittedRun) as RunState);
+		this.#emittedRun = serialized;
+		for (const stage of state.stages) {
+			const text = JSON.stringify(stage);
+			if (this.#emitted.get(stage.key) === text) continue;
+			this.#emitted.set(stage.key, text);
+			this.#context.emit({ type: "stage", stage });
+		}
+		if (state.gate !== undefined && JSON.stringify(state.gate) !== JSON.stringify(previous?.gate)) this.#context.emit({ type: "gate", open: state.gate.open, round: state.gate.round });
+		if (state.escalation !== undefined && state.escalation.id !== previous?.escalation?.id) this.#context.emit({ type: "escalation", escalation: state.escalation });
+		this.#syncActivity(state);
+		this.#context.emit({ type: "run", state: this.#withLive(state) });
+		this.#writes = this.#writes
+			.then(() => writeJson(`${this.#context.project.state}/${RUN_STATE_FILE}`, state))
+			.catch((error: Error) => this.#context.report("run-state-write", error.message));
+	}
+
+	/** Follows the live state of the conversations the run document lists as active. */
+	#syncActivity(state: RunState): Promise<void>[] {
+		const active = new Map<number, { role: AgentRole; stageKey: string }>();
+		for (const stage of state.stages) for (const c of stage.conversations) if (c.active) active.set(c.conversationId, { role: c.role, stageKey: stage.key });
+		for (const [id, watch] of this.#activity) {
+			if (active.has(id)) continue;
+			this.#activity.delete(id);
+			watch.detach();
+			watch.tracker.stop();
+			this.#context.emit({ type: "activity", activity: { conversationId: id, role: watch.role, stageKey: watch.stageKey, kind: "idle" } });
+		}
+		const attaching: Promise<void>[] = [];
+		for (const [id, { role, stageKey }] of active) {
+			if (this.#activity.has(id) || this.#closed) continue;
+			attaching.push(this.#watchConversation(id, role, stageKey));
+		}
+		return attaching;
+	}
+
+	#watchConversation(conversationId: number, role: AgentRole, stageKey: string): Promise<void> {
+		const tracker = new LiveTracker({
+			conversationId,
+			role,
+			stageKey,
+			now: this.#context.now,
+			onLive: (live) => this.#context.emit({ type: "live", live }),
+			onActivity: (activity) => this.#context.emit({ type: "activity", activity }),
+		});
+		let attached: { detach(): void } | undefined;
+		let detached = false;
+		let advanced = false;
+		this.#activity.set(conversationId, {
+			role,
+			stageKey,
+			tracker,
+			detach: () => {
+				detached = true;
+				attached?.detach();
+			},
+		});
+		const liveOf = (view: { readonly docs: { readonly [name: string]: unknown } }): LiveState | undefined => view.docs["pi.live"] as LiveState | undefined;
+		return this.#harness
+			.observeConversation(
+				conversationId as ConversationId,
+				{
+					advance: (call) => {
+						if (call.kind !== "value") return;
+						advanced = true;
+						tracker.update(liveOf(call.value));
+					},
+					end: () => undefined,
+				},
+				ctx,
+				{ min: 1, max: 2 },
+			)
+			.then(
+				(observation) => {
+					attached = observation;
+					if (detached) return observation.detach();
+					// What the conversation was doing when the watch attached (after a restart: mid-request, mid-tool).
+					if (!advanced) tracker.update(liveOf(observation.value), true);
+				},
+				(error: Error) => this.#context.report("activity-watch", error.message),
+			);
+	}
+
+	// ---- run control -----------------------------------------------------------------------------------------
+
+	async start(options: { fromStage?: StageId } = {}): Promise<RunState> {
+		const { stages } = this.#context;
+		const all: QueuedStage[] = stages.map((s) => ({ stage: s.stage }));
+		await this.#harness.commit(async (tx) => {
+			const run = await runDoc(tx, this.#context);
+			if (ACTIVE_RUN.includes(run.status)) return;
+			let input: RunTaskInput;
+			if (options.fromStage !== undefined) {
+				const index = stages.findIndex((s) => s.stage === options.fromStage);
+				if (index < 0) throw new Error(`The stage table has no stage "${options.fromStage}"`);
+				const queue = all.slice(index).map((entry) => ({ ...entry, force: true }));
+				const passesGate = queue.some((entry) => entry.stage === "gate");
+				input = { queue, round: passesGate ? (run.gate?.round ?? 0) + 1 : (run.gate?.round ?? 1), skipPassed: false };
+			} else if (run.status === "completed") {
+				return;
+			} else if (run.pending !== undefined) {
+				// A stopped or failed run: the same queue, notes and gate round the run task last recorded.
+				input = { queue: run.pending.queue.map((entry) => ({ ...entry })), round: run.pending.round, skipPassed: true };
+			} else {
+				input = { queue: all, round: run.gate?.round ?? 1, skipPassed: run.status !== "idle" };
+			}
+			run.pending = { queue: input.queue.map((entry) => ({ ...entry })), round: input.round };
+			const taskId = await tx.createTask(this.#runTask, input, { ownership: { kind: "conversation" }, conversationId: this.#root.id });
+			run.runTaskId = taskId;
+			run.status = "running";
+			run.startedAt = this.#context.iso();
+			delete run.detail;
+			delete run.escalation;
+		}, ctx);
+		this.#harness.resume();
+		return this.#snapshot();
+	}
+
+	async stop(): Promise<RunState> {
+		const taskId = this.#latest.runTaskId;
+		if (taskId !== undefined && ACTIVE_RUN.includes(this.#latest.status)) {
+			await this.#harness.abortTask(taskId as TaskId, ctx);
+			await this.#harness.waitForTask(taskId as TaskId, ctx);
+		}
+		await this.#harness.commit(async (tx) => {
+			const run = await runDoc(tx, this.#context);
+			if (ACTIVE_RUN.includes(run.status)) run.status = "stopped";
+		}, ctx);
+		return this.#snapshot();
+	}
+
+	/** Marks the run failed; used when the run task itself faults. */
+	async fail(detail: string): Promise<void> {
+		if (this.#closed) return;
+		await this.#harness.commit(async (tx) => {
+			const run = await runDoc(tx, this.#context);
+			run.status = "failed";
+			run.detail = detail;
+		}, ctx);
+	}
+
+	async #snapshot(): Promise<RunState> {
+		const doc = await this.#harness.snapshot(RunDoc, ctx);
+		if (doc !== undefined) this.#latest = doc;
+		return this.state;
+	}
+
+	async decideGate(decision: GateDecision): Promise<{ accepted: boolean; reason?: string }> {
+		const { runTaskId, gate } = this.#latest;
+		if (runTaskId === undefined || gate === undefined) return { accepted: false, reason: "no-gate" };
+		if (decision.round !== gate.round) return { accepted: false, reason: "wrong-round" };
+		if (decision.action !== "approve" && decision.action !== "redirect") return { accepted: false, reason: "invalid" };
+		const value = {
+			round: decision.round,
+			action: decision.action,
+			...(decision.items === undefined ? {} : { items: decision.items.map((item) => ({ id: item.id, action: item.action, ...(item.note === undefined ? {} : { note: item.note }) })) }),
+			...(decision.note === undefined ? {} : { note: decision.note }),
+			...(decision.decidedBy === undefined ? {} : { decidedBy: decision.decidedBy }),
+			...(decision.decidedAt === undefined ? {} : { decidedAt: decision.decidedAt }),
+		};
+		const result = await this.#harness.signal(runTaskId as TaskId, GateSignal, `gate-${gate.round}`, value, ctx);
+		return result === "delivered" ? { accepted: true } : { accepted: false, reason: result };
+	}
+
+	async resolveEscalation(resolution: EscalationResolution): Promise<{ accepted: boolean; reason?: string }> {
+		const { runTaskId, escalation } = this.#latest;
+		if (runTaskId === undefined) return { accepted: false, reason: "not_found" };
+		if (escalation !== undefined && escalation.id !== resolution.escalationId) return { accepted: false, reason: "not_found" };
+		const value = { escalationId: resolution.escalationId, action: resolution.action, ...(resolution.note === undefined ? {} : { note: resolution.note }) };
+		const result = await this.#harness.signal(runTaskId as TaskId, EscalationSignal, resolution.escalationId, value, ctx);
+		return result === "delivered" ? { accepted: true } : { accepted: false, reason: result };
+	}
+
+	// ---- feedback --------------------------------------------------------------------------------------------
+
+	async submitFeedback(feedback: NewFeedback): Promise<Feedback> {
+		const { project, stages } = this.#context;
+		const state = this.state;
+		const owner = owningStage(stages, project.slug, feedback.target.path) ?? state.currentStage;
+		const created = await createFeedback(project, (id) => ({
+			id,
+			target: feedback.target,
+			text: feedback.text,
+			...(feedback.author === undefined ? {} : { author: feedback.author }),
+			status: "open",
+			createdAt: this.#context.iso(),
+			...(owner === undefined ? {} : { routedTo: owner }),
+		}));
+		this.#context.emit({ type: "feedback", feedback: created });
+		const current = state.status === "running" ? state.stages.find((stage) => stage.key === state.currentStage) : undefined;
+		const generator = current?.conversations.find((c) => c.role === "generator" && c.active);
+		if (current === undefined || generator === undefined) return created;
+		const delivered = await this.#steer(generator.conversationId, created);
+		if (!delivered) return created;
+		const updated = (await updateFeedback(project, created.id, (item) => (item.status === "open" ? { ...item, status: "delivered", deliveredTo: current.key } : item))) ?? created;
+		this.#context.emit({ type: "feedback", feedback: updated });
+		return updated;
+	}
+
+	/**
+	 * Admits the item as a steer when the generator is working and has not yielded; otherwise holds it for the
+	 * gate's next `continue` message. Returns true when it was steered.
+	 */
+	async #steer(conversationId: number, item: Feedback): Promise<boolean> {
+		const conversation = await this.#harness.conversation(conversationId as ConversationId, ctx);
+		if (conversation === undefined) return false;
+		const content = `Owner feedback ${describeFeedback(item)}\nAct on it in this stage, then close it with resolve_feedback (id ${item.id}).`;
+		const steered = await this.#harness.commit(async (tx) => {
+			const live = await tx.doc(LiveDoc, conversation.id);
+			const agent = await agentDoc(tx, conversationId);
+			if (agent.status === "passed" || agent.status === "escalated") return undefined;
+			const hold = (): boolean => {
+				if (!agent.held.includes(item.id)) agent.held.push(item.id);
+				return false;
+			};
+			if (agent.status !== "generating" || live.run === undefined || live.run.yield !== undefined) return hold();
+			try {
+				await conversation.admit(tx, { type: "input", content, whenBusy: "steer", whenIdle: "reject" });
+			} catch (error) {
+				if (error instanceof ConversationIdle) return hold();
+				throw error;
+			}
+			agent.delivered.push(item.id);
+			return true;
+		}, ctx);
+		return steered === true;
+	}
+
+	// ---- transcript ------------------------------------------------------------------------------------------
+
+	async transcript(conversationId: number, options: { before?: number; limit?: number } = {}): Promise<TranscriptItem[]> {
+		const conversation = await this.#harness.conversation(conversationId as ConversationId, ctx);
+		if (conversation === undefined) return [];
+		const query = { order: "descending" as const, ...(options.before === undefined ? {} : { maxEntryId: (options.before - 1) as EntryRecord["id"] }) };
+		const page = await conversation.entries(query, options.limit ?? 50, undefined, ctx);
+		return [...page.items].reverse().map((entry) => ({ entryId: entry.id, ...entryText(entry) }));
+	}
+
+	async close(): Promise<void> {
+		if (this.#closed) return;
+		this.#closed = true;
+		this.#observation?.detach();
+		for (const watch of this.#activity.values()) {
+			watch.detach();
+			watch.tracker.stop(false);
+		}
+		this.#activity.clear();
+		await this.#harness.close(ctx);
+		await this.#writes;
+	}
+}

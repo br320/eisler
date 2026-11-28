@@ -1,0 +1,226 @@
+import { useState, type ReactNode } from "react";
+import type { HealthResponse, ProjectResponse } from "@eisler/contracts";
+import { api } from "../api.js";
+import { routes } from "../links.js";
+import { Link, navigate } from "../router.js";
+import { Async, Badge, Button, Empty, ErrorPanel, Field, PageHeader, RUN_STATUS, StatusBadge, formatAge, useAsync } from "../ui.js";
+
+type Health = HealthResponse;
+
+/** How the models in use are authorised, in the words the Models page uses. */
+function modelsVia(health: Health): string {
+	const via = health.modelsVia ?? [];
+	if (via.length === 0) return "configured";
+	return via.map((kind) => (kind === "subscription" ? "Claude subscription" : "API key from environment")).join(" + ");
+}
+
+const runBlockers = (health: Health | undefined): readonly string[] => health?.modelProblems ?? [];
+
+function HealthStrip({ health }: { health: Health }): ReactNode {
+	const blockers = runBlockers(health);
+	return (
+		<div className="health" aria-label="Server health">
+			<Badge tone={health.kicad.available ? "ok" : "error"} icon={health.kicad.available ? "check" : "cross"}>
+				KiCad {health.kicad.available ? (health.kicad.version ?? "available") : "not available"}
+			</Badge>
+			<Badge tone={health.ngspice.available ? "ok" : "warning"} icon={health.ngspice.available ? "check" : "alert"}>
+				ngspice {health.ngspice.available ? (health.ngspice.version ?? "available") : "not available"}
+			</Badge>
+			<Link to={routes.models()} className="health__link" title={blockers.length > 0 ? `${blockers.join("\n")}\nOpen the Models page to sign in` : "Open the Models page"}>
+				{blockers.length > 0 ? (
+					<Badge tone="error" icon="cross">
+						Models not configured
+					</Badge>
+				) : (
+					<Badge
+						tone={health.models === "configured" ? "ok" : "warning"}
+						icon={health.models === "configured" ? "check" : "alert"}
+						title={health.models === "faux" ? "Agents answer from a script: this is the demo, and its runs are rehearsals" : undefined}
+					>
+						Models: {health.models === "configured" ? modelsVia(health) : "scripted (demo)"}
+					</Badge>
+				)}
+			</Link>
+			<span className="ev-muted">Eisler {health.version}</span>
+		</div>
+	);
+}
+
+/** A project that exists but whose run did not start: say so and let the owner start it (which reports why). */
+function NotStarted({ created }: { created: ProjectResponse }): ReactNode {
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<unknown>();
+	const slug = created.project.slug;
+
+	async function start(): Promise<void> {
+		setBusy(true);
+		setError(undefined);
+		try {
+			await api.startRun(slug);
+			navigate(routes.run(slug));
+		} catch (failure) {
+			setError(failure);
+			setBusy(false);
+		}
+	}
+
+	return (
+		<div className="notice-block" role="alert">
+			<p>
+				<strong>“{created.project.name}” was created, but its run did not start.</strong> The run is {created.run.status}
+				{created.run.detail ? `: ${created.run.detail}` : "."}
+			</p>
+			{error ? <ErrorPanel compact title="The run could not be started" error={error} /> : null}
+			<div className="row">
+				<Button variant="primary" busy={busy} onClick={() => void start()}>
+					Start
+				</Button>
+				<Link className="ev-link" to={routes.run(slug)}>
+					Open the project
+				</Link>
+			</div>
+		</div>
+	);
+}
+
+/** Shown instead of a start that the server would refuse: what is missing, in the server's own words. */
+function ModelsNotConfigured({ blockers }: { blockers: readonly string[] }): ReactNode {
+	return (
+		<div className="notice-block" role="alert">
+			<p>
+				<strong>Models are not configured, so a design run cannot start.</strong> Sign in with your Claude subscription on the Models page; nothing has to be restarted.
+			</p>
+			<ul>
+				{blockers.map((blocker) => (
+					<li key={blocker}>{blocker}</li>
+				))}
+			</ul>
+			<div className="row">
+				<Link className="ev-button ev-button--primary" to={routes.models()}>
+					Set up models
+				</Link>
+			</div>
+		</div>
+	);
+}
+
+function NewProject({ onCreated, blockers }: { onCreated: () => void; blockers: readonly string[] }): ReactNode {
+	const [name, setName] = useState("");
+	const [brief, setBrief] = useState("");
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<unknown>();
+	const [notStarted, setNotStarted] = useState<ProjectResponse>();
+	const ready = name.trim() !== "" && brief.trim() !== "";
+
+	async function create(): Promise<void> {
+		setBusy(true);
+		setError(undefined);
+		setNotStarted(undefined);
+		try {
+			const created = await api.createProject({ name: name.trim(), brief, start: true });
+			if (created.run.status === "running") {
+				navigate(routes.run(created.project.slug));
+				return;
+			}
+			setNotStarted(created);
+			onCreated();
+		} catch (failure) {
+			setError(failure);
+		}
+		setBusy(false);
+	}
+
+	return (
+		<section className="section" aria-labelledby="new-project">
+			<h2 id="new-project" className="section__title">
+				New project
+			</h2>
+			<form
+				className="stack"
+				onSubmit={(event) => {
+					event.preventDefault();
+					if (ready) void create();
+				}}
+			>
+				<Field label="Name">
+					<input className="ev-input" value={name} onChange={(event) => setName(event.target.value)} placeholder="USB-PD source" />
+				</Field>
+				<Field label="Brief" hint="Loose is fine. Eisler derives the specification, marks every assumption, and asks you to confirm them once, at the gate.">
+					<textarea
+						className="ev-input textarea textarea--brief"
+						rows={10}
+						value={brief}
+						onChange={(event) => setBrief(event.target.value)}
+						placeholder="Describe what you want, as you would to a design engineer: what it does, what it connects to, what it may cost, where it has to fit."
+					/>
+				</Field>
+				{blockers.length > 0 ? <ModelsNotConfigured blockers={blockers} /> : null}
+				{error ? <ErrorPanel compact title="The project was not created" error={error} /> : null}
+				{notStarted ? <NotStarted created={notStarted} /> : null}
+				<div className="row">
+					<Button type="submit" variant="primary" busy={busy} disabled={!ready || blockers.length > 0}>
+						Create and start
+					</Button>
+				</div>
+			</form>
+		</section>
+	);
+}
+
+export default function Projects(): ReactNode {
+	const projects = useAsync(() => api.listProjects(), []);
+	const health = useAsync(() => api.health(), []);
+	return (
+		<div className="page">
+			<PageHeader title="Projects" lead="Each project runs from a brief to manufacturing files, and stops for you once: at the gate after the concept." />
+			{health.data ? <HealthStrip health={health.data} /> : health.error ? <ErrorPanel compact title="Server health is unknown" error={health.error} onRetry={health.reload} /> : null}
+			<div className="split">
+				<section className="section split__main" aria-labelledby="project-list">
+					<h2 id="project-list" className="section__title">
+						All projects
+					</h2>
+					<Async state={projects} what="the projects">
+						{(data) =>
+							data.projects.length === 0 ? (
+								<Empty title="No projects yet">Write a brief on the right; the project appears here as soon as it is created.</Empty>
+							) : (
+								<table className="ev-table">
+									<thead>
+										<tr>
+											<th>Project</th>
+											<th>Status</th>
+											<th>Stage</th>
+											<th>Last update</th>
+										</tr>
+									</thead>
+									<tbody>
+										{[...data.projects]
+											.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+											.map((project) => (
+												<tr key={project.slug}>
+													<td>
+														<Link className="ev-link strong" to={routes.run(project.slug)}>
+															{project.name}
+														</Link>
+														<div className="ev-muted ev-ref">{project.slug}</div>
+													</td>
+													<td>
+														<StatusBadge table={RUN_STATUS} status={project.status} />
+													</td>
+													<td>{project.currentStage ?? "—"}</td>
+													<td title={project.updatedAt}>{formatAge(project.updatedAt)}</td>
+												</tr>
+											))}
+									</tbody>
+								</table>
+							)
+						}
+					</Async>
+				</section>
+				<div className="split__side">
+					<NewProject blockers={runBlockers(health.data)} onCreated={projects.reload} />
+				</div>
+			</div>
+		</div>
+	);
+}

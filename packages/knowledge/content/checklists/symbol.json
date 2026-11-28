@@ -1,0 +1,99 @@
+[
+  {
+    "id": "symbol.datasheet-identity",
+    "kind": "symbol",
+    "description": "The datasheet is the right document for this part number and package variant.",
+    "how": "Compare the MPN (including package and grade suffix) with the datasheet's ordering information; record the datasheet revision and the page of the pin table used.",
+    "needsDatasheet": true,
+    "exempt": [
+      "power-symbol"
+    ]
+  },
+  {
+    "id": "symbol.pin-count",
+    "kind": "symbol",
+    "description": "The symbol has exactly the pins the package has, including exposed pads and NC pins.",
+    "how": "Count pins in the extracted pin table across all units and compare with the datasheet's pin table for this package.",
+    "needsDatasheet": true,
+    "exempt": [
+      "power-symbol"
+    ]
+  },
+  {
+    "id": "symbol.pin-map",
+    "kind": "symbol",
+    "description": "Every pin number carries the datasheet's name for that number.",
+    "how": "Go down the datasheet pin table row by row; for each number compare the name with the extracted pin table. Do not rely on the pinout drawing alone when a table exists.",
+    "needsDatasheet": true,
+    "exempt": [
+      "power-symbol"
+    ]
+  },
+  {
+    "id": "symbol.pin-types",
+    "kind": "symbol",
+    "description": "Every pin's electrical type matches its function in the datasheet.",
+    "how": "For each pin compare the type with the datasheet's pin description: supply inputs power_in, regulator outputs power_out, open-drain outputs open_collector, unconnected pins no_connect, and so on.",
+    "needsDatasheet": true,
+    "exempt": [
+      "power-symbol"
+    ]
+  },
+  {
+    "id": "symbol.power-pins",
+    "kind": "symbol",
+    "description": "All supply, ground and exposed-pad pins are present, visible and correctly typed.",
+    "how": "List every pin the datasheet calls a supply, ground or thermal pad and confirm each is in the pin table as power_in / power_out (or passive where the datasheet says the pad is not connected).",
+    "needsDatasheet": true,
+    "exempt": [
+      "power-symbol"
+    ]
+  },
+  {
+    "id": "symbol.unit-split",
+    "kind": "symbol",
+    "description": "The split into units matches the part's functional blocks, and no pin appears in two units.",
+    "how": "Compare units with the datasheet's functional block diagram; check the pin table for duplicates across units.",
+    "needsDatasheet": true,
+    "exempt": [
+      "power-symbol"
+    ]
+  },
+  {
+    "id": "symbol.alternate-variants",
+    "kind": "symbol",
+    "description": "Pin differences between package variants or grades of the family do not apply to this symbol by mistake.",
+    "how": "Read the footnotes of the pin table and the device comparison table for variant-specific pins.",
+    "needsDatasheet": true,
+    "exempt": [
+      "power-symbol"
+    ]
+  },
+  {
+    "id": "symbol.style",
+    "kind": "symbol",
+    "description": "The symbol passes library lint and its fields (Reference prefix, Value, Datasheet, Description) are right.",
+    "how": "Read the lint result in the dossier; confirm the reference prefix fits the part class.",
+    "needsDatasheet": false
+  },
+  {
+    "id": "symbol.power-symbol-pin",
+    "kind": "symbol",
+    "description": "The power symbol has exactly one pin, a power pin of the right electrical type, and the net name is both the pin name and the symbol's Value.",
+    "how": "Read the pin table in the dossier: one pin, type power_in for a supply or ground symbol (power_out for a power flag such as PWR_FLAG); compare the pin name and the Value field with the symbol name (the net it creates), character for character.",
+    "needsDatasheet": false,
+    "onlyFor": [
+      "power-symbol"
+    ]
+  },
+  {
+    "id": "symbol.power-symbol-reference",
+    "kind": "symbol",
+    "description": "The reference prefix is #PWR (#FLG for a power flag) and the symbol carries the power flag.",
+    "how": "Read the Reference field and the flags in the dossier: reference #PWR or #FLG, power flag set, so the symbol stays out of the BOM and off the board.",
+    "needsDatasheet": false,
+    "onlyFor": [
+      "power-symbol"
+    ]
+  }
+]

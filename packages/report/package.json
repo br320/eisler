@@ -1,0 +1,31 @@
+{
+  "name": "@eisler/report",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@eisler/contracts": "*",
+    "@eisler/store": "*",
+    "marked": "^18.3.0"
+  },
+  "devDependencies": {
+    "happy-dom": "^21.0.4"
+  },
+  "description": "Eisler final report: slide model, fact slides built from project files, self-contained HTML slideshow, report.valid check, report tools",
+  "files": [
+    "dist",
+    "assets"
+  ]
+}

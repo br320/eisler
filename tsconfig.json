@@ -1,0 +1,56 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "packages/contracts"
+    },
+    {
+      "path": "packages/kicad-core"
+    },
+    {
+      "path": "packages/kicad-runner"
+    },
+    {
+      "path": "packages/store"
+    },
+    {
+      "path": "packages/knowledge"
+    },
+    {
+      "path": "packages/harness"
+    },
+    {
+      "path": "packages/kicad-lib"
+    },
+    {
+      "path": "packages/parts"
+    },
+    {
+      "path": "packages/sim"
+    },
+    {
+      "path": "packages/server"
+    },
+    {
+      "path": "packages/viewers"
+    },
+    {
+      "path": "packages/report"
+    },
+    {
+      "path": "packages/kicad-sch"
+    },
+    {
+      "path": "packages/kicad-pcb"
+    },
+    {
+      "path": "packages/verification"
+    },
+    {
+      "path": "packages/web"
+    },
+    {
+      "path": "packages/app"
+    }
+  ]
+}

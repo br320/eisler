@@ -1,0 +1,72 @@
+[
+  {
+    "id": "footprint.datasheet-identity",
+    "kind": "footprint",
+    "description": "The land pattern comes from the right package drawing for this part number.",
+    "how": "Match the package code in the ordering information with the mechanical drawing and the recommended land pattern; record the pages used.",
+    "needsDatasheet": true
+  },
+  {
+    "id": "footprint.pad-count",
+    "kind": "footprint",
+    "description": "The footprint has the pads the package has, including exposed pads, tabs and mounting pins.",
+    "how": "Compare the pad table's count with the package drawing.",
+    "needsDatasheet": true
+  },
+  {
+    "id": "footprint.pad-numbering",
+    "kind": "footprint",
+    "description": "Pad numbers and their positions match the datasheet's pin numbering as seen from the top, and agree with the symbol's pin numbers.",
+    "how": "Locate pin 1 on the package drawing (top view), follow the numbering direction, and compare with the pad table coordinates; read the symbol-pad agreement result in the dossier.",
+    "needsDatasheet": true
+  },
+  {
+    "id": "footprint.pad-pitch",
+    "kind": "footprint",
+    "description": "Pad pitch and row spacing equal the datasheet's nominal values.",
+    "how": "Compute pitch and row-to-row distance from the pad table and compare with the dimension table (e, E/E1 or the land-pattern drawing).",
+    "needsDatasheet": true
+  },
+  {
+    "id": "footprint.pad-size",
+    "kind": "footprint",
+    "description": "Pad sizes match the datasheet's recommended land pattern, or a justified calculation from the package dimensions when the datasheet gives none.",
+    "how": "Compare each distinct pad size with the recommended land pattern drawing; if none exists, check toe, heel and side fillets against the lead dimensions and say which method was used.",
+    "needsDatasheet": true
+  },
+  {
+    "id": "footprint.thermal-pad",
+    "kind": "footprint",
+    "description": "The exposed pad's size, paste pattern and thermal vias follow the datasheet.",
+    "how": "Compare exposed-pad copper with the land pattern; check paste coverage and any via pattern the datasheet recommends. Mark not applicable when the package has no exposed pad.",
+    "needsDatasheet": true
+  },
+  {
+    "id": "footprint.body-courtyard",
+    "kind": "footprint",
+    "description": "The F.Fab outline equals the nominal body and the courtyard encloses body and pads with the required clearance.",
+    "how": "Compare the F.Fab bounding box with the package's nominal D × E; read the courtyard clearance from the lint result.",
+    "needsDatasheet": true
+  },
+  {
+    "id": "footprint.pin1-marking",
+    "kind": "footprint",
+    "description": "Pin 1 or polarity is marked on silkscreen and on F.Fab at the correct corner and stays visible when the part is mounted.",
+    "how": "Look at the render; compare the marked corner with pin 1 on the package drawing.",
+    "needsDatasheet": true
+  },
+  {
+    "id": "footprint.hole-sizes",
+    "kind": "footprint",
+    "description": "Through-hole pad drills fit the lead dimensions with the fab's hole tolerance.",
+    "how": "Compare drill diameter with the maximum lead diameter or diagonal plus clearance (typically +0.2 mm). Mark not applicable for SMD footprints.",
+    "needsDatasheet": true
+  },
+  {
+    "id": "footprint.style",
+    "kind": "footprint",
+    "description": "The footprint passes library lint (layers, line widths, text, attribute).",
+    "how": "Read the lint result in the dossier.",
+    "needsDatasheet": false
+  }
+]

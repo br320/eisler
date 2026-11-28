@@ -1,0 +1,12 @@
+export type { Box, Mirror, Point, Rotation } from "./geometry.js";
+export { GRID_MM } from "./geometry.js";
+export type { LabelItem, PlacedPin, PlacedSymbol, SchematicDoc, SheetItem, WireItem } from "./doc.js";
+export { openSchematic } from "./doc.js";
+export type { LabelKind, LabelShape } from "./nodes.js";
+export type { AddSymbolInput, Changed, PartInfo, PinRef, SchematicDeps, SchematicEditor } from "./editor.js";
+export { createSchematicEditor } from "./editor.js";
+export type { Obstruction } from "./wiring.js";
+export { ObstructionError } from "./wiring.js";
+export type { PinReport, SchematicSummary } from "./describe.js";
+export { describeSchematic, findSpace, listPins, openProjectSchematics } from "./describe.js";
+export { createToolPackage } from "./tools.js";

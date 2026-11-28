@@ -1,0 +1,159 @@
+[
+  {
+    "id": "iec.resistor",
+    "appliesTo": "symbol",
+    "statement": "A resistor is drawn as a rectangle 2.54 mm × 5.08 mm (2:1) with its corners on the 1.27 mm grid, not a zigzag.",
+    "check": {
+      "kind": "equals",
+      "property": "symbol.shape.resistor",
+      "value": "rectangle"
+    },
+    "source": {
+      "document": "iec-60617"
+    },
+    "provenance": "internal",
+    "basis": "IEC 60617 symbol tradition as commonly practised; the standard is paywalled and was not read, so no clause is cited"
+  },
+  {
+    "id": "iec.capacitor",
+    "appliesTo": "symbol",
+    "statement": "A capacitor is two parallel straight plates; a polarised capacitor adds a `+` beside the positive plate (no curved plate).",
+    "check": {
+      "kind": "equals",
+      "property": "symbol.shape.capacitor",
+      "value": "straight-plates"
+    },
+    "source": {
+      "document": "iec-60617"
+    },
+    "provenance": "internal",
+    "basis": "IEC 60617 symbol tradition as commonly practised; the standard is paywalled and was not read, so no clause is cited"
+  },
+  {
+    "id": "iec.inductor",
+    "appliesTo": "symbol",
+    "statement": "An inductor is a row of four half-circles; a core is one or two parallel lines beside it.",
+    "check": {
+      "kind": "equals",
+      "property": "symbol.shape.inductor",
+      "value": "half-circles"
+    },
+    "source": {
+      "document": "iec-60617"
+    },
+    "provenance": "internal",
+    "basis": "IEC 60617 symbol tradition as commonly practised; the standard is paywalled and was not read, so no clause is cited"
+  },
+  {
+    "id": "iec.diode",
+    "appliesTo": "symbol",
+    "statement": "A diode is a filled or open triangle against a bar, anode to cathode in the direction of conventional current; Zener, Schottky, TVS and LED variants modify the bar or add arrows.",
+    "source": {
+      "document": "iec-60617"
+    },
+    "provenance": "internal",
+    "basis": "IEC 60617 symbol tradition as commonly practised; the standard is paywalled and was not read, so no clause is cited"
+  },
+  {
+    "id": "iec.transistor",
+    "appliesTo": "symbol",
+    "statement": "Discrete transistors use the standard BJT / MOSFET graphics with the body diode drawn for power MOSFETs; no enclosing circle is required.",
+    "source": {
+      "document": "iec-60617"
+    },
+    "provenance": "internal",
+    "basis": "IEC 60617 symbol tradition as commonly practised; the standard is paywalled and was not read, so no clause is cited"
+  },
+  {
+    "id": "iec.ic-body",
+    "appliesTo": "symbol",
+    "statement": "Integrated circuits are plain rectangles with named pins; distinctive-shape (ANSI) logic graphics are not used.",
+    "check": {
+      "kind": "equals",
+      "property": "symbol.shape.ic",
+      "value": "rectangle"
+    },
+    "source": {
+      "document": "iec-60617"
+    },
+    "provenance": "internal",
+    "basis": "IEC 60617 symbol tradition as commonly practised; the standard is paywalled and was not read, so no clause is cited"
+  },
+  {
+    "id": "iec.ground",
+    "appliesTo": "symbol",
+    "statement": "Ground uses the horizontal-bar earth/ground symbols pointing down; supplies use an upward bar or arrow labelled with the net name.",
+    "source": {
+      "document": "iec-60617"
+    },
+    "provenance": "internal",
+    "basis": "IEC 60617 symbol tradition as commonly practised; the standard is paywalled and was not read, so no clause is cited"
+  },
+  {
+    "id": "iec.signal-flow",
+    "appliesTo": "symbol",
+    "scope": "schematic",
+    "statement": "Schematics read left to right (inputs left, outputs right) and top to bottom in potential (supplies up, ground down).",
+    "source": {
+      "document": "iec-61082"
+    },
+    "provenance": "internal",
+    "basis": "IEC 61082 document practice as commonly taught; standard not read"
+  },
+  {
+    "id": "iec.value-code",
+    "appliesTo": "naming",
+    "scope": "part-number",
+    "statement": "Generic resistor and capacitor values in part numbers use the RKM code, the multiplier letter standing where the decimal point would be, three significant digits: `10R0`, `4K70`, `100N`, `4U70`; tolerance letters B 0.1 %, D 0.5 %, F 1 %, G 2 %, J 5 %, K 10 %, M 20 %.",
+    "check": {
+      "kind": "pattern",
+      "property": "ipn.value-code",
+      "value": "^[0-9]{1,3}[RKMGPNUL][0-9]{0,2}$"
+    },
+    "source": {
+      "document": "iec-60062"
+    },
+    "provenance": "internal",
+    "basis": "IEC 60062 marking codes as fixed in PLAN §5.2; the standard was not read"
+  },
+  {
+    "id": "iec.reference-prefix",
+    "appliesTo": "symbol",
+    "statement": "Reference designators use the common letter prefixes: R, C, L, D, Q, U, J (connector), K (relay), F (fuse), FB (ferrite bead), SW, T (transformer), Y (crystal/oscillator), TP, H (mounting hole), FID, BT, LS, M, RV, RN, JP; power symbols use `#PWR` and power flags `#FLG`.",
+    "check": {
+      "kind": "one-of",
+      "property": "symbol.reference.prefix",
+      "value": [
+        "R",
+        "C",
+        "L",
+        "D",
+        "Q",
+        "U",
+        "J",
+        "K",
+        "F",
+        "FB",
+        "SW",
+        "T",
+        "Y",
+        "TP",
+        "H",
+        "FID",
+        "BT",
+        "LS",
+        "M",
+        "RV",
+        "RN",
+        "JP",
+        "#PWR",
+        "#FLG"
+      ]
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Industry practice in the IEEE 315 lineage, as KiCad's libraries use. This is NOT the IEC 81346 letter code set; the choice is listed for the owner's confirmation in the notes."
+  }
+]

@@ -1,0 +1,142 @@
+[
+  {
+    "id": "name.symbol",
+    "appliesTo": "naming",
+    "statement": "A symbol is named after what it draws: the manufacturer part number for a specific part (`TPS54302`), a generic class name for a generic part (`R`, `C_Polarized`), the net name for a power symbol (`GND`, `+5V`, `-12V`); characters are limited to letters, digits and `_ . + -`.",
+    "check": {
+      "kind": "pattern",
+      "property": "name.symbol",
+      "value": "^[A-Za-z0-9+-][A-Za-z0-9_.+-]*$"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Eisler practice"
+  },
+  {
+    "id": "name.footprint",
+    "appliesTo": "naming",
+    "statement": "A footprint is named `<PackageFamily>_<descriptor>` with dimensions in mm, pitch as `P<mm>mm` and body size where the family name does not fix it (`SOT-23-6_P0.95mm`, `R_0603_1608Metric`, `QFN-24-1EP_4x4mm_P0.5mm_EP2.6x2.6mm`); characters are limited to letters, digits and `_ . + -`.",
+    "check": {
+      "kind": "pattern",
+      "property": "name.footprint",
+      "value": "^[A-Za-z0-9][A-Za-z0-9_.+-]*$"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "House decision: KiCad-style descriptive names (readable, and they state pitch and size). IPC-7351 generated names are not used because the standard's naming tables were not read"
+  },
+  {
+    "id": "name.model",
+    "appliesTo": "naming",
+    "statement": "A 3D model file is named exactly like the footprint it belongs to, plus `.step`.",
+    "check": {
+      "kind": "equals",
+      "property": "name.model",
+      "value": "footprint-name"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Eisler practice (PLAN §5.1: `models/<Name>.step`)"
+  },
+  {
+    "id": "name.property.ipn",
+    "appliesTo": "naming",
+    "scope": "placed-symbol",
+    "exempt": [
+      "power-symbol",
+      "non-bom-symbol"
+    ],
+    "statement": "Every placed symbol carries a property named exactly `IPN` holding the internal part number (`RES-0603-10K0-F`, `ICS-00012`).",
+    "check": {
+      "kind": "pattern",
+      "property": "placed-symbol.property.IPN",
+      "value": "^[A-Z]{3}-[A-Z0-9][A-Z0-9-]*$"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "PLAN §5.2: the harness stamps these on each schematic instance from the part record. Library symbols are not required to carry them (generic symbols such as `R` serve many parts)"
+  },
+  {
+    "id": "name.property.mpn",
+    "appliesTo": "naming",
+    "scope": "placed-symbol",
+    "exempt": [
+      "power-symbol",
+      "non-bom-symbol"
+    ],
+    "statement": "Every placed symbol carries a property named exactly `MPN` (manufacturer part number as printed by the manufacturer).",
+    "check": {
+      "kind": "pattern",
+      "property": "placed-symbol.property.MPN",
+      "value": "^\\S.*$"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "PLAN §5.2: the harness stamps these on each schematic instance from the part record. Library symbols are not required to carry them (generic symbols such as `R` serve many parts)"
+  },
+  {
+    "id": "name.property.manufacturer",
+    "appliesTo": "naming",
+    "scope": "placed-symbol",
+    "exempt": [
+      "power-symbol",
+      "non-bom-symbol"
+    ],
+    "statement": "Every placed symbol carries a property named exactly `Manufacturer`.",
+    "check": {
+      "kind": "pattern",
+      "property": "placed-symbol.property.Manufacturer",
+      "value": "^\\S.*$"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "PLAN §5.2: the harness stamps these on each schematic instance from the part record. Library symbols are not required to carry them (generic symbols such as `R` serve many parts)"
+  },
+  {
+    "id": "name.property.datasheet",
+    "appliesTo": "naming",
+    "scope": "placed-symbol",
+    "exempt": [
+      "power-symbol",
+      "non-bom-symbol"
+    ],
+    "statement": "Every placed symbol carries the KiCad `Datasheet` property, set to the part record's datasheet reference.",
+    "check": {
+      "kind": "pattern",
+      "property": "placed-symbol.property.Datasheet",
+      "value": "^\\S.*$"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "PLAN §5.2: the harness stamps these on each schematic instance from the part record. Library symbols are not required to carry them (generic symbols such as `R` serve many parts)"
+  },
+  {
+    "id": "name.property.description",
+    "appliesTo": "naming",
+    "statement": "Every library symbol's KiCad `Description` property states function, key rating and package in one line (`Buck converter, 28 V, 3 A, SOT-23-6`; for a power symbol, the net it creates).",
+    "check": {
+      "kind": "pattern",
+      "property": "symbol.property.Description",
+      "value": "^\\S.*$"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Eisler practice"
+  }
+]

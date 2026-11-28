@@ -1,0 +1,62 @@
+[
+  {
+    "id": "model.format",
+    "appliesTo": "model3d",
+    "statement": "3D models are STEP files (`.step`), in millimetres at 1:1 scale.",
+    "check": {
+      "kind": "pattern",
+      "property": "model.file.name",
+      "value": "\\.step$"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad's STEP export needs STEP models (PLAN §2.2: VRML models make `pcb export step` exit 2)"
+  },
+  {
+    "id": "model.alignment",
+    "appliesTo": "model3d",
+    "statement": "The model's origin and axes coincide with the footprint's: the footprint references it with zero offset, zero rotation and unit scale.",
+    "check": {
+      "kind": "equals",
+      "property": "model.footprint.transform",
+      "value": "identity"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Eisler practice; alignment is then a property of the model alone"
+  },
+  {
+    "id": "model.seating-plane",
+    "appliesTo": "model3d",
+    "statement": "The seating plane is Z = 0 with the body above it (+Z away from the board); through-hole leads extend below.",
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad board coordinate convention"
+  },
+  {
+    "id": "model.envelope",
+    "appliesTo": "model3d",
+    "statement": "Body length, width and height equal the datasheet's nominal dimensions (maximum height where only a maximum is given).",
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Eisler practice; checked against the datasheet by verification"
+  },
+  {
+    "id": "model.pin1",
+    "appliesTo": "model3d",
+    "statement": "Pin 1 of the model sits over pad 1 of the footprint, and the model shows a pin-1 feature where the package has one.",
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Eisler practice"
+  }
+]

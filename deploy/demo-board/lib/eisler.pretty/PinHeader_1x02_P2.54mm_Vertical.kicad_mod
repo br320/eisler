@@ -1,0 +1,169 @@
+(footprint "PinHeader_1x02_P2.54mm_Vertical"
+	(version 20260206)
+	(generator "eisler")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "Pin header, 1x02, 2.54 mm pitch, vertical, through hole")
+	(tags "pin header 1x02 2.54mm")
+	(property "Reference" "REF**"
+		(at 0 -2.76 0)
+		(layer "F.SilkS")
+		(uuid "bc6dc9f3-8e64-5dac-afb7-13dcf126696c")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "PinHeader_1x02_P2.54mm_Vertical"
+		(at 0 4.81 0)
+		(layer "F.Fab")
+		(uuid "e08d2b38-2212-535a-9df7-3df8b1e90536")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" "datasheets/DEMO_Connectors/DEMO-HDR-1X02-254.pdf"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "f3d3929f-1801-5b11-94fe-a6039023f3fe")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" "Pin header, 1x02, 2.54 mm pitch, vertical, through hole"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "8fc6b585-6619-5ae4-be63-265dd34c6cf6")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -1.38 -1.38)
+		(end -1.38 3.92)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "2aec2c33-57f5-5acd-bed2-99fad1983290")
+	)
+	(fp_line
+		(start -1.38 -1.38)
+		(end 1.38 -1.38)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "250f6207-00c9-5afa-823d-f636d033ede9")
+	)
+	(fp_line
+		(start -1.38 3.92)
+		(end 1.38 3.92)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "905d4d97-87e2-5db3-a6e9-63e0a6fbf333")
+	)
+	(fp_line
+		(start 1.38 -1.38)
+		(end 1.38 3.92)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "ca212590-a96b-572a-990b-dd4f856b30c3")
+	)
+	(fp_circle
+		(center 0 -1.76)
+		(end 0.25 -1.76)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill yes)
+		(layer "F.SilkS")
+		(uuid "917f9ff3-966c-567e-90e3-1b4a5d3f0532")
+	)
+	(fp_rect
+		(start -1.52 -1.52)
+		(end 1.52 4.06)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "d1f7b7c3-3b0c-58bf-9114-ccd63c926240")
+	)
+	(fp_poly
+		(pts
+			(xy -1.27 -0.635) (xy -0.635 -1.27) (xy 1.27 -1.27) (xy 1.27 3.81) (xy -1.27 3.81)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "220e708e-b81d-5c91-a4d7-40fc4b767498")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 1.27 90)
+		(layer "F.Fab")
+		(uuid "3be9ee0d-4ba6-5534-a736-bacf7fa0a24b")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(pad "1" thru_hole rect
+		(at 0 0)
+		(size 1.7 1.7)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "7d483ffe-ddf8-59f7-a239-9af48549e650")
+	)
+	(pad "2" thru_hole circle
+		(at 0 2.54)
+		(size 1.7 1.7)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "dbb4542a-b869-5b60-a661-258d68130d6d")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/lib/3d/PinHeader_1x02_P2.54mm_Vertical.step"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

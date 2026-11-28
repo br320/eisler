@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "eisler") (type "KiCad") (uri "${KIPRJMOD}/lib/eisler.pretty") (options "") (descr "Eisler library items used by this design (snapshot; see lib/lock.json)"))
+)

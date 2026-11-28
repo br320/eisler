@@ -1,0 +1,156 @@
+Back
+Tools
+Trace Width Calculator
+Get a Quote
+PCB Artist Software
+Free DFM Filecheck
+View All Tools
+Solutions
+Quick-Turn Prototypes
+Advanced Technology PCBs
+Standard Technology PCBs
+Rigid PCBs
+Flex & Rigid-Flex
+Prototype Assembly
+Global Services
+Design Services
+DFM Verification
+View All Solutions
+Resources
+Manufacturing Capabilities
+Certifications
+Laminates
+Stackup Guides
+Tolerances
+Finishes
+Online Specials
+PCB Glossary
+Blog
+Company
+About Us
+Quality Assurance
+Careers
+Markets Served
+Why Choose AdvancedPCB?
+Engineering Student Sponsorships
+FAQs
+View All Company
+Contact Us
+Regional Sales Contacts
+Facilities
+Where to Buy
+View All Contact Us
+Get a Quote
+Contact AdvancedPCB
+Login
+1-800-979-4722
+Search
+Suggested term
+Get a Quote
+Login
+1-800-979-4722
+Home
+/
+PCB Design and Manufacturing Resources
+/
+PCB Finishes
+# PCB Finishes
+### Standard PCB Board Finishes
+It’s important to have the PCBs finished to ensure a consistent surface for connecting components to the boards and to protect against decay. Standard PCBs provide you with UL-approved circuit boards with a tin copper alloy lead-free solder finish that meets the requirements of RoHS, REACH and Conflict Metals regulations.
+Get a Quote
+### Advanced PCBs Board Finishes
+It’s important to have the PCBs finished so their materials will not decay and so there is a consistent surface for connecting components to the board. We can provide you with UL-approved circuit boards with a tin copper alloy lead-free solder finish that meets the requirements of RoHS, REACH and Conflict Metals regulations. See the list of available board finishes for Advanced PCBs.
+| HASL | HASL Lead-Free | Electroless Nickel Gold-ENIG | Immersion Silver - IAg | Organic Solderable Coating- OSP | Immersion Tin - Isn | Electrolytic Nickel Gold-NiAU |
+RoHS Compliant | No | Yes | Yes | Yes | Yes | Yes | Yes |
+Fabrication Costs | Low | Low | Medium | Medium | Low | Medium | High |
+Shelf Life | 1 Year | 1 Year | 1 Year | 9-12 Months* | 9-12 Months | 9-12 Months* | 1 Year |
+Assembly Cycle Capacity | Multiple | Multiple | Multiple | Multiple | Multiple | Multiple | Multiple |
+Multiple Rework Capacity | Limited | Limited | Limited | Yes | No | No | No |
+Solder Wettability | Excellent | Good | Good | Very Good | Good | Good | Good |
+Co-Planitary | Poor | Good | Excellent | Excellent | Excellent | Excellent | Good/Poor |
+Solder Joint Integrity | Excellent | Good | Good | Excellent | Good | Good | Poor ** |
+Low Resistance / High Speed | No | No | No | Yes | N/A | No | No |
+Aluminum Wire Bond | No | No | No | No | Yes | No | Yes |
+* Requires Unique Storage Techniques
+** Thicker Applications of Au can cause embrittlement
+FAQs for PCB Finishes
+What is the difference between ENIG and HASL?
+ENIG (Electroless Nickel Immersion Gold) provides a flat, planar surface ideal for fine-pitch components and BGA assembly, while HASL (Hot Air Solder Leveling) applies a thicker solder coating that is more economical but less planar for dense surface-mount designs.
+What is the best surface finish for a PCB?
+The best PCB surface finish depends on the application, assembly process, reliability requirements, and cost targets. ENIG is commonly used for fine-pitch and high-reliability applications due to its flat surface and strong solderability, while HASL remains a cost-effective option for many standard designs.
+What PCB surface finish is best for RF and high-frequency designs?
+Immersion silver and ENIG are commonly used for RF and high-frequency PCB designs. Immersion silver is often preferred for minimizing conductor loss, while ENIG provides strong corrosion resistance and assembly reliability.
+When should immersion silver be used on a PCB?
+mmersion silver is often used in high-speed digital and RF applications because it provides a flat surface with strong electrical performance and lower insertion loss compared to some alternative finishes.
+Why does PCB surface finish selection matter?
+PCB surface finish impacts solderability, assembly yield, corrosion resistance, shelf life, signal performance, and long-term reliability. The finish must be selected based on component density, operating environment, electrical requirements, and manufacturing processes.
+## We value your privacy
+We use cookies to enhance your browsing experience, serve personalized content, and analyze traffic to better serve your needs. By clicking "Accept All" you consent to our use of cookies. Read more in the privacy policy
+Customize
+Accept All
+Contact us
+Get In Touch Today
+CMMC Certified
+ISO 9001:2015
+MIL-PRF-31032
+ITAR Registered
+All Certifications
+linkedIn
+youtube
+#### Locations
+Aurora, CO (Headquarters) -
+21101 E. 32nd Pkwy.
+Aurora,
+CO
+80011
+- Phone: (303)-576-6610
+Santa Clara, CA -
+3495 De La Cruz Blvd
+Santa Clara,
+CA
+95054
+- Phone: (408)-727-6442
+Chandler, AZ -
+6615 W. Boston St.
+Chandler,
+AZ
+85226
+- Phone: (800)-678-0233
+Anaheim, CA -
+250 E. Emerson Ave
+Orange,
+CA
+92865
+- Phone: (714)-921-0860
+Maple Grove, MN -
+8860 Zachary Ln.
+Maple Grove,
+MN
+55369
+- Phone: (763)-424-3788
+Orange County, CA -
+1900 Petra Lane
+Placentia,
+CA
+92870
+- Phone: (714)-993-0270
+Free DFM Filecheck
+About Us
+Trace Width Calculator
+Get a Quote
+Facilities
+Quality Assurance
+Pricing
+PCB Artist Software
+My AdvancedPCB
+Blog
+Flex & Rigid-Flex
+1-800-979-4722
+Privacy Policy
+ITAR Compliance
+Warranty
+Terms & Conditions
+Cookie Settings
+&copy; Copyright 2026
+AdvancedPCB All rights reserved.
+Scroll to Top

@@ -1,0 +1,25 @@
+{
+  "name": "@eisler/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@eisler/contracts": "*",
+    "@eisler/kicad-runner": "*",
+    "@eisler/store": "*",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23"
+  }
+}

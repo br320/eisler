@@ -1,0 +1,28 @@
+{
+  "name": "@eisler/knowledge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "sources:import": "node dist/cli.js import-sources"
+  },
+  "dependencies": {
+    "@eisler/contracts": "*"
+  },
+  "description": "Eisler design-rules reference: fab rules, library style, IEC conventions, design guidance, checklists, prompts",
+  "files": [
+    "dist",
+    "content",
+    "sources"
+  ]
+}

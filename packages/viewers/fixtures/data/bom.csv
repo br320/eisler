@@ -1,0 +1,11 @@
+Reference,Quantity,Value,Footprint,Internal PN,Status,Unit price (USD)
+"C1, C2",2,220uF,CP_Axial_L18mm,CAP-0007,datasheet-verified,0.42
+"C4, C5",2,10nF,C_Disc_D5mm,CAP-0001,prototype-proven,0.03
+"C6, C7",2,100nF,C_Disc_D5mm,CAP-0002,prototype-proven,0.03
+D1,1,1N4004,D_DO-41,DIO-0003,datasheet-verified,0.05
+"D2, D3, D4, D5, D6, D7",6,BAT43,D_DO-35,DIO-0005,datasheet-verified,0.11
+D10,1,"SCHOTTKY, 1 A",D_DO-41,DIO-0009,draft,0.19
+L1,1,22uH,L_Radial_D10mm,IND-0002,datasheet-verified,0.58
+U3,1,7805,TO-220-3_Horizontal,REG-0001,prototype-proven,0.35
+U4,1,LT1373,DIP-8,REG-0004,datasheet-verified,4.90
+RV1,1,1K,"RV2X4, trimmer",RES-0090,draft,0.62

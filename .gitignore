@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.tmp/
+*.tsbuildinfo
+*.log
+.env
+.env.*
+/workspace/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*-backups/
+fp-info-cache
+*.kicad_prl
+~*.lck
+.npm-install.lock
+packages/web/dist-static/
+# Raw third-party pages kept locally as evidence; the extracted text beside them is what citations are checked against.
+packages/knowledge/sources/**/*.html

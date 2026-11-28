@@ -1,0 +1,44 @@
+[
+  {
+    "id": "model3d.body-dimensions",
+    "kind": "model3d",
+    "description": "Body length and width equal the datasheet's nominal package dimensions.",
+    "how": "Compare the model's bounding box in X and Y (leads excluded where the model separates them) with the dimension table.",
+    "needsDatasheet": true
+  },
+  {
+    "id": "model3d.height",
+    "kind": "model3d",
+    "description": "Model height equals the datasheet's seated height (maximum where only a maximum is given).",
+    "how": "Compare the bounding box top Z with dimension A in the package drawing.",
+    "needsDatasheet": true
+  },
+  {
+    "id": "model3d.origin",
+    "kind": "model3d",
+    "description": "The model's origin coincides with the footprint origin and the seating plane is at Z = 0.",
+    "how": "Read the model's bounding box and the footprint's model transform (must be identity); the body must be centred as the footprint is.",
+    "needsDatasheet": false
+  },
+  {
+    "id": "model3d.rotation",
+    "kind": "model3d",
+    "description": "The model's orientation matches the footprint: pin 1 of the model over pad 1.",
+    "how": "Look at the render of footprint plus model from above; compare the pin-1 feature or lead layout with pad 1.",
+    "needsDatasheet": false
+  },
+  {
+    "id": "model3d.lead-fit",
+    "kind": "model3d",
+    "description": "Leads or terminals of the model land on the footprint's pads.",
+    "how": "In the top render, confirm every lead overlaps its pad and none hangs outside the pad pattern.",
+    "needsDatasheet": false
+  },
+  {
+    "id": "model3d.format",
+    "kind": "model3d",
+    "description": "The model is a valid STEP file in millimetres that KiCad's STEP export accepts.",
+    "how": "Read the model inspection result in the dossier (units, solid count, export result).",
+    "needsDatasheet": false
+  }
+]

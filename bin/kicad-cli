@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Resolves a KiCad 10 kicad-cli: $EISLER_KICAD_CLI, a native kicad-cli >= 10, or the Flatpak build.
+# Note: the Flatpak sandbox only sees files under $HOME (not /tmp).
+set -euo pipefail
+if [[ -n "${EISLER_KICAD_CLI:-}" ]]; then exec "$EISLER_KICAD_CLI" "$@"; fi
+if command -v kicad-cli >/dev/null 2>&1; then
+  major="$(kicad-cli version 2>/dev/null | cut -d. -f1 || echo 0)"
+  if [[ "$major" =~ ^[0-9]+$ && "$major" -ge 10 ]]; then exec kicad-cli "$@"; fi
+fi
+if command -v flatpak >/dev/null 2>&1 && flatpak info org.kicad.KiCad >/dev/null 2>&1; then
+  exec flatpak run --command=kicad-cli org.kicad.KiCad "$@"
+fi
+echo "eisler: no KiCad 10 kicad-cli found (set EISLER_KICAD_CLI)" >&2; exit 127

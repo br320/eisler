@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "id": "advancedpcb-tolerances",
+      "title": "AdvancedPCB — Tolerances",
+      "url": "https://www.advancedpcb.com/en-us/resources/tolerances/",
+      "status": "obtained",
+      "retrievedAt": "2026-11-27",
+      "how": "direct HTTP GET with curl (default client, no special headers) on 2026-11-27; HTTP 200; raw HTML saved",
+      "usedFor": "fab profile: design guidelines (trace, annular ring, edge, mask, slot, silkscreen)",
+      "collection": "advancedpcb",
+      "file": "advancedpcb/tolerances.html",
+      "text": "advancedpcb/text/tolerances.txt",
+      "sha256": "fa6bbe27aaab5dc768957df5780c81213ede7aa94c3dceb4b7b2e01693cc2406",
+      "bytes": 71427
+    },
+    {
+      "id": "advancedpcb-capabilities",
+      "title": "AdvancedPCB — Manufacturing Capabilities (six facilities × Standard / Advanced / Development)",
+      "url": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+      "status": "obtained",
+      "retrievedAt": "2026-11-27",
+      "how": "direct HTTP GET with curl (default client, no special headers) on 2026-11-27; HTTP 200; raw HTML saved",
+      "usedFor": "fab profile: Standard-column limits per facility",
+      "collection": "advancedpcb",
+      "file": "advancedpcb/manufacturing-capabilities.html",
+      "text": "advancedpcb/text/manufacturing-capabilities.txt",
+      "sha256": "b770e5870139376f5593391bf578b28bbda567ea621c3af1f0dbb5634718be2d",
+      "bytes": 378998
+    },
+    {
+      "id": "advancedpcb-stackups",
+      "title": "AdvancedPCB — PCB Stackup Resources",
+      "url": "https://www.advancedpcb.com/en-us/resources/stackups/",
+      "status": "obtained",
+      "retrievedAt": "2026-11-27",
+      "how": "direct HTTP GET with curl (default client, no special headers) on 2026-11-27; HTTP 200; raw HTML saved",
+      "usedFor": "fab profile: finished thickness options, prepreg thickness guide (the standard stackup drawings are images and were not read)",
+      "collection": "advancedpcb",
+      "file": "advancedpcb/stackups.html",
+      "text": "advancedpcb/text/stackups.txt",
+      "sha256": "fb0e41cd1e3ccb4d5721e4086e0349d57f227b72650f896b497aa0e67774636f",
+      "bytes": 92106
+    },
+    {
+      "id": "advancedpcb-finishes",
+      "title": "AdvancedPCB — PCB Finishes",
+      "url": "https://www.advancedpcb.com/en-us/resources/pcb-finishes/",
+      "status": "obtained",
+      "retrievedAt": "2026-11-27",
+      "how": "direct HTTP GET with curl (default client, no special headers) on 2026-11-27; HTTP 200; raw HTML saved",
+      "usedFor": "fab profile: available surface finishes",
+      "collection": "advancedpcb",
+      "file": "advancedpcb/pcb-finishes.html",
+      "text": "advancedpcb/text/pcb-finishes.txt",
+      "sha256": "e3139871751806aaa9dbda3ed3bdada92de33c2a002ac1592d42429782deb50f",
+      "bytes": 69833
+    },
+    {
+      "id": "octopart-style-guide",
+      "title": "Octopart CAD Model Style Guide (not used)",
+      "url": "https://octopart.com/documentation/style-guide",
+      "status": "not-read",
+      "retrievedAt": "2026-11-27",
+      "how": "HTTP 403 Forbidden to every automated fetch on 2026-11-27 (planner; builder's WebFetch; builder's plain curl). No copy is held, nothing from it was read, and access controls were not circumvented.",
+      "usedFor": "Nothing. It was the first choice for the library style; the owner replaced it with the documented house style on 2026-11-27 (REQUIREMENTS §3). No rule cites it; the entry records why."
+    },
+    {
+      "id": "iec-60617",
+      "title": "IEC 60617 — Graphical symbols for diagrams",
+      "status": "not-read",
+      "how": "Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so.",
+      "usedFor": "symbol shapes (rectangular resistor etc.), written from common practice"
+    },
+    {
+      "id": "iec-60062",
+      "title": "IEC 60062 — Marking codes for resistors and capacitors (RKM value code, tolerance letters)",
+      "status": "not-read",
+      "how": "Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so.",
+      "usedFor": "value and tolerance codes of the part-number scheme (PLAN §5.2)"
+    },
+    {
+      "id": "iec-61082",
+      "title": "IEC 61082-1 — Preparation of documents used in electrotechnology",
+      "status": "not-read",
+      "how": "Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so.",
+      "usedFor": "schematic drawing conventions (signal flow, power up / ground down)"
+    },
+    {
+      "id": "ipc-7351",
+      "title": "IPC-7351B — Generic requirements for surface mount design and land pattern standard",
+      "status": "not-read",
+      "how": "Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so.",
+      "usedFor": "footprint conventions of the house style (courtyard, zero-orientation, origin), written from common practice"
+    },
+    {
+      "id": "ipc-2221",
+      "title": "IPC-2221 — Generic standard on printed board design",
+      "status": "not-read",
+      "how": "Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so.",
+      "usedFor": "trace current formula and clearance guidance in design/, quoted from common engineering use"
+    },
+    {
+      "id": "ipc-2152",
+      "title": "IPC-2152 — Standard for determining current-carrying capacity in printed board design",
+      "status": "not-read",
+      "how": "Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so.",
+      "usedFor": "named as the better reference for trace current; not used numerically"
+    },
+    {
+      "id": "usb-type-c",
+      "title": "USB Type-C Cable and Connector Specification / USB Power Delivery Specification (USB-IF)",
+      "status": "not-read",
+      "how": "Not obtained: the standard is sold, not published. Nothing is quoted from it; rules that follow its tradition are marked `internal` and say so.",
+      "usedFor": "design/usb-c-pd.md, written from common engineering knowledge; USB-IF documents were not opened by the builder"
+    },
+    {
+      "id": "kicad-10-install",
+      "title": "KiCad 10.0.5 installation: demo projects and `.kicad_pro` / `.kicad_dru` files",
+      "status": "obtained",
+      "retrievedAt": "2026-11-27",
+      "how": "Read in place from the Flatpak install on the dev host (`$KICAD_APP/demos/…`); files are not copied here. The rendered rule file is tested against `bin/kicad-cli pcb drc`.",
+      "usedFor": "custom-rule (.kicad_dru) syntax and project rule keys"
+    },
+    {
+      "id": "eisler-internal",
+      "title": "Eisler internal engineering practice",
+      "status": "internal",
+      "how": "Written by the builder from general engineering practice. No external document; each rule's `basis` says where the convention comes from.",
+      "usedFor": "the library house style, internal rules, checklists, design guidance, prompts"
+    }
+  ]
+}

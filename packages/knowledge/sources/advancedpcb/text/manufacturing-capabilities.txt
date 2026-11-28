@@ -1,0 +1,684 @@
+Back
+Tools
+Trace Width Calculator
+Get a Quote
+PCB Artist Software
+Free DFM Filecheck
+View All Tools
+Solutions
+Quick-Turn Prototypes
+Advanced Technology PCBs
+Standard Technology PCBs
+Rigid PCBs
+Flex & Rigid-Flex
+Prototype Assembly
+Global Services
+Design Services
+DFM Verification
+View All Solutions
+Resources
+Manufacturing Capabilities
+Certifications
+Laminates
+Stackup Guides
+Tolerances
+Finishes
+Online Specials
+PCB Glossary
+Blog
+Company
+About Us
+Quality Assurance
+Careers
+Markets Served
+Why Choose AdvancedPCB?
+Engineering Student Sponsorships
+FAQs
+View All Company
+Contact Us
+Regional Sales Contacts
+Facilities
+Where to Buy
+View All Contact Us
+Get a Quote
+Contact AdvancedPCB
+Login
+1-800-979-4722
+Search
+Suggested term
+Get a Quote
+Login
+1-800-979-4722
+Home
+/
+PCB Design and Manufacturing Resources
+/
+Manufacturing Capabilities
+# Manufacturing Capabilities
+We are a comprehensive solutions provider for all your PCB needs. From design through final assembly, small batch to high volume, quick-turnaround to long-lead times, AdvancedPCB is your go-to printed circuit board partner. Our capabilities range from standard technology to the most advanced products in the world. The products we manufacturing include HDI, UDHI, RF/microwave PCBs, flex and rigid-flex circuits, SMT and through-hole assembly and design layout services. If you have any questions about our capabilities, please give us a call at 1-800-979-4722 or contact your regional sales rep. here.
+### Select a facility to view capabilities
+Santa Clara, CA
+Orange County, CA
+Chandler, AZ
+Anaheim, CA
+Maple Grove, MN
+Aurora, CO
+Attributes
+Jump To
+Change Facility
+Trace/Space - Base Copper Thickness
+Etch Requirements
+Drill & Rout
+Impedance
+Solder Mask & Silkscreen
+Spacing & Registration
+Standard
+Advanced
+Development (NPI)
+Capability rows: Facility | Attribute | Standard | Advanced | Development (NPI)
+SantaClaraCA | Maximum Board Size | 16x22 | 19x22 |
+SantaClaraCA | Maximum Panel Size | 18 x 24 | 21x24, 20x26 | N/A
+SantaClaraCA | Maximum Board Thickness | 0.25 | |
+SantaClaraCA | Minimum Board Thickness | 0.01 | 0.008 |
+SantaClaraCA | Overall Board Thickness Tolerance (+/- %) | 10% | 7% | 5%
+SantaClaraCA | Warpage/ Bow and Twist capability - mils per Inch | 0.0100 | 0.0075 | 0.0050
+SantaClaraCA | Maximum Rigid Layer Count | 28 | 42 | 42+
+SantaClaraCA | Maximum Flex Layer Count | | |
+SantaClaraCA | Maximum Rigid-Flex Layer Count | | |
+SantaClaraCA | Minimum Core Thickness | 0.002 | 0.001 | 0.0005
+SantaClaraCA | Minimum Dielectric Thickness | 0.002 | 0.001 |
+SantaClaraCA | Lam Cycles Rigid | 5x | 7x | 9X
+SantaClaraCA | Lam Cycles Flex | N/A | N/A |
+SantaClaraCA | Lam Cycles Rigid-Flex | N/A | N/A |
+OrangeCountyCA | Maximum Board Size | 16x22 | 18x22 | N/A
+OrangeCountyCA | Maximum Panel Size | 18x24 | 21x24 | N/A
+OrangeCountyCA | Maximum Board Thickness | 0.125 | 0.25 | N/A
+OrangeCountyCA | Minimum Board Thickness | 0.01 | 0.008 | 0.005
+OrangeCountyCA | Overall Board Thickness Tolerance (+/- %) | 10% | 7% | 5%
+OrangeCountyCA | Warpage/ Bow and Twist capability - mils per Inch | 0.0075 | 0.0060 | 0.0050
+OrangeCountyCA | Maximum Rigid Layer Count | < 20 | 38 | >40
+OrangeCountyCA | Maximum Flex Layer Count | | |
+OrangeCountyCA | Maximum Rigid-Flex Layer Count | | |
+OrangeCountyCA | Minimum Core Thickness | 0.002 | |
+OrangeCountyCA | Minimum Dielectric Thickness | 0.003 | 0.002 | 0.0015
+OrangeCountyCA | Lam Cycles Rigid | 4X | 6X | >6
+OrangeCountyCA | Lam Cycles Flex | N/A | N/A | N/A
+OrangeCountyCA | Lam Cycles Rigid-Flex | N/A | N/A | N/A
+ChandlerAZ | Maximum Board Size | 14x20 | 15x21 | 16x22
+ChandlerAZ | Maximum Panel Size | | 18x24 | 21x24
+ChandlerAZ | Maximum Board Thickness | 0.19 | 0.20 | >.200
+ChandlerAZ | Minimum Board Thickness | 0.01 | 0.008 | ≤.007
+ChandlerAZ | Overall Board Thickness Tolerance (+/- %) | 10% | 8% | 6%
+ChandlerAZ | Warpage/ Bow and Twist capability - mils per Inch | 0.0100 | 0.0075 | 0.0050
+ChandlerAZ | Maximum Rigid Layer Count | 24 | 26-30 | 32+
+ChandlerAZ | Maximum Flex Layer Count | | |
+ChandlerAZ | Maximum Rigid-Flex Layer Count | | |
+ChandlerAZ | Minimum Core Thickness | 0.002 | 0.001 | 0.001 Flex
+ChandlerAZ | Minimum Dielectric Thickness | 0.002 | 0.001 | .001 Flex
+ChandlerAZ | Lam Cycles Rigid | 3x | 5x | 8x
+ChandlerAZ | Lam Cycles Flex | N/A | N/A | N/A
+ChandlerAZ | Lam Cycles Rigid-Flex | N/A | N/A | N/A
+AnaheimCA | Maximum Board Size | 15x21 | 21x25 |
+AnaheimCA | Maximum Panel Size | 18x24 | 24x26 | >24x26
+AnaheimCA | Maximum Board Thickness | .250" | .320" |
+AnaheimCA | Minimum Board Thickness | 0.002 flex | 0.002 flex | 0.002 flex
+AnaheimCA | Overall Board Thickness Tolerance (+/- %) | 10% | 7% | 5%
+AnaheimCA | Warpage/ Bow and Twist capability - mils per Inch | 0.0100 | 0.0075 | 0.0050
+AnaheimCA | Maximum Rigid Layer Count | 28 | 38 | 38+
+AnaheimCA | Maximum Flex Layer Count | 6 | 10 | 12+
+AnaheimCA | Maximum Rigid-Flex Layer Count | 14 | 24 | 30+
+AnaheimCA | Minimum Core Thickness | .0005 Flex | .001 Flex | .0005 Flex
+AnaheimCA | Minimum Dielectric Thickness | .0005 Flex | .001 Flex | .0005 Flex
+AnaheimCA | Lam Cycles Rigid | 3x | 4x | >4
+AnaheimCA | Lam Cycles Flex | 2x | 4x | >4
+AnaheimCA | Lam Cycles Rigid-Flex | 3x | 4x | >4
+MapleGroveMN | Maximum Board Size | 16 x 22 | 16 x 52, 22 x 28 |
+MapleGroveMN | Maximum Panel Size | 18 x 24 | 18 x 54, 24 x 30 | 36 x 119 DS
+MapleGroveMN | Maximum Board Thickness | | 0.25 |
+MapleGroveMN | Minimum Board Thickness | .010 Rigid | .008 Rigid | .006 Rigid
+MapleGroveMN | Overall Board Thickness Tolerance (+/- %) | 10% | 7% | 5%
+MapleGroveMN | Warpage/ Bow and Twist capability - mils per Inch | 0.0100 | 0.0075 | 0.0050
+MapleGroveMN | Maximum Rigid Layer Count | 26 | 40 | 40 +
+MapleGroveMN | Maximum Flex Layer Count | N/A | N/A | N/A
+MapleGroveMN | Maximum Rigid-Flex Layer Count | N/A | N/A | N/A
+MapleGroveMN | Minimum Core Thickness | 0.004 | 0.002 | 0.0010
+MapleGroveMN | Minimum Dielectric Thickness | 0.002 | 0.001 | N/A
+MapleGroveMN | Lam Cycles Rigid | 3x | 6x | >6x
+MapleGroveMN | Lam Cycles Flex | N/A | N/A | N/A
+MapleGroveMN | Lam Cycles Rigid-Flex | N/A | N/A | N/A
+AuroraCO | Maximum Board Size | 16x22 | |
+AuroraCO | Maximum Panel Size | 18x24 | |
+AuroraCO | Maximum Board Thickness | 0.125 | 0.155 |
+AuroraCO | Minimum Board Thickness | 0.031 | 0.01 |
+AuroraCO | Overall Board Thickness Tolerance (+/- %) | 10% | |
+AuroraCO | Warpage/ Bow and Twist capability - mils per Inch | 0.0100 | 0.0750 |
+AuroraCO | Maximum Rigid Layer Count | 18 | 24 |
+AuroraCO | Maximum Flex Layer Count | | |
+AuroraCO | Maximum Rigid-Flex Layer Count | | |
+AuroraCO | Minimum Core Thickness | 0.003 | |
+AuroraCO | Minimum Dielectric Thickness | 0.003 | |
+AuroraCO | Lam Cycles Rigid | | |
+AuroraCO | Lam Cycles Flex | | |
+AuroraCO | Lam Cycles Rigid-Flex | | |
+SantaClaraCA | Inner Layer Width - 1/4 oz. Cu | 0.0025 | 0.003 |
+SantaClaraCA | Inner Layer Width - 1/2 oz Cu | 0.0035 | 0.0025 | 0.002
+SantaClaraCA | Inner Layer Width - 1 oz. Cu | 0.0045 | 0.0035 | 0.003
+SantaClaraCA | Inner Layer Width - 2 oz. Cu | 0.006 | 0.0055 | 0.004
+SantaClaraCA | Inner Layer Width - 3 oz. Cu | 0.008 | 0.0075 | 0.006
+SantaClaraCA | Inner Layer Width - 4 oz. Cu | 0.01 | 0.009 | N/A
+SantaClaraCA | Inner Layer Space - Trace to Trace - 1/2 oz. Cu | 0.0035 | 0.0025 | 0.002
+SantaClaraCA | Inner Layer Space - Trace to Trace - 1 oz. Cu | 0.0045 | 0.004 | 0.003
+SantaClaraCA | Inner Layer Space - Trace to Trace - 2 oz. Cu | 0.006 | 0.0055 | 0.005
+SantaClaraCA | Inner Layer Space - Trace to Trace - 3 oz. Cu | 0.008 | 0.0075 | 0.006
+SantaClaraCA | Inner Layer Space - Trace to Trace - 4 oz. Cu | 0.01 | 0.009 | N/A
+SantaClaraCA | Outer Layer Width - 1/4 & 3/8 oz. Cu. Base | 0.003 | 0.002 | 0.0015
+SantaClaraCA | Outer Layer Width - 1/2 oz. Cu. Base | 0.0045 | 0.003 | 0.0022
+SantaClaraCA | Outer Layer Width - 1 oz. Cu. Base | 0.0055 | 0.004 | 0.003
+SantaClaraCA | Outer Layer Width - 2 oz. Cu. Base | 0.007 | 0.0055 | 0.004
+SantaClaraCA | Outer Layer Width - 3 oz. Cu. Base | 0.009 | 0.0075 | 0.006
+SantaClaraCA | Outer Layer Space - Trace to Trace - 1/4 & 3/8 oz. Cu. Base | 0.003 | 0.002 | 0.0015
+SantaClaraCA | Outer Layer Space - Trace to Trace - 1/2 oz. Cu. Base | 0.003 | 0.0025 | 0.0022
+SantaClaraCA | Outer Layer Space - Trace to Trace - 1 oz. Cu. Base | 0.0055 | 0.004 | 0.003
+SantaClaraCA | Outer Layer Space - Trace to Trace - 2 oz. Cu. Base | 0.007 | 0.0055 | 0.005
+SantaClaraCA | Outer Layer Space - Trace to Trace - 3 oz. Cu. Base | 0.009 | 0.0075 | 0.006
+SantaClaraCA | Gold Body / Bi-Level Gold w/ 0.25oz foil | 0.0035 | 0.003 |
+SantaClaraCA | Gold Body / Bi-Level Gold w/ 0.5oz foil | 0.004 | 0.0035 |
+SantaClaraCA | Minimum Outer Layer Trace Widths for Boards With Filled and Plated Over Vias. | 0.005 | 0.004 | 0.003
+SantaClaraCA | Minimum Outer Layer Spacing for Boards With Filled and Plated Over Vias. | 0.006 | 0.005 | 0.004
+OrangeCountyCA | Inner Layer Width - 1/4 oz. Cu | 0.0025 | 0.002 | 0.0015
+OrangeCountyCA | Inner Layer Width - 1/2 oz Cu | 0.003 | 0.0025 | 0.002
+OrangeCountyCA | Inner Layer Width - 1 oz. Cu | 0.004 | 0.0035 | 0.003
+OrangeCountyCA | Inner Layer Width - 2 oz. Cu | 0.006 | 0.0055 | 0.005
+OrangeCountyCA | Inner Layer Width - 3 oz. Cu | 0.008 | 0.0075 | 0.007
+OrangeCountyCA | Inner Layer Width - 4 oz. Cu | 0.01 | 0.009 |
+OrangeCountyCA | Inner Layer Space - Trace to Trace - 1/2 oz. Cu | 0.003 | 0.003 | 0.00275
+OrangeCountyCA | Inner Layer Space - Trace to Trace - 1 oz. Cu | 0.005 | 0.004 | 0.0035
+OrangeCountyCA | Inner Layer Space - Trace to Trace - 2 oz. Cu | 0.006 | 0.005 | 0.00475
+OrangeCountyCA | Inner Layer Space - Trace to Trace - 3 oz. Cu | 0.008 | 0.0075 | 0.007
+OrangeCountyCA | Inner Layer Space - Trace to Trace - 4 oz. Cu | 0.01 | 0.009 |
+OrangeCountyCA | Outer Layer Width - 1/4 & 3/8 oz. Cu. Base | 0.003 | 0.0025 | 0.002
+OrangeCountyCA | Outer Layer Width - 1/2 oz. Cu. Base | 0.0035 | 0.003 | 0.0025
+OrangeCountyCA | Outer Layer Width - 1 oz. Cu. Base | 0.005 | 0.004 | 0.003
+OrangeCountyCA | Outer Layer Width - 2 oz. Cu. Base | 0.007 | 0.006 | 0.0055
+OrangeCountyCA | Outer Layer Width - 3 oz. Cu. Base | 0.009 | 0.008 | n/a
+OrangeCountyCA | Outer Layer Space - Trace to Trace - 1/4 & 3/8 oz. Cu. Base | 0.003 | 0.00275 | 0.0025
+OrangeCountyCA | Outer Layer Space - Trace to Trace - 1/2 oz. Cu. Base | 0.00375 | 0.0035 | 0.00325
+OrangeCountyCA | Outer Layer Space - Trace to Trace - 1 oz. Cu. Base | 0.006 | 0.0055 | 0.005
+OrangeCountyCA | Outer Layer Space - Trace to Trace - 2 oz. Cu. Base | 0.007 | 0.006 |
+OrangeCountyCA | Outer Layer Space - Trace to Trace - 3 oz. Cu. Base | 0.009 | 0.008 |
+OrangeCountyCA | Gold Body / Bi-Level Gold w/ 0.25oz foil | 0.004 | 0.0035 |
+OrangeCountyCA | Gold Body / Bi-Level Gold w/ 0.5oz foil | 0.0045 | 0.004 |
+OrangeCountyCA | Minimum Outer Layer Trace Widths for Boards With Filled and Plated Over Vias. | 0.005 | 0.004 | 0.003
+OrangeCountyCA | Minimum Outer Layer Spacing for Boards With Filled and Plated Over Vias. | 0.006 | 0.005 | 0.004
+ChandlerAZ | Inner Layer Width - 1/4 oz. Cu | 0.0025 | 0.003 |
+ChandlerAZ | Inner Layer Width - 1/2 oz Cu | 0.0035 | 0.003 | 0.00275
+ChandlerAZ | Inner Layer Width - 1 oz. Cu | 0.0045 | 0.0035 | 0.003
+ChandlerAZ | Inner Layer Width - 2 oz. Cu | 0.006 | 0.0055 | 0.005
+ChandlerAZ | Inner Layer Width - 3 oz. Cu | 0.008 | 0.0075 | 0.007
+ChandlerAZ | Inner Layer Width - 4 oz. Cu | 0.01 | 0.009 | 0.0085
+ChandlerAZ | Inner Layer Space - Trace to Trace - 1/2 oz. Cu | 0.0035 | 0.003 | 0.00275
+ChandlerAZ | Inner Layer Space - Trace to Trace - 1 oz. Cu | 0.0045 | 0.004 | 0.0035
+ChandlerAZ | Inner Layer Space - Trace to Trace - 2 oz. Cu | 0.006 | 0.0055 | 0.005
+ChandlerAZ | Inner Layer Space - Trace to Trace - 3 oz. Cu | 0.008 | 0.0075 | 0.007
+ChandlerAZ | Inner Layer Space - Trace to Trace - 4 oz. Cu | 0.01 | 0.009 | 0.008
+ChandlerAZ | Outer Layer Width - 1/4 & 3/8 oz. Cu. Base | 0.0035 | 0.003 | 0.00275
+ChandlerAZ | Outer Layer Width - 1/2 oz. Cu. Base | 0.0045 | 0.0035 | 0.003
+ChandlerAZ | Outer Layer Width - 1 oz. Cu. Base | 0.0055 | 0.004 | 0.003
+ChandlerAZ | Outer Layer Width - 2 oz. Cu. Base | 0.01 | 0.006 | 0.005
+ChandlerAZ | Outer Layer Width - 3 oz. Cu. Base | 0.009 | 0.0075 | 0.007
+ChandlerAZ | Outer Layer Space - Trace to Trace - 1/4 & 3/8 oz. Cu. Base | 0.0035 | 0.003 | 0.00275
+ChandlerAZ | Outer Layer Space - Trace to Trace - 1/2 oz. Cu. Base | 0.004 | 0.0035 | 0.003
+ChandlerAZ | Outer Layer Space - Trace to Trace - 1 oz. Cu. Base | 0.0055 | 0.0045 | 0.0035
+ChandlerAZ | Outer Layer Space - Trace to Trace - 2 oz. Cu. Base | 0.007 | 0.0065 | 0.006
+ChandlerAZ | Outer Layer Space - Trace to Trace - 3 oz. Cu. Base | 0.009 | 0.008 | 0.007
+ChandlerAZ | Gold Body / Bi-Level Gold w/ 0.25oz foil | | |
+ChandlerAZ | Gold Body / Bi-Level Gold w/ 0.5oz foil | | |
+ChandlerAZ | Minimum Outer Layer Trace Widths for Boards With Filled and Plated Over Vias. | 0.005 | 0.004 | 0.0035
+ChandlerAZ | Minimum Outer Layer Spacing for Boards With Filled and Plated Over Vias. | 0.006 | 0.005 | 0.0045
+AnaheimCA | Inner Layer Width - 1/4 oz. Cu | 0.0025 | 0.003 |
+AnaheimCA | Inner Layer Width - 1/2 oz Cu | 0.0035 | 0.003 | 0.0025
+AnaheimCA | Inner Layer Width - 1 oz. Cu | 0.0045 | 0.0035 | 0.003
+AnaheimCA | Inner Layer Width - 2 oz. Cu | 0.006 | 0.0055 | 0.0045
+AnaheimCA | Inner Layer Width - 3 oz. Cu | 0.008 | 0.0075 | 0.006
+AnaheimCA | Inner Layer Width - 4 oz. Cu | 0.01 | 0.009 | N/A
+AnaheimCA | Inner Layer Space - Trace to Trace - 1/2 oz. Cu | 0.0035 | 0.003 | 0.0025
+AnaheimCA | Inner Layer Space - Trace to Trace - 1 oz. Cu | 0.0045 | 0.0035 | 0.003
+AnaheimCA | Inner Layer Space - Trace to Trace - 2 oz. Cu | 0.006 | 0.0055 | 0.005
+AnaheimCA | Inner Layer Space - Trace to Trace - 3 oz. Cu | 0.008 | 0.0075 | 0.006
+AnaheimCA | Inner Layer Space - Trace to Trace - 4 oz. Cu | 0.01 | 0.009 | N/A
+AnaheimCA | Outer Layer Width - 1/4 & 3/8 oz. Cu. Base | 0.003 | 0.0025 | 0.002
+AnaheimCA | Outer Layer Width - 1/2 oz. Cu. Base | 0.0045 | 0.003 | 0.0025
+AnaheimCA | Outer Layer Width - 1 oz. Cu. Base | 0.0055 | 0.004 | 0.003
+AnaheimCA | Outer Layer Width - 2 oz. Cu. Base | 0.007 | 0.0055 | 0.004
+AnaheimCA | Outer Layer Width - 3 oz. Cu. Base | 0.009 | 0.0075 | 0.006
+AnaheimCA | Outer Layer Space - Trace to Trace - 1/4 & 3/8 oz. Cu. Base | 0.003 | 0.0025 | 0.002
+AnaheimCA | Outer Layer Space - Trace to Trace - 1/2 oz. Cu. Base | 0.0035 | 0.003 | 0.0025
+AnaheimCA | Outer Layer Space - Trace to Trace - 1 oz. Cu. Base | 0.0055 | 0.004 | 0.003
+AnaheimCA | Outer Layer Space - Trace to Trace - 2 oz. Cu. Base | 0.007 | 0.0055 | 0.005
+AnaheimCA | Outer Layer Space - Trace to Trace - 3 oz. Cu. Base | 0.009 | 0.0075 | 0.006
+AnaheimCA | Gold Body / Bi-Level Gold w/ 0.25oz foil | 0.0035 | 0.003 |
+AnaheimCA | Gold Body / Bi-Level Gold w/ 0.5oz foil | 0.004 | 0.0035 |
+AnaheimCA | Minimum Outer Layer Trace Widths for Boards With Filled and Plated Over Vias. | 0.005 | 0.004 | 0.003
+AnaheimCA | Minimum Outer Layer Spacing for Boards With Filled and Plated Over Vias. | .006 | .005 | .004
+MapleGroveMN | Inner Layer Width - 1/4 oz. Cu | | |
+MapleGroveMN | Inner Layer Width - 1/2 oz Cu | 0.003 | 0.0025 | -
+MapleGroveMN | Inner Layer Width - 1 oz. Cu | 0.004 | 0.0035 |
+MapleGroveMN | Inner Layer Width - 2 oz. Cu | 0.006 | 0.0055 | -
+MapleGroveMN | Inner Layer Width - 3 oz. Cu | 0.008 | 0.007 |
+MapleGroveMN | Inner Layer Width - 4 oz. Cu | 0.01 | 0.009 |
+MapleGroveMN | Inner Layer Space - Trace to Trace - 1/2 oz. Cu | 0.003 | 0.0025 |
+MapleGroveMN | Inner Layer Space - Trace to Trace - 1 oz. Cu | 0.004 | 0.004 |
+MapleGroveMN | Inner Layer Space - Trace to Trace - 2 oz. Cu | 0.007 | 0.006 |
+MapleGroveMN | Inner Layer Space - Trace to Trace - 3 oz. Cu | 0.01 | 0.009 |
+MapleGroveMN | Inner Layer Space - Trace to Trace - 4 oz. Cu | 0.013 | 0.012 |
+MapleGroveMN | Outer Layer Width - 1/4 & 3/8 oz. Cu. Base | 0.003 | 0.0025 |
+MapleGroveMN | Outer Layer Width - 1/2 oz. Cu. Base | 0.003 | 0.0025 |
+MapleGroveMN | Outer Layer Width - 1 oz. Cu. Base | 0.004 | 0.004 |
+MapleGroveMN | Outer Layer Width - 2 oz. Cu. Base | 0.005 | 0.005 |
+MapleGroveMN | Outer Layer Width - 3 oz. Cu. Base | 0.008 | 0.008 |
+MapleGroveMN | Outer Layer Space - Trace to Trace - 1/4 & 3/8 oz. Cu. Base | 0.003 | 0.0025 |
+MapleGroveMN | Outer Layer Space - Trace to Trace - 1/2 oz. Cu. Base | 0.003 | 0.0025 |
+MapleGroveMN | Outer Layer Space - Trace to Trace - 1 oz. Cu. Base | 0.005 | 0.004 |
+MapleGroveMN | Outer Layer Space - Trace to Trace - 2 oz. Cu. Base | 0.007 | 0.006 |
+MapleGroveMN | Outer Layer Space - Trace to Trace - 3 oz. Cu. Base | 0.008 | 0.007 |
+MapleGroveMN | Gold Body / Bi-Level Gold w/ 0.25oz foil | 0.0035 | 0.003 |
+MapleGroveMN | Gold Body / Bi-Level Gold w/ 0.5oz foil | 0.004 | 0.0035 |
+MapleGroveMN | Minimum Outer Layer Trace Widths for Boards With Filled and Plated Over Vias. | 0.004 | 0.0035 |
+MapleGroveMN | Minimum Outer Layer Spacing for Boards With Filled and Plated Over Vias. | 0.004 | 0.0035 |
+AuroraCO | Inner Layer Width - 1/4 oz. Cu | | |
+AuroraCO | Inner Layer Width - 1/2 oz Cu | 0.003 | |
+AuroraCO | Inner Layer Width - 1 oz. Cu | 0.004 | |
+AuroraCO | Inner Layer Width - 2 oz. Cu | 0.005 | |
+AuroraCO | Inner Layer Width - 3 oz. Cu | 0.008 | |
+AuroraCO | Inner Layer Width - 4 oz. Cu | 0.012 | 0.01 |
+AuroraCO | Inner Layer Space - Trace to Trace - 1/2 oz. Cu | 0.003 | |
+AuroraCO | Inner Layer Space - Trace to Trace - 1 oz. Cu | 0.004 | |
+AuroraCO | Inner Layer Space - Trace to Trace - 2 oz. Cu | 0.005 | |
+AuroraCO | Inner Layer Space - Trace to Trace - 3 oz. Cu | 0.008 | |
+AuroraCO | Inner Layer Space - Trace to Trace - 4 oz. Cu | 0.012 | 0.01 |
+AuroraCO | Outer Layer Width - 1/4 & 3/8 oz. Cu. Base | 0.003 | |
+AuroraCO | Outer Layer Width - 1/2 oz. Cu. Base | 0.004 | |
+AuroraCO | Outer Layer Width - 1 oz. Cu. Base | 0.005 | |
+AuroraCO | Outer Layer Width - 2 oz. Cu. Base | 0.008 | |
+AuroraCO | Outer Layer Width - 3 oz. Cu. Base | 0.012 | 0.01 |
+AuroraCO | Outer Layer Space - Trace to Trace - 1/4 & 3/8 oz. Cu. Base | 0.003 | |
+AuroraCO | Outer Layer Space - Trace to Trace - 1/2 oz. Cu. Base | 0.004 | |
+AuroraCO | Outer Layer Space - Trace to Trace - 1 oz. Cu. Base | 0.005 | |
+AuroraCO | Outer Layer Space - Trace to Trace - 2 oz. Cu. Base | 0.008 | |
+AuroraCO | Outer Layer Space - Trace to Trace - 3 oz. Cu. Base | 0.012 | 0.01 |
+AuroraCO | Gold Body / Bi-Level Gold w/ 0.25oz foil | | |
+AuroraCO | Gold Body / Bi-Level Gold w/ 0.5oz foil | 0.004 | |
+AuroraCO | Minimum Outer Layer Trace Widths for Boards With Filled and Plated Over Vias. | 0.005 | 0.003 |
+AuroraCO | Minimum Outer Layer Spacing for Boards With Filled and Plated Over Vias. | 0.005 | 0.003 |
+SantaClaraCA | Minimum copper sliver between antipads | 0.005 | 0.004 |
+SantaClaraCA | Etch Tolerance and factor 1/2 OZ Cu or less inner/outer NO VF | +/-.00075 | +/-.0005 |
+SantaClaraCA | Etch Tolerance and factor 1/2 OZ Cu or less inner/outer w/ VF | +/-.0015 | +/-.001 |
+SantaClaraCA | Etch Tolerance and factor 1 OZ Cu inner/outer NO VF | +/-.0015 | +/-.001 |
+SantaClaraCA | Etch Tolerance and factor 2 OZ Cu inner/outer NO VF | +/-.002 | +/-.0015 |
+SantaClaraCA | Etch Tolerance and factor 3 OZ Cu inner/outer NO VF | +/-.0025 | +/-.002 |
+OrangeCountyCA | Minimum copper sliver between antipads | 0.005 | 0.005 |
+OrangeCountyCA | Etch Tolerance and factor 1/2 OZ Cu or less inner/outer NO VF | 20% | 15% | 10%
+OrangeCountyCA | Etch Tolerance and factor 1/2 OZ Cu or less inner/outer w/ VF | 20% | 15% | 10%
+OrangeCountyCA | Etch Tolerance and factor 1 OZ Cu inner/outer NO VF | 20% | 15% | 10%
+OrangeCountyCA | Etch Tolerance and factor 2 OZ Cu inner/outer NO VF | 20% | 15% | 10%
+OrangeCountyCA | Etch Tolerance and factor 3 OZ Cu inner/outer NO VF | 20% | 15% |
+ChandlerAZ | Minimum copper sliver between antipads | 0.005 | 0.004 |
+ChandlerAZ | Etch Tolerance and factor 1/2 OZ Cu or less inner/outer NO VF | +/-.00075 | +/-.0005 |
+ChandlerAZ | Etch Tolerance and factor 1/2 OZ Cu or less inner/outer w/ VF | +/-.0015 | +/-.001 |
+ChandlerAZ | Etch Tolerance and factor 1 OZ Cu inner/outer NO VF | +/-.0015 | +/-.001 |
+ChandlerAZ | Etch Tolerance and factor 2 OZ Cu inner/outer NO VF | +/-.002 | +/-.0015 |
+ChandlerAZ | Etch Tolerance and factor 3 OZ Cu inner/outer NO VF | +/-.0025 | +/-.002 |
+AnaheimCA | Minimum copper sliver between antipads | 0.005 | 0.004 |
+AnaheimCA | Etch Tolerance and factor 1/2 OZ Cu or less inner/outer NO VF | +/-.00075 | +/-.0005 |
+AnaheimCA | Etch Tolerance and factor 1/2 OZ Cu or less inner/outer w/ VF | +/-.0015 | +/-.001 |
+AnaheimCA | Etch Tolerance and factor 1 OZ Cu inner/outer NO VF | +/-.0015 | +/-.001 |
+AnaheimCA | Etch Tolerance and factor 2 OZ Cu inner/outer NO VF | +/-.002 | +/-.0015 |
+AnaheimCA | Etch Tolerance and factor 3 OZ Cu inner/outer NO VF | +/-.0025 | +/-.002 |
+MapleGroveMN | Minimum copper sliver between antipads | 0.005 | 0.004 |
+MapleGroveMN | Etch Tolerance and factor 1/2 OZ Cu or less inner/outer NO VF | +/-.00075 | +/-.0005 |
+MapleGroveMN | Etch Tolerance and factor 1/2 OZ Cu or less inner/outer w/ VF | +/-.001 | +/-.001 |
+MapleGroveMN | Etch Tolerance and factor 1 OZ Cu inner/outer NO VF | +/-.002 | +/-.0015 |
+MapleGroveMN | Etch Tolerance and factor 2 OZ Cu inner/outer NO VF | +/-.0025 | +/-.002 |
+MapleGroveMN | Etch Tolerance and factor 3 OZ Cu inner/outer NO VF | +/-.003 | +/-.003 |
+AuroraCO | Minimum copper sliver between antipads | 0.005 | 0.004 |
+AuroraCO | Etch Tolerance and factor 1/2 OZ Cu or less inner/outer NO VF | +/-.002 | +/-.001 |
+AuroraCO | Etch Tolerance and factor 1/2 OZ Cu or less inner/outer w/ VF | +/-.002 | +/-.001 |
+AuroraCO | Etch Tolerance and factor 1 OZ Cu inner/outer NO VF | +/-.002 | +/-.001 |
+AuroraCO | Etch Tolerance and factor 2 OZ Cu inner/outer NO VF | +/-.002 | +/-.0016 |
+AuroraCO | Etch Tolerance and factor 3 OZ Cu inner/outer NO VF | +/-.003 | +/-.0024 |
+SantaClaraCA | Smallest PTH - Via HDI | | |
+SantaClaraCA | Smallest Mechanical PTH - Via (aspect ratio driven) | 0.0059 | 0.005 |
+SantaClaraCA | Smallest PTH - Component | 0.015 | |
+SantaClaraCA | PTH - Tolerance | 0.003 | 0.002 | 0.0015
+SantaClaraCA | PTH - Tolerance Press Fit | 0.0025 | 0.002 | 0.0015
+SantaClaraCA | NPTH - Tolerance | 0.002 | 0.001 |
+SantaClaraCA | NPTH - Slot Tolerance | +/-.004 | +/- .003 | +/-.002
+SantaClaraCA | PTH - Slot Tolerance | +/-.005 | +/-.004 | +/-.003
+SantaClaraCA | Standard Rout Tolerances | +/-.005 | +/-.004 | +/-.003
+SantaClaraCA | Optical Rout Tolerances (Rout edge to feature location) | +/-.003 | +/-.002 | +/-.0015
+SantaClaraCA | Aspect Ratio - Plated Through Holes - > .020" drilled | 10:1 | 12:1 | 14:1
+SantaClaraCA | Aspect Ratio - Plated Through Holes - .010"-.019" drilled | 10:1 | 12:1 | 14:1
+SantaClaraCA | Minimum Drill to Copper for PTH | 0.01 | 0.008 | 0.006
+SantaClaraCA | Minimum Drill to Copper for PTH Sub Assemblies | 0.008 | 0.006 | 0.005
+SantaClaraCA | Minimum Drill to Copper for Laser uVias | 0.006 | 0.004 |
+SantaClaraCA | Minimum hole to hole edge for PTH | 0.012 | 0.01 | 0.008
+SantaClaraCA | Minimum hole to hole edge for Laser uVias | 0.008 | 0.005 |
+SantaClaraCA | Drill/Pad Size - No Break Out - Thru drill. | nominal +.015 | nominal + .012 |
+SantaClaraCA | Drill/Pad Size - No Break Out - HDI | nominal +.006 | nominal + .005 |
+SantaClaraCA | Minimum Pad | 0.015 | 0.01 | 0.008
+SantaClaraCA | Minimum Isolated Pad | 0.01 | 0.009 | 0.008
+SantaClaraCA | Minimum Laser Drilled pad | 0.01 | 0.008 | 0.004
+SantaClaraCA | SMT Pitch | 0.01 | 0.008 | 0.006
+SantaClaraCA | Buried Vias - Mechanical Drill Minimum Size | 0.0059 | 0.005 | 0.004
+SantaClaraCA | Buried Vias - Mechanical Drill - Max Aspect Ratio | 10:1 | 12:1 | 14:1
+SantaClaraCA | Blind Vias - Mechanical Drill Minimum | 0.0059 | 0.005 |
+SantaClaraCA | Blind Vias - Mechanical Drill - Max Aspect Ratio | .7:1 | .8:1 | 1:1
+SantaClaraCA | Blind Vias - Laser Drilled. - Minimum Size | 0.004 | 0.003 | 0.002
+SantaClaraCA | Blind Vias - Laser Drilled. - Maximum Size | 0.007 | 0.008 | 0.009
+SantaClaraCA | Blind Vias - Laser Drilled. - Maximum Aspect Ratio. | .7:1 | .8:1 | 1:01
+SantaClaraCA | Maximum Copper Fill Depth Micro uVias | 0.004 | 0.005 | 0.006
+SantaClaraCA | Back Drill Depth Remaining Stub | 0.01 | 0.008 | 0.006
+SantaClaraCA | Back Drill - Minimum Over Primary Drill Size (Oversize bit will depend on primary drill size) | +.012-.007 | |
+SantaClaraCA | Back Drill - Depth Tolerance | +/-.005 | +/-.003 | +/-.002
+SantaClaraCA | Min Back Drill Depth for filled & plated over BD holes | 0.01 | 0.006 |
+SantaClaraCA | Drill True Position Tolerance Standard (+/-) | 0.005 | 0.004 | 0.003
+SantaClaraCA | Drill True Position Tolerance w/ camera alignment (+/-) | 0.003 | 0.002 | 0.001
+SantaClaraCA | Drill hole to hole positional tolerance (+/-) | 0.003 | 0.002 |
+SantaClaraCA | Minimum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.0079 | 0.0059 | 0.005
+SantaClaraCA | Maximum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.018 | 0.02 |
+OrangeCountyCA | Smallest PTH - Via HDI | 0.006 | 0.004 | 0.003
+OrangeCountyCA | Smallest Mechanical PTH - Via (aspect ratio driven) | 0.0059 | 0.0051 | 0.004
+OrangeCountyCA | Smallest PTH - Component | 0.018 | 0.012 |
+OrangeCountyCA | PTH - Tolerance | +/-.003 | +/-.002 | +/-.0015
+OrangeCountyCA | PTH - Tolerance Press Fit | +/-.002 | +/-.002 | +/-.0015
+OrangeCountyCA | NPTH - Tolerance | +/-.002 | +/-.001 |
+OrangeCountyCA | NPTH - Slot Tolerance | +/-.003 | +/-.002 | +/-.0015
+OrangeCountyCA | PTH - Slot Tolerance | +/-.004 | +/-.003 | +/-.002
+OrangeCountyCA | Standard Rout Tolerances | +/-.005 | +/-.004 | +/-.003
+OrangeCountyCA | Optical Rout Tolerances (Rout edge to feature location) | +/-.003 | +/-.002 | +/-.0015
+OrangeCountyCA | Aspect Ratio - Plated Through Holes - > .020" drilled | 10:1 | 12.5:1 |
+OrangeCountyCA | Aspect Ratio - Plated Through Holes - .010"-.019" drilled | 10:1 | 12.5:1 | 14:1
+OrangeCountyCA | Minimum Drill to Copper for PTH | 0.008 | 0.007 | 0.006
+OrangeCountyCA | Minimum Drill to Copper for PTH Sub Assemblies | 0.008 | 0.007 | 0.006
+OrangeCountyCA | Minimum Drill to Copper for Laser uVias | 0.005 | 0.004 | 0.0035
+OrangeCountyCA | Minimum hole to hole edge for PTH | 0.015 | 0.008 | 0.007
+OrangeCountyCA | Minimum hole to hole edge for Laser uVias | 0.005 | 0.004 | 0.0035
+OrangeCountyCA | Drill/Pad Size - No Break Out - Thru drill. | nominal +.012 | nominal + .010 | nominal + .008
+OrangeCountyCA | Drill/Pad Size - No Break Out - HDI | nominal +.006 | nominal + .005 | nominal + .004
+OrangeCountyCA | Minimum Pad | 0.012 | 0.01 | N/A
+OrangeCountyCA | Minimum Isolated Pad | 0.015 | 0.01 | 0.008
+OrangeCountyCA | Minimum Laser Drilled pad | 0.01 | 0.008 | 0.006
+OrangeCountyCA | SMT Pitch | 0.01 | 0.008 | 0.006
+OrangeCountyCA | Buried Vias - Mechanical Drill Minimum Size | 0.0059 | 0.0051 | 0.004
+OrangeCountyCA | Buried Vias - Mechanical Drill - Max Aspect Ratio | 12:1 | 13:1 | 15:1
+OrangeCountyCA | Blind Vias - Mechanical Drill Minimum | 0.0059 | 0.0051 | 0.004
+OrangeCountyCA | Blind Vias - Mechanical Drill - Max Aspect Ratio | .7:1 | .8:1 | 1:1
+OrangeCountyCA | Blind Vias - Laser Drilled. - Minimum Size | 0.004 | 0.003 | 0.002
+OrangeCountyCA | Blind Vias - Laser Drilled. - Maximum Size | 0.01 | 0.012 | N/A
+OrangeCountyCA | Blind Vias - Laser Drilled. - Maximum Aspect Ratio. | 10:1 | 12:1 | N/A
+OrangeCountyCA | Maximum Copper Fill Depth Micro uVias | 0.006 | 0.008 | 0.01
+OrangeCountyCA | Back Drill Depth Remaining Stub | 0.01 | 0.008 | 0.006
+OrangeCountyCA | Back Drill - Minimum Over Primary Drill Size (Oversize bit will depend on primary drill size) | 0.012 | 0.01 | 0.008
+OrangeCountyCA | Back Drill - Depth Tolerance | +/-.005 | +/-.003 | +/-.002
+OrangeCountyCA | Min Back Drill Depth for filled & plated over BD holes | 0.01 | 0.006 |
+OrangeCountyCA | Drill True Position Tolerance Standard (+/-) | 0.005 | 0.003 |
+OrangeCountyCA | Drill True Position Tolerance w/ camera alignment (+/-) | 0.003 | 0.002 | 0.001
+OrangeCountyCA | Drill hole to hole positional tolerance (+/-) | 0.003 | 0.0025 | 0.002
+OrangeCountyCA | Minimum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.006 | 0.005 |
+OrangeCountyCA | Maximum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.018 | 0.025 | 0.03
+ChandlerAZ | Smallest PTH - Via HDI | 0.006 | 0.005 | ≤.004
+ChandlerAZ | Smallest Mechanical PTH - Via (aspect ratio driven) | 0.0059 | 0.005 |
+ChandlerAZ | Smallest PTH - Component | 0.015 | |
+ChandlerAZ | PTH - Tolerance | 0.003 | 0.002 | 0.0015
+ChandlerAZ | PTH - Tolerance Press Fit | 0.0025 | 0.002 | 0.0015
+ChandlerAZ | NPTH - Tolerance | 0.002 | 0.001 |
+ChandlerAZ | NPTH - Slot Tolerance | +/-.004 | +/- .003 | +/-.002
+ChandlerAZ | PTH - Slot Tolerance | +/-.005 | +/-.004 | +/-.003
+ChandlerAZ | Standard Rout Tolerances | +/-.005 | +/-.004 | +/-.003
+ChandlerAZ | Optical Rout Tolerances (Rout edge to feature location) | 0.004 | 0.003 |
+ChandlerAZ | Aspect Ratio - Plated Through Holes - > .020" drilled | 10:1 | 13:1 | 16:1
+ChandlerAZ | Aspect Ratio - Plated Through Holes - .010"-.019" drilled | 10:1 | 13:1 | 16:1
+ChandlerAZ | Minimum Drill to Copper for PTH | 0.01 | 0.008 | 0.007
+ChandlerAZ | Minimum Drill to Copper for PTH Sub Assemblies | 0.008 | 0.007 |
+ChandlerAZ | Minimum Drill to Copper for Laser uVias | 0.006 | 0.0025 | 0.002
+ChandlerAZ | Minimum hole to hole edge for PTH | 0.012 | 0.01 | 0.008
+ChandlerAZ | Minimum hole to hole edge for Laser uVias | 0.008 | 0.005 | ≤.005
+ChandlerAZ | Drill/Pad Size - No Break Out - Thru drill. | nominal +.014 | nominal + .012 |
+ChandlerAZ | Drill/Pad Size - No Break Out - HDI | nominal +.006 | nominal + .005 |
+ChandlerAZ | Minimum Pad | 0.01 | 0.008 | 0.008
+ChandlerAZ | Minimum Isolated Pad | 0.012 | 0.01 | 0.008
+ChandlerAZ | Minimum Laser Drilled pad | 0.012 | 0.01 | 0.008
+ChandlerAZ | SMT Pitch | 0.016 | |
+ChandlerAZ | Buried Vias - Mechanical Drill Minimum Size | 0.0079 | 0.0059 |
+ChandlerAZ | Buried Vias - Mechanical Drill - Max Aspect Ratio | 10:1 | 12:1 | 14:1
+ChandlerAZ | Blind Vias - Mechanical Drill Minimum | 0.0079 | 0.0059 |
+ChandlerAZ | Blind Vias - Mechanical Drill - Max Aspect Ratio | 10:1 | 12:1 | 14:1
+ChandlerAZ | Blind Vias - Laser Drilled. - Minimum Size | 0.006 | 0.0055 |
+ChandlerAZ | Blind Vias - Laser Drilled. - Maximum Size | 0.007 | 0.008 | 0.009
+ChandlerAZ | Blind Vias - Laser Drilled. - Maximum Aspect Ratio. | .5:1 | 0.75:1 | .85:1
+ChandlerAZ | Maximum Copper Fill Depth Micro uVias | 0.003 | 0.004 | 0.006
+ChandlerAZ | Back Drill Depth Remaining Stub | 0.01 | 0.008 | 0.006
+ChandlerAZ | Back Drill - Minimum Over Primary Drill Size (Oversize bit will depend on primary drill size) | 0.01 | 0.009 | 0.008
+ChandlerAZ | Back Drill - Depth Tolerance | +/-.005 | +/-.003 | +/-.002
+ChandlerAZ | Min Back Drill Depth for filled & plated over BD holes | 0.01 | 0.009 |
+ChandlerAZ | Drill True Position Tolerance Standard (+/-) | 0.003 | 0.002 |
+ChandlerAZ | Drill True Position Tolerance w/ camera alignment (+/-) | 0.002 | 0.0018 |
+ChandlerAZ | Drill hole to hole positional tolerance (+/-) | 0.003 | 0.002 |
+ChandlerAZ | Minimum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.0098 | 0.0079 |
+ChandlerAZ | Maximum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.035 | 0.04 |
+AnaheimCA | Smallest PTH - Via HDI | | |
+AnaheimCA | Smallest Mechanical PTH - Via (aspect ratio driven) | 0.0059 | 0.005 |
+AnaheimCA | Smallest PTH - Component | 0.015 | 0.012 |
+AnaheimCA | PTH - Tolerance | +/-.003 | +/-.002 | +/-.0015
+AnaheimCA | PTH - Tolerance Press Fit | +/-.0025 | +/-.002 | +/-.0015
+AnaheimCA | NPTH - Tolerance | +/-.002 | +/-.001 |
+AnaheimCA | NPTH - Slot Tolerance | | |
+AnaheimCA | PTH - Slot Tolerance | | |
+AnaheimCA | Standard Rout Tolerances | +/-.005 | +/-.004 | +/-.003
+AnaheimCA | Optical Rout Tolerances (Rout edge to feature location) | +/-.003 | +/-.002 | +/-.0015
+AnaheimCA | Aspect Ratio - Plated Through Holes - > .020" drilled | 10:1 | 12:1 | 14:1
+AnaheimCA | Aspect Ratio - Plated Through Holes - .010"-.019" drilled | 10:1 | 12:1 | 14:1
+AnaheimCA | Minimum Drill to Copper for PTH | 0.01 | 0.008 | 0.006
+AnaheimCA | Minimum Drill to Copper for PTH Sub Assemblies | 0.01 | 0.008 | 0.006
+AnaheimCA | Minimum Drill to Copper for Laser uVias | 0.006 | 0.005 |
+AnaheimCA | Minimum hole to hole edge for PTH | 0.012 | 0.01 | 0.008
+AnaheimCA | Minimum hole to hole edge for Laser uVias | 0.008 | 0.006 |
+AnaheimCA | Drill/Pad Size - No Break Out - Thru drill. | nominal +.017 | nominal + .015 |
+AnaheimCA | Drill/Pad Size - No Break Out - HDI | nominal +.006 | nominal + .005 |
+AnaheimCA | Minimum Pad | 0.015 | 0.01 | 0.008
+AnaheimCA | Minimum Isolated Pad | 0.015 | 0.01 | 0.008
+AnaheimCA | Minimum Laser Drilled pad | 0.012 | 0.01 | 0.008
+AnaheimCA | SMT Pitch | 0.01 | 0.008 | 0.006
+AnaheimCA | Buried Vias - Mechanical Drill Minimum Size | 0.008 | 0.006 | 0.004
+AnaheimCA | Buried Vias - Mechanical Drill - Max Aspect Ratio | 10:1 | 12:1 | 14:1
+AnaheimCA | Blind Vias - Mechanical Drill Minimum | 0.008 | 0.006 | 0.004
+AnaheimCA | Blind Vias - Mechanical Drill - Max Aspect Ratio | 10:1 | 12:1 | 14:1
+AnaheimCA | Blind Vias - Laser Drilled. - Minimum Size | 0.004 | 0.003 | 0.002
+AnaheimCA | Blind Vias - Laser Drilled. - Maximum Size | 0.007 | 0.008 | 0.009
+AnaheimCA | Blind Vias - Laser Drilled. - Maximum Aspect Ratio. | 0.5:1 | 0.75:1 | 1:1
+AnaheimCA | Maximum Copper Fill Depth Micro uVias | 0.004 | 0.005 | 0.006
+AnaheimCA | Back Drill Depth Remaining Stub | 0.01 | 0.008 | 0.006
+AnaheimCA | Back Drill - Minimum Over Primary Drill Size (Oversize bit will depend on primary drill size) | 0.012 | 0.01 | 0.008
+AnaheimCA | Back Drill - Depth Tolerance | +/-.005 | +/-.003 | +/-.002
+AnaheimCA | Min Back Drill Depth for filled & plated over BD holes | 0.01 | 0.008 |
+AnaheimCA | Drill True Position Tolerance Standard (+/-) | 0.006 | 0.005 | 0.004
+AnaheimCA | Drill True Position Tolerance w/ camera alignment (+/-) | 0.003 | 0.002 | 0.001
+AnaheimCA | Drill hole to hole positional tolerance (+/-) | 0.003 | 0.0025 | 0.002
+AnaheimCA | Minimum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.0091 | 0.0078 |
+AnaheimCA | Maximum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.025 | 0.028 | 0.038
+MapleGroveMN | Smallest PTH - Via HDI | | |
+MapleGroveMN | Smallest Mechanical PTH - Via (aspect ratio driven) | 0.0043 | |
+MapleGroveMN | Smallest PTH - Component | 0.015 | |
+MapleGroveMN | PTH - Tolerance | 0.003 | 0.002 |
+MapleGroveMN | PTH - Tolerance Press Fit | 0.002 | 0.002 |
+MapleGroveMN | NPTH - Tolerance | 0.002 | 0.002 |
+MapleGroveMN | NPTH - Slot Tolerance | +/-.004 | +/-.004 |
+MapleGroveMN | PTH - Slot Tolerance | +/-.005 | +/-.004 |
+MapleGroveMN | Standard Rout Tolerances | +/-.005 | +/-.004 |
+MapleGroveMN | Optical Rout Tolerances (Rout edge to feature location) | - | - |
+MapleGroveMN | Aspect Ratio - Plated Through Holes - > .020" drilled | 10:1 | 12:1 |
+MapleGroveMN | Aspect Ratio - Plated Through Holes - .010"-.019" drilled | 10:1 | 12:1 |
+MapleGroveMN | Minimum Drill to Copper for PTH | 0.007 | 0.006 |
+MapleGroveMN | Minimum Drill to Copper for PTH Sub Assemblies | 0.007 | 0.006 |
+MapleGroveMN | Minimum Drill to Copper for Laser uVias | 0.004 | 0.004 |
+MapleGroveMN | Minimum hole to hole edge for PTH | 0.01 | 0.008 |
+MapleGroveMN | Minimum hole to hole edge for Laser uVias | 0.006 | 0.004 |
+MapleGroveMN | Drill/Pad Size - No Break Out - Thru drill. | nominal +.012 | nominal + .010 |
+MapleGroveMN | Drill/Pad Size - No Break Out - HDI | nominal +.006 | nominal + .005 |
+MapleGroveMN | Minimum Pad | 0.012 | 0.01 |
+MapleGroveMN | Minimum Isolated Pad | 0.012 | 0.01 |
+MapleGroveMN | Minimum Laser Drilled pad | 0.01 | 0.008 |
+MapleGroveMN | SMT Pitch | 0.01 | 0.008 |
+MapleGroveMN | Buried Vias - Mechanical Drill Minimum Size | 0.0059 | 0.005 |
+MapleGroveMN | Buried Vias - Mechanical Drill - Max Aspect Ratio | 10:1 | 12:1 |
+MapleGroveMN | Blind Vias - Mechanical Drill Minimum | 0.0059 | 0.0059 |
+MapleGroveMN | Blind Vias - Mechanical Drill - Max Aspect Ratio | .7:1 | .8:1 |
+MapleGroveMN | Blind Vias - Laser Drilled. - Minimum Size | 0.004 | 0.003 |
+MapleGroveMN | Blind Vias - Laser Drilled. - Maximum Size | 0.008 | 0.007 |
+MapleGroveMN | Blind Vias - Laser Drilled. - Maximum Aspect Ratio. | .75:1 | 1:1 |
+MapleGroveMN | Maximum Copper Fill Depth Micro uVias | 0.006 | 0.005 |
+MapleGroveMN | Back Drill Depth Remaining Stub | 0.008 | 0.005 |
+MapleGroveMN | Back Drill - Minimum Over Primary Drill Size (Oversize bit will depend on primary drill size) | 0.01 | 0.008 |
+MapleGroveMN | Back Drill - Depth Tolerance | 0.005 | 0.003 |
+MapleGroveMN | Min Back Drill Depth for filled & plated over BD holes | 0.01 | 0.006 |
+MapleGroveMN | Drill True Position Tolerance Standard (+/-) | 0.004 | 0.003 |
+MapleGroveMN | Drill True Position Tolerance w/ camera alignment (+/-) | - | - |
+MapleGroveMN | Drill hole to hole positional tolerance (+/-) | 0.003 | 0.002 |
+MapleGroveMN | Minimum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.0059 | 0.0059 |
+MapleGroveMN | Maximum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.04 | 0.03 |
+AuroraCO | Smallest PTH - Via HDI | | |
+AuroraCO | Smallest Mechanical PTH - Via (aspect ratio driven) | 0.006 | 0.004 |
+AuroraCO | Smallest PTH - Component | 0.015 | |
+AuroraCO | PTH - Tolerance | 0.003 | 0.002 |
+AuroraCO | PTH - Tolerance Press Fit | 0.003 | 0.002 |
+AuroraCO | NPTH - Tolerance | 0.002 | 0.002 |
+AuroraCO | NPTH - Slot Tolerance | +/-0.005 | +/-0.003 |
+AuroraCO | PTH - Slot Tolerance | +/-0.005 | +/-0.003 |
+AuroraCO | Standard Rout Tolerances | +/-0.005 | +/-0.003 |
+AuroraCO | Optical Rout Tolerances (Rout edge to feature location) | | |
+AuroraCO | Aspect Ratio - Plated Through Holes - > .020" drilled | 10:1 | |
+AuroraCO | Aspect Ratio - Plated Through Holes - .010"-.019" drilled | 10:1 | |
+AuroraCO | Minimum Drill to Copper for PTH | 0.01 | 0.008 |
+AuroraCO | Minimum Drill to Copper for PTH Sub Assemblies | | |
+AuroraCO | Minimum Drill to Copper for Laser uVias | | |
+AuroraCO | Minimum hole to hole edge for PTH | 0.01 | |
+AuroraCO | Minimum hole to hole edge for Laser uVias | | |
+AuroraCO | Drill/Pad Size - No Break Out - Thru drill. | nominal + .01 | |
+AuroraCO | Drill/Pad Size - No Break Out - HDI | | |
+AuroraCO | Minimum Pad | 0.015 | |
+AuroraCO | Minimum Isolated Pad | | |
+AuroraCO | Minimum Laser Drilled pad | | |
+AuroraCO | SMT Pitch | 0.01 | |
+AuroraCO | Buried Vias - Mechanical Drill Minimum Size | | |
+AuroraCO | Buried Vias - Mechanical Drill - Max Aspect Ratio | | |
+AuroraCO | Blind Vias - Mechanical Drill Minimum | | |
+AuroraCO | Blind Vias - Mechanical Drill - Max Aspect Ratio | | |
+AuroraCO | Blind Vias - Laser Drilled. - Minimum Size | | |
+AuroraCO | Blind Vias - Laser Drilled. - Maximum Size | | |
+AuroraCO | Blind Vias - Laser Drilled. - Maximum Aspect Ratio. | | |
+AuroraCO | Maximum Copper Fill Depth Micro uVias | | |
+AuroraCO | Back Drill Depth Remaining Stub | | |
+AuroraCO | Back Drill - Minimum Over Primary Drill Size (Oversize bit will depend on primary drill size) | | |
+AuroraCO | Back Drill - Depth Tolerance | | |
+AuroraCO | Min Back Drill Depth for filled & plated over BD holes | | |
+AuroraCO | Drill True Position Tolerance Standard (+/-) | 0.005 | 0.004 |
+AuroraCO | Drill True Position Tolerance w/ camera alignment (+/-) | | |
+AuroraCO | Drill hole to hole positional tolerance (+/-) | 0.003 | 0.002 |
+AuroraCO | Minimum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.008 | .004 or 10:1 aspect ratio |
+AuroraCO | Maximum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.018 | 2:1 aspect ratio |
+SantaClaraCA | Impedance - Tolerance | +/-10% | +/-5% | <+/-5%
+SantaClaraCA | Maximum Impedance - Value Ohms | 110Ω | 150Ω |
+SantaClaraCA | Minimum Impedance - Value Ohms | 28Ω | 25Ω |
+SantaClaraCA | Impedance Coupon Size | .5"x 6" | custom |
+OrangeCountyCA | Impedance - Tolerance | +/-10% | +/-7% | +/-5%
+OrangeCountyCA | Maximum Impedance - Value Ohms | 100Ω | 130Ω |
+OrangeCountyCA | Minimum Impedance - Value Ohms | 28Ω | 25Ω |
+OrangeCountyCA | Impedance Coupon Size | 7" X .500" | .5"x 6" | custom
+ChandlerAZ | Impedance - Tolerance | +/-10% | +/-8% | +/-5%
+ChandlerAZ | Maximum Impedance - Value Ohms | 100Ω | 110Ω |
+ChandlerAZ | Minimum Impedance - Value Ohms | 50Ω | 40Ω |
+ChandlerAZ | Impedance Coupon Size | .5"x 6" | custom |
+AnaheimCA | Impedance - Tolerance | +/-10% | +/-7% | +/-5%
+AnaheimCA | Maximum Impedance - Value Ohms | 100Ω | 130Ω |
+AnaheimCA | Minimum Impedance - Value Ohms | 28Ω | 25Ω |
+AnaheimCA | Impedance Coupon Size | .5"x 6" | custom |
+MapleGroveMN | Impedance - Tolerance | +/-10% | +/-7% | +/-5%
+MapleGroveMN | Maximum Impedance - Value Ohms | 110Ω | 150Ω |
+MapleGroveMN | Minimum Impedance - Value Ohms | 35Ω | 25Ω |
+MapleGroveMN | Impedance Coupon Size | .5"x 6" | custom |
+AuroraCO | Impedance - Tolerance | +/-10% | +/-5% |
+AuroraCO | Maximum Impedance - Value Ohms | 120Ω | |
+AuroraCO | Minimum Impedance - Value Ohms | 35Ω | |
+AuroraCO | Impedance Coupon Size | 8"x1" (varies) | |
+SantaClaraCA | Solder Mask Web width over laminate (i.e. between pads) | 0.004 | 0.003 | 0.002
+SantaClaraCA | Solder Mask Web width over copper (i.e. over a trace) | 0.003 | 0.002 | 0.002
+SantaClaraCA | Solder Mask Clearance to Pad(i.e. annular ring) | 0.003 | 0.002 | 0.001
+SantaClaraCA | Minimum Silkscreen line width / height (white only) | 4 mils / 15-20 mils | 3 mils /15-20 mils |
+SantaClaraCA | Standard Silkscreen line width / height | 5 mils / 25-30 mils | N/A |
+SantaClaraCA | Maximum Tented Via | 0.016 | 0.02 |
+OrangeCountyCA | Solder Mask Web width over laminate (i.e. between pads) | 0.0035 | 0.003 | n/a
+OrangeCountyCA | Solder Mask Web width over copper (i.e. over a trace) | 0.0035 | 0.003 |
+OrangeCountyCA | Solder Mask Clearance to Pad(i.e. annular ring) | 0.003 | 0.002 | 0.001
+OrangeCountyCA | Minimum Silkscreen line width / height (white only) | 0.004 | 0.003 |
+OrangeCountyCA | Standard Silkscreen line width / height | .004 / .020 | .003 / .025 |
+OrangeCountyCA | Maximum Tented Via | 0.014 | 0.016 | 0.018
+ChandlerAZ | Solder Mask Web width over laminate (i.e. between pads) | 0.004 | 0.0035 | 0.003
+ChandlerAZ | Solder Mask Web width over copper (i.e. over a trace) | 0.004 | 0.0035 | 0.003
+ChandlerAZ | Solder Mask Clearance to Pad(i.e. annular ring) | 0.003 | 0.002 | 0.0015
+ChandlerAZ | Minimum Silkscreen line width / height (white only) | 4 mils / 15-20 mils | 3 mils /15-20 mils | N/A
+ChandlerAZ | Standard Silkscreen line width / height | 5 mils / 25-30 mils | |
+ChandlerAZ | Maximum Tented Via | 0.016 | 0.02 |
+AnaheimCA | Solder Mask Web width over laminate (i.e. between pads) | 0.004 | 0.003 | 0.002
+AnaheimCA | Solder Mask Web width over copper (i.e. over a trace) | 0.003 | 0.002 | 0.002
+AnaheimCA | Solder Mask Clearance to Pad(i.e. annular ring) | 0.003 | 0.002 | 0.001
+AnaheimCA | Minimum Silkscreen line width / height (white only) | 4 mils / 15-20 mils | 3 mils /15-20 mils |
+AnaheimCA | Standard Silkscreen line width / height | 5 mils / 25-30 mils | N/A |
+AnaheimCA | Maximum Tented Via | 0.016 | 0.02 |
+MapleGroveMN | Solder Mask Web width over laminate (i.e. between pads) | 0.004 | 0.004 |
+MapleGroveMN | Solder Mask Web width over copper (i.e. over a trace) | 0.004 | 0.004 |
+MapleGroveMN | Solder Mask Clearance to Pad(i.e. annular ring) | 0.004 | 0.003 |
+MapleGroveMN | Minimum Silkscreen line width / height (white only) | 3.5 mils / 15-20 mils | 3 mils /15-20 mils |
+MapleGroveMN | Standard Silkscreen line width / height | 6 mils / 25-30 mils | |
+MapleGroveMN | Maximum Tented Via | 0.016 | 0.02 |
+AuroraCO | Solder Mask Web width over laminate (i.e. between pads) | 0.004 | 0.003 |
+AuroraCO | Solder Mask Web width over copper (i.e. over a trace) | 0.004 | 0.003 |
+AuroraCO | Solder Mask Clearance to Pad(i.e. annular ring) | 0.002 | |
+AuroraCO | Minimum Silkscreen line width / height (white only) | 0.005 | 0.003 |
+AuroraCO | Standard Silkscreen line width / height | 0.005 | |
+AuroraCO | Maximum Tented Via | 0.018 | |
+SantaClaraCA | Minimum Copper spacing To Board Edge | 0.01 | 0.008 | 0.005
+SantaClaraCA | Minimum hole spacing To Board Edge | 0.01 | 0.008 | 0.005
+SantaClaraCA | Layer to Layer Registration - Different Cores | 0.003 | 0.002 |
+SantaClaraCA | Outer layer feature True Position Tolerance | 0.006 | 0.005 | 0.003
+SantaClaraCA | Front to Back Registration (Same Core) | .001" | .0005" |
+SantaClaraCA | HASL Pad to Pad Space & Pad Size (Ganged areas not doable for SC) | .008'/.020" | |
+OrangeCountyCA | Minimum Copper spacing To Board Edge | 0.01 | 0.008 | 0.005
+OrangeCountyCA | Minimum hole spacing To Board Edge | 0.01 | 0.008 | 0.005
+OrangeCountyCA | Layer to Layer Registration - Different Cores | 0.003 | 0.002 |
+OrangeCountyCA | Outer layer feature True Position Tolerance | +/-.005 | +/-.003 | +/.002
+OrangeCountyCA | Front to Back Registration (Same Core) | 0.001" | 0.001" | 0.0005"
+OrangeCountyCA | HASL Pad to Pad Space & Pad Size (Ganged areas not doable for SC) | 0.006 | 0.005 | 0.004
+ChandlerAZ | Minimum Copper spacing To Board Edge | 0.01 | 0.008 | 0.005
+ChandlerAZ | Minimum hole spacing To Board Edge | 0.01 | 0.008 | 0.005
+ChandlerAZ | Layer to Layer Registration - Different Cores | .003 | 0.002 |
+ChandlerAZ | Outer layer feature True Position Tolerance | 20% | 15% |
+ChandlerAZ | Front to Back Registration (Same Core) | 0.002 | 0.0015 |
+ChandlerAZ | HASL Pad to Pad Space & Pad Size (Ganged areas not doable for SC) | 0.006 | 0.005 |
+AnaheimCA | Minimum Copper spacing To Board Edge | .010 | .008 | .005
+AnaheimCA | Minimum hole spacing To Board Edge | .010 | .008 | .005
+AnaheimCA | Layer to Layer Registration - Different Cores | 0.005 | 0.004 | 0.003
+AnaheimCA | Outer layer feature True Position Tolerance | 0.006 | 0.005 | 0.004
+AnaheimCA | Front to Back Registration (Same Core) | .001" | 0.0005" |
+AnaheimCA | HASL Pad to Pad Space & Pad Size (Ganged areas not doable for SC) | | |
+MapleGroveMN | Minimum Copper spacing To Board Edge | 0.01 | 0.008 | 0.005
+MapleGroveMN | Minimum hole spacing To Board Edge | 0.01 | 0.008 | 0.005
+MapleGroveMN | Layer to Layer Registration - Different Cores | 0.003 | 0.002 |
+MapleGroveMN | Outer layer feature True Position Tolerance | .001" | .0005" |
+MapleGroveMN | Front to Back Registration (Same Core) | 0.006 | 0.005 | 0.003
+MapleGroveMN | HASL Pad to Pad Space & Pad Size (Ganged areas not doable for SC) | | |
+AuroraCO | Minimum Copper spacing To Board Edge | 0.01 | |
+AuroraCO | Minimum hole spacing To Board Edge | 0.01 | |
+AuroraCO | Layer to Layer Registration - Different Cores | - | 0.003 |
+AuroraCO | Outer layer feature True Position Tolerance | 0.001 | |
+AuroraCO | Front to Back Registration (Same Core) | 0.006 | 0.005 |
+AuroraCO | HASL Pad to Pad Space & Pad Size (Ganged areas not doable for SC) | | |

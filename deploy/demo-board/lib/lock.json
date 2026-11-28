@@ -1,0 +1,91 @@
+{
+  "items": [
+    {
+      "contentHash": "704e940654a31cba04da01e3e1be6838ac9e2d9c714193ac77c78576b08e4a57",
+      "kind": "footprint",
+      "name": "LED_0603_1608Metric"
+    },
+    {
+      "contentHash": "1e6a9fff5aef55de1e3a961436dfcbb453701690550195d4cb79fc9bf26a4a88",
+      "kind": "footprint",
+      "name": "MountingHole_2.2mm_M2"
+    },
+    {
+      "contentHash": "636e9221522016d3bfed46ef67ffd883f4b216432451c4c8ddb4b05435f0c379",
+      "kind": "footprint",
+      "name": "PinHeader_1x02_P2.54mm_Vertical"
+    },
+    {
+      "contentHash": "0887073596e0996812c2ddba32c4a7ab73bc7410317a957388e8e22781193811",
+      "kind": "footprint",
+      "name": "R_0603_1608Metric"
+    },
+    {
+      "contentHash": "61c725ce76a17087a3e1799cd7c3dad4f00bee2b91d22472988528af5952c48d",
+      "kind": "model3d",
+      "name": "LED_0603_1608Metric"
+    },
+    {
+      "contentHash": "afbe8cd1445523021106ddf716bcfc96028300c20b83107f5a4467295e3542f6",
+      "kind": "model3d",
+      "name": "PinHeader_1x02_P2.54mm_Vertical"
+    },
+    {
+      "contentHash": "2b4fd2f1e47b3b9b71d67bf771d8b200152429e758b429f57fac0b439c48d58b",
+      "kind": "model3d",
+      "name": "R_0603_1608Metric"
+    },
+    {
+      "contentHash": "4f4b7b9bc64aabd70db9a422b6c43cf2e62a20fe60cff1a4cbab4ddac185311f",
+      "kind": "symbol",
+      "name": "+5V"
+    },
+    {
+      "contentHash": "6f60fb916a116ac97c708fe5e8f6dea1d23af658027b3ba42965be5b350cf08e",
+      "kind": "symbol",
+      "name": "Conn_01x02"
+    },
+    {
+      "contentHash": "513445b3da6fd56eedf6da4b8f6c15c5a5c9be9ed0151dbac20e66d524266284",
+      "kind": "symbol",
+      "name": "GND"
+    },
+    {
+      "contentHash": "66a8c02c15e3719f58d09e802c61f1574cac26b934a316a09069eb4447549ae8",
+      "kind": "symbol",
+      "name": "LED"
+    },
+    {
+      "contentHash": "4878e533c81fcb456563c698c7c3bbccb491204e3daea3f2083e8d744540cfba",
+      "kind": "symbol",
+      "name": "MountingHole"
+    },
+    {
+      "contentHash": "546deecb5ca448570049bd2f9552f025ca3efe08277a25f08930c27c65bffc8a",
+      "kind": "symbol",
+      "name": "PWR_FLAG"
+    },
+    {
+      "contentHash": "d26779fe21dd30595f15b88b5b8d9578f81e29be2eea7eca44bc7495ecea65bd",
+      "kind": "symbol",
+      "name": "R"
+    }
+  ],
+  "libraryCommit": "9371560d655cd9e0cea84d2e1d37b53201d8b712",
+  "parts": [
+    {
+      "ipn": "CON-00001",
+      "recordHash": "6387588b2102e0188f2f7d220bad73318cf69799c63e38583e4ad02f9cc9abd0"
+    },
+    {
+      "ipn": "DIO-00001",
+      "recordHash": "10748d988cd842f2a4e2a62fd6005bc32e969c27c517eee82821e4c021c296c9"
+    },
+    {
+      "ipn": "RES-0603-330R-F",
+      "recordHash": "d9025a979d4ec4963fef40a3c8b4143f3a12517f12969a789cbb021189e0c77e"
+    }
+  ],
+  "schema": 1,
+  "syncedAt": "2026-11-28T07:37:51.855Z"
+}

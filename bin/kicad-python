@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Runs Python with KiCad 10's pcbnew module available: $EISLER_KICAD_PYTHON, native python3 with pcbnew >= 10, or Flatpak.
+set -euo pipefail
+if [[ -n "${EISLER_KICAD_PYTHON:-}" ]]; then exec "$EISLER_KICAD_PYTHON" "$@"; fi
+if python3 -c 'import pcbnew,sys; sys.exit(0 if int(pcbnew.Version().split(".")[0])>=10 else 1)' >/dev/null 2>&1; then exec python3 "$@"; fi
+if command -v flatpak >/dev/null 2>&1 && flatpak info org.kicad.KiCad >/dev/null 2>&1; then
+  exec flatpak run --command=python3 org.kicad.KiCad "$@"
+fi
+echo "eisler: no KiCad 10 python found (set EISLER_KICAD_PYTHON)" >&2; exit 127

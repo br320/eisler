@@ -1,0 +1,298 @@
+<title>Eisler Build Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column of engineering-report sections; figures and tables break out to a wider measure. */
+:root {
+  --bg: #f5f7f6; --surface: #ffffff; --fg: #17211d; --muted: #5a6963; --line: #d5ddd9;
+  --mask: #1c7350; --mask-soft: #e2f0ea; --copper: #a85a1f; --copper-soft: #f6e9dc;
+  --ok: #1c7350; --warn: #a85a1f; --no: #a33a34;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1614; --surface: #17201d; --fg: #e4ebe8; --muted: #9aaaa3; --line: #2b3833;
+  --mask: #58c596; --mask-soft: #173027; --copper: #e3a064; --copper-soft: #33261a;
+  --ok: #58c596; --warn: #e3a064; --no: #ee8a82; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1614; --surface: #17201d; --fg: #e4ebe8; --muted: #9aaaa3; --line: #2b3833;
+  --mask: #58c596; --mask-soft: #173027; --copper: #e3a064; --copper-soft: #33261a;
+  --ok: #58c596; --warn: #e3a064; --no: #ee8a82; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.6; }
+.page { max-width: 62rem; margin: 0 auto; padding-block: 2.5rem 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 3rem; }
+section { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.prose { max-width: 42rem; display: flex; flex-direction: column; gap: .8rem; }
+h1 { font-family: var(--display); font-weight: 600; font-size: 2.3rem; line-height: 1.1; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 1.4rem; line-height: 1.2; margin: 0; text-wrap: balance; }
+h3 { font-family: var(--display); font-weight: 500; font-size: 1.05rem; margin: 0; }
+p, ul, ol { margin: 0; }
+ul, ol { padding-left: 1.2rem; display: flex; flex-direction: column; gap: .35rem; }
+code { font-family: var(--mono); font-size: .88em; background: var(--mask-soft); padding: .08em .35em; border-radius: 3px; }
+.eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--mask); }
+.lede { font-size: 1.1rem; max-width: 42rem; }
+.muted { color: var(--muted); }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.facts div { padding: .9rem 1rem .9rem 0; }
+.facts b { display: block; font-family: var(--display); font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.facts span { color: var(--muted); font-size: .88rem; }
+
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem; }
+figure .scroll { overflow-x: auto; }
+figure svg { display: block; min-width: 720px; width: 100%; height: auto; color: var(--fg); }
+figcaption { color: var(--muted); font-size: .9rem; margin-top: .75rem; max-width: 46rem; }
+svg text { font-family: var(--body); font-size: 12px; fill: currentColor; }
+svg .t { font-weight: 600; font-size: 13px; }
+svg .s { fill: var(--muted); font-size: 11px; }
+svg .l { fill: var(--muted); font-size: 11px; }
+svg .box { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; }
+svg .core { fill: var(--mask-soft); stroke: var(--mask); stroke-width: 1.5; }
+svg .ext { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 4 3; }
+svg .a { stroke: currentColor; stroke-width: 1.2; fill: none; }
+svg .back { stroke: var(--copper); stroke-width: 1.4; fill: none; }
+svg .backt { fill: var(--copper); font-size: 11.5px; }
+
+.stages { list-style: none; padding: 0; display: flex; flex-direction: row; flex-wrap: wrap; gap: .4rem; counter-reset: st; }
+.stages li { counter-increment: st; border: 1px solid var(--line); background: var(--surface); border-radius: 4px; padding: .35rem .6rem; font-size: .9rem; }
+.stages li::before { content: counter(st) "  "; font-family: var(--mono); color: var(--muted); font-size: .8rem; }
+.stages li.gate { border-color: var(--copper); background: var(--copper-soft); font-weight: 600; }
+
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; min-width: 34rem; }
+th, td { text-align: left; padding: .5rem .8rem .5rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--mono); font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td.n { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); white-space: nowrap; }
+th.n { text-align: right; }
+td.k { font-family: var(--mono); white-space: nowrap; }
+.pill { display: inline-block; font-family: var(--mono); font-size: .75rem; padding: .05rem .45rem; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.ok { color: var(--ok); } .pill.warn { color: var(--warn); } .pill.no { color: var(--no); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 2rem; }
+.two > div { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+pre { font-family: var(--mono); font-size: .85rem; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: 0; }
+</style>
+
+<div class="page">
+
+<header class="prose">
+  <div class="eyebrow">Build report · 28 Nov 2026</div>
+  <h1>Eisler</h1>
+  <p class="lede">An autonomous PCB-design harness on pi durable. It takes a loose brief, runs generator and critic agents through a staged design flow with one human gate, and writes KiCad 10 files, a release package and a walkthrough report. You watch and steer it from a web app.</p>
+  <p>The build is complete and the service is running on this desktop. It has been proven end to end with scripted agents. Models now come from your Claude subscription, signed in from the Models screen, and the first real run (the USB-PD source) has started. No real run has finished yet.</p>
+</header>
+
+<div class="facts">
+  <div><b>17</b><span>packages, about 46,000 lines of source</span></div>
+  <div><b>197</b><span>tests passing against KiCad 10.0.5</span></div>
+  <div><b>10</b><span>design stages, 1 human gate</span></div>
+  <div><b>~70</b><span>agent runs: builders, critics, fixers</span></div>
+</div>
+
+<section>
+  <h2>What the harness does</h2>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 960 384" role="img" aria-label="The owner talks to a web UI and server; the harness runs agents that change the design only through tool packages, which use KiCad 10 and ngspice as oracles and write to two git repositories; run state is checkpointed to SQLite.">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+      <!-- lane A -->
+      <rect class="box" x="20" y="30" width="110" height="52" rx="4"/><text class="t" x="75" y="52" text-anchor="middle">Owner</text><text class="s" x="75" y="69" text-anchor="middle">browser on tailnet</text>
+      <rect class="box" x="240" y="30" width="130" height="52" rx="4"/><text class="t" x="305" y="52" text-anchor="middle">Web UI</text><text class="s" x="305" y="69" text-anchor="middle">viewers, gate, feedback</text>
+      <rect class="box" x="460" y="30" width="130" height="52" rx="4"/><text class="t" x="525" y="52" text-anchor="middle">Server</text><text class="s" x="525" y="69" text-anchor="middle">API and live events</text>
+      <rect class="core" x="690" y="30" width="250" height="52" rx="4"/><text class="t" x="815" y="52" text-anchor="middle">Harness on pi durable</text><text class="s" x="815" y="69" text-anchor="middle">stage order, review gate, human gate</text>
+      <line class="a" x1="130" y1="56" x2="240" y2="56" marker-end="url(#ah)" marker-start="url(#ah)"/><text class="l" x="185" y="48" text-anchor="middle">brief, feedback</text>
+      <line class="a" x1="370" y1="56" x2="460" y2="56" marker-end="url(#ah)" marker-start="url(#ah)"/><text class="l" x="415" y="48" text-anchor="middle">REST, SSE</text>
+      <line class="a" x1="590" y1="56" x2="690" y2="56" marker-end="url(#ah)"/><text class="l" x="640" y="48" text-anchor="middle">start, gate</text>
+      <!-- lane B -->
+      <rect class="box" x="20" y="170" width="180" height="52" rx="4"/><text class="t" x="110" y="192" text-anchor="middle">Project git repo</text><text class="s" x="110" y="209" text-anchor="middle">design, reviews, decisions</text>
+      <rect class="box" x="260" y="170" width="330" height="52" rx="4"/><text class="t" x="425" y="192" text-anchor="middle">Tool and check packages</text><text class="s" x="425" y="209" text-anchor="middle">schematic · PCB · library · parts · verification · sim · report</text>
+      <rect class="core" x="690" y="170" width="200" height="52" rx="4"/><text class="t" x="790" y="192" text-anchor="middle">Agents</text><text class="s" x="790" y="209" text-anchor="middle">generator, two critics, verifier</text>
+      <line class="a" x1="790" y1="82" x2="790" y2="170" marker-end="url(#ah)"/><text class="l" x="782" y="130" text-anchor="end">stage briefs</text>
+      <line class="a" x1="690" y1="196" x2="590" y2="196" marker-end="url(#ah)"/><text class="l" x="640" y="188" text-anchor="middle">tool calls</text>
+      <line class="a" x1="525" y1="82" x2="525" y2="170" marker-end="url(#ah)"/><text class="l" x="517" y="130" text-anchor="end">renders views</text>
+      <line class="a" x1="260" y1="196" x2="200" y2="196" marker-end="url(#ah)"/><text class="l" x="230" y="188" text-anchor="middle">commits</text>
+      <!-- lane C -->
+      <rect class="box" x="20" y="310" width="180" height="52" rx="4"/><text class="t" x="110" y="332" text-anchor="middle">Library git repo</text><text class="s" x="110" y="349" text-anchor="middle">parts, symbols, footprints</text>
+      <rect class="ext" x="300" y="310" width="140" height="52" rx="4"/><text class="t" x="370" y="332" text-anchor="middle">KiCad 10</text><text class="s" x="370" y="349" text-anchor="middle">ERC, DRC, exports</text>
+      <rect class="ext" x="460" y="310" width="130" height="52" rx="4"/><text class="t" x="525" y="332" text-anchor="middle">ngspice, scripts</text><text class="s" x="525" y="349" text-anchor="middle">simulation, thermal</text>
+      <rect class="box" x="690" y="310" width="250" height="52" rx="4"/><text class="t" x="815" y="332" text-anchor="middle">Run state (SQLite)</text><text class="s" x="815" y="349" text-anchor="middle">resumes after a crash</text>
+      <polyline class="a" points="275,222 275,336 200,336" marker-end="url(#ah)"/><text class="l" x="267" y="282" text-anchor="end">commits</text>
+      <line class="a" x1="370" y1="222" x2="370" y2="310" marker-end="url(#ah)"/><text class="l" x="378" y="270">checks, exports</text>
+      <line class="a" x1="525" y1="222" x2="525" y2="310" marker-end="url(#ah)"/><text class="l" x="533" y="270">runs</text>
+      <line class="a" x1="915" y1="82" x2="915" y2="310" marker-end="url(#ah)"/><text class="l" x="907" y="270" text-anchor="end">checkpoints every step</text>
+    </svg>
+    </div>
+    <figcaption>Agents never edit files directly. Every change goes through Eisler's own tool packages, and KiCad 10 is used only as the oracle that checks and exports what the tools wrote. Everything a person reads lives in git; pi durable's SQLite file holds only what is needed to resume a run.</figcaption>
+  </figure>
+
+  <h3>The design run</h3>
+  <ol class="stages">
+    <li>Intake</li><li>Concept, per feature</li><li>Concept integration and BOM</li><li class="gate">Human gate</li><li>Schematic</li><li>PCB setup</li><li>Placement</li><li>Routing</li><li>Release</li><li>Report</li>
+  </ol>
+  <p class="prose muted">Each stage declares the files that must exist and the checks that must pass. How the agent gets there is up to the agent. After the gate the run only returns to you if a stage cannot converge.</p>
+
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 960 176" role="img" aria-label="Inside one stage: the generator's work goes through deterministic checks, then a blind critic, then a design-review critic. Failed checks or blocking findings send it back to the generator.">
+      <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+      <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--copper)"/></marker></defs>
+      <rect class="core" x="20" y="30" width="150" height="52" rx="4"/><text class="t" x="95" y="52" text-anchor="middle">Generator</text><text class="s" x="95" y="69" text-anchor="middle">edits design via tools</text>
+      <rect class="box" x="230" y="30" width="150" height="52" rx="4"/><text class="t" x="305" y="52" text-anchor="middle">Checks</text><text class="s" x="305" y="69" text-anchor="middle">ERC, DRC, rules, scripts</text>
+      <rect class="box" x="440" y="30" width="150" height="52" rx="4"/><text class="t" x="515" y="52" text-anchor="middle">Blind critic</text><text class="s" x="515" y="69" text-anchor="middle">artifacts only</text>
+      <rect class="box" x="650" y="30" width="150" height="52" rx="4"/><text class="t" x="725" y="52" text-anchor="middle">Design-review critic</text><text class="s" x="725" y="69" text-anchor="middle">plus review package</text>
+      <rect class="box" x="860" y="30" width="80" height="52" rx="4"/><text class="t" x="900" y="52" text-anchor="middle">Passed</text><text class="s" x="900" y="69" text-anchor="middle">git commit</text>
+      <line class="a" x1="170" y1="56" x2="230" y2="56" marker-end="url(#ah2)"/><text class="l" x="200" y="48" text-anchor="middle">yields</text>
+      <line class="a" x1="380" y1="56" x2="440" y2="56" marker-end="url(#ah2)"/><text class="l" x="410" y="48" text-anchor="middle">all pass</text>
+      <line class="a" x1="590" y1="56" x2="650" y2="56" marker-end="url(#ah2)"/><text class="l" x="620" y="48" text-anchor="middle">then</text>
+      <line class="a" x1="800" y1="56" x2="860" y2="56" marker-end="url(#ah2)"/><text class="l" x="830" y="48" text-anchor="middle">clear</text>
+      <polyline class="back" points="725,82 725,128 95,128 95,84" marker-end="url(#ah3)"/>
+      <line class="back" x1="305" y1="82" x2="305" y2="128"/><line class="back" x1="515" y1="82" x2="515" y2="128"/>
+      <text class="backt" x="410" y="148" text-anchor="middle">failed checks or blocking findings go back to the generator</text>
+    </svg>
+    </div>
+    <figcaption>One stage. Checks run before any critic. The blind critic sees only the artifacts and reports first; the design-review critic also gets the generator's review package and decision log, but not the blind critic's findings. At the stage's iteration cap the run escalates to you instead of looping.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>What was built</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Package</th><th>What it does</th><th class="n">Lines</th></tr></thead>
+    <tbody>
+      <tr><td class="k">harness</td><td>The pi durable runtime: run, stage, review-gate and budget tasks; the human gate and escalations as signals; feedback routing; decision log; per-stage metrics.</td><td class="n">3,752</td></tr>
+      <tr><td class="k">kicad-core</td><td>S-expression parser and a writer that matches KiCad's own formatting; project files, library tables, the library content hash.</td><td class="n">922</td></tr>
+      <tr><td class="k">kicad-lib</td><td>Builds symbols, footprints and STEP models from scratch to the house style, and lints them against it.</td><td class="n">3,871</td></tr>
+      <tr><td class="k">kicad-sch</td><td>Schematic tools: place parts, wire, label, power, hierarchy, annotate, with warnings the agent can act on.</td><td class="n">2,767</td></tr>
+      <tr><td class="k">kicad-pcb</td><td>Board tools: outline, stackup, rules, placement, hand routing, vias, zones, region renders, DRC deltas. No autorouter.</td><td class="n">3,869</td></tr>
+      <tr><td class="k">kicad-runner</td><td>Runs KiCad 10: ERC, DRC, parity, exports, renders, and the release package with its manifest.</td><td class="n">1,796</td></tr>
+      <tr><td class="k">parts</td><td>Part records in git, internal part numbers, generated parts database, usage history and reuse bias, evidence-backed offers and datasheets, change log.</td><td class="n">2,575</td></tr>
+      <tr><td class="k">verification</td><td>Release status per symbol, footprint and model; datasheet-cited verification by an independent agent; attestation by a person; design status report.</td><td class="n">1,451</td></tr>
+      <tr><td class="k">sim</td><td>Calculation scripts, ngspice runs and thermal estimates tied to the design revision, with limits, comparison and charts.</td><td class="n">2,073</td></tr>
+      <tr><td class="k">knowledge</td><td>House style rules, IEC conventions, AdvancedPCB rule profile, verification checklists, role prompts and stage briefs.</td><td class="n">1,330</td></tr>
+      <tr><td class="k">store</td><td>Atomic file writes and git: the storage boundary.</td><td class="n">1,001</td></tr>
+      <tr><td class="k">server</td><td>HTTP API, live event stream, derived views of every artifact type.</td><td class="n">1,632</td></tr>
+      <tr><td class="k">viewers</td><td>Browser viewers: schematic, board layers, gerbers, 3D, symbols, footprints, PDFs, simulations, reviews, with anchored comments.</td><td class="n">5,118</td></tr>
+      <tr><td class="k">web</td><td>The application: projects, live run view, gate, artifacts, feedback, library, metrics.</td><td class="n">6,804</td></tr>
+      <tr><td class="k">report</td><td>The slideshow report: step by step, every number linked to the file it came from.</td><td class="n">2,995</td></tr>
+      <tr><td class="k">app</td><td>Composition, configuration, model setup, CLI, and the end-to-end demo.</td><td class="n">2,900</td></tr>
+      <tr><td class="k">contracts</td><td>Shared types only.</td><td class="n">1,569</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="prose muted">Plus <code>deploy/</code> (install script, service unit, <code>eislerctl</code>) and the documents: requirements, plan, 17 specs, a notes file per package, and 18 independent reviews with their resolutions under <code>docs/</code>.</p>
+</section>
+
+<section>
+  <h2>How it was built</h2>
+  <div class="two">
+    <div>
+      <h3>Method</h3>
+      <ul>
+        <li>A planner agent wrote the architecture, one spec per feature and the shared contracts. An independent reviewer then found 3 blockers and 8 major gaps in that plan, all fixed before the bulk of the build.</li>
+        <li>Four waves. Every feature got a builder, then a critic that had not seen the builder's reasoning and had to run the code, then a fixer.</li>
+        <li>After each wave the whole tree was rebuilt and tested from the root, and the planner revised later specs to match what had really been built.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Keeping agents out of each other's way</h3>
+      <ul>
+        <li>One feature per agent, each owning one directory.</li>
+        <li>Shared types changed only through written contract requests, ruled on between waves.</li>
+        <li>Problems in someone else's package were written down for its owner, never patched in place.</li>
+        <li>Each package has a notes file so the next agent starts from facts, not rediscovery.</li>
+        <li>Tests were kept to what guards real breakage: round trips on real KiCad files and KiCad's own acceptance.</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Things the critics caught</h3>
+  <ul class="prose">
+    <li>The release stage could never pass, because no tool wrote the records its check demanded.</li>
+    <li>pi durable runs a round's tool calls in parallel by default, which would have corrupted design files. File-editing tools now run one at a time.</li>
+    <li>Prices and stock could have come from model memory. An offer now needs a stored copy of the page it was read from.</li>
+    <li>A new project's default net class produced clearance violations in KiCad.</li>
+    <li>Raw KiCad reports were overwriting the harness's own check results; found by the end-to-end demo.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>What is proven, and what is not</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Claim</th><th>Status</th><th>Evidence or reason</th></tr></thead>
+    <tbody>
+      <tr><td>Whole system builds and passes its tests</td><td><span class="pill ok">verified</span></td><td><code>npx tsc -b</code> clean and 197 of 197 tests passing from the repository root, run after the last change.</td></tr>
+      <tr><td>A full run through the real server: brief, gate, every stage, release package, report</td><td><span class="pill ok">verified</span></td><td>End-to-end demo of a small LED board with scripted agents, real tools and real KiCad 10; about 108 s.</td></tr>
+      <tr><td>Survives a crash</td><td><span class="pill ok">verified</span></td><td>Process killed with SIGKILL during routing, restarted, run completed.</td></tr>
+      <tr><td>Checks before critics, blind before design review, send-back, escalation, the gate</td><td><span class="pill ok">verified</span></td><td>Harness tests and the demo (one ERC send-back, one critic send-back, an escalation retry, a revision run).</td></tr>
+      <tr><td>Files are accepted by KiCad 10</td><td><span class="pill ok">verified</span></td><td>Every file-tooling package tests against KiCad 10.0.5 load, ERC and DRC.</td></tr>
+      <tr><td>Runs on this desktop, reachable over Tailscale</td><td><span class="pill ok">verified</span></td><td>User systemd service, active and enabled. Listens only on 127.0.0.1:8081 and 100.x.y.z:8081. The API answers 401 without the token and 200 with it on both addresses. Not yet opened from a second tailnet device, and not reboot-tested.</td></tr>
+      <tr><td>Sign-in with a Claude subscription</td><td><span class="pill ok">verified</span></td><td>Signed in from the Models screen; the credential is kept in a private file (mode 600) and every role uses Claude Fable 5.2 by default.</td></tr>
+      <tr><td>A run with a real model</td><td><span class="pill warn">in progress</span></td><td>The USB-PD project is in its intake stage and the generator is calling tools. It also resumed after a service restart 35 seconds into the run. No stage has passed yet, so a model's design ability is still unproven.</td></tr>
+      <tr><td>Subscription usage limits</td><td><span class="pill warn">untested</span></td><td>A limit should pause the run and show the wait, but no real limit has been hit yet. The wait lives in memory, so a restart during one re-sends the request.</td></tr>
+      <tr><td>Real distributor prices and datasheet fetches</td><td><span class="pill no">not run</span></td><td>No distributor API key or search tool; sites may refuse plain fetches. Part selection may stall here on a real run.</td></tr>
+      <tr><td>Raspberry Pi</td><td><span class="pill warn">untested</span></td><td>Same install path as the desktop, but KiCad 10 on arm64 and the frontend build on a Pi have not been tried. No Pi was available.</td></tr>
+      <tr><td>Web UI by hand</td><td><span class="pill warn">partial</span></td><td>Checked in headless Chromium, including approving the gate. Typing feedback in the dialog and clicking through the artifact tree need a person. Firefox and tablets untested.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>Known limits</h2>
+  <ul class="prose">
+    <li><b>Schematic text placement.</b> Reference and value text positions are computed; an agent cannot nudge them, so long values can overlap. Moving a symbol drags wire ends without re-routing them.</li>
+    <li><b>Footprint flip.</b> Refused for footprints with custom-shaped pads or drill offsets.</li>
+    <li><b>Stackup.</b> The default stackup is a placeholder until AdvancedPCB's standard constructions are confirmed.</li>
+    <li><b>AdvancedPCB numbers.</b> The rule profile takes the most conservative value across their six facilities. Some values were read second-hand and are marked unverified.</li>
+    <li><b>Comments on symbols and footprints.</b> Whole-item only. Schematic and board comments anchor to an exact point.</li>
+    <li><b>Feedback at the gate.</b> Shown beside the gate but not part of the decision; repeat it in the decision note if it should redirect the design.</li>
+    <li><b>Thermal correlation.</b> The copper-area estimate cites no stored source yet.</li>
+  </ul>
+  <p class="prose muted">The full list, with the reason each item was left, is in <code>docs/notes/integrator-open.md</code>.</p>
+</section>
+
+<section>
+  <h2>Using it</h2>
+  <div class="two">
+    <div>
+      <h3>Open it</h3>
+      <p>From any device on your tailnet: <code>http://<host>.<tailnet>.ts.net:8081/</code> (or <code>http://100.x.y.z:8081/</code>). The port is 8081 because another program on this machine already uses 8080.</p>
+      <p>The UI asks for the access token. This command prints a link that carries it:</p>
+      <pre>deploy/eislerctl url</pre>
+      <p class="muted">The token is stored in <code>~/.config/eisler/eisler.env</code> (mode 600). The page shell loads without it; every API call needs it.</p>
+    </div>
+    <div>
+      <h3>Operate it</h3>
+      <pre>deploy/eislerctl status
+deploy/eislerctl logs -f
+deploy/eislerctl restart
+deploy/eislerctl update</pre>
+      <p class="muted">Projects and the parts library live in <code>~/eisler-data</code>, outside the source repository. The same <code>deploy/install.sh</code> is the install path for a Raspberry Pi.</p>
+    </div>
+  </div>
+  <h3>Run the first real project</h3>
+  <ol class="prose">
+    <li>Open the Models screen and choose "Sign in with Claude". Open the link, sign in, and paste the code back.</li>
+    <li>Optionally change the model per role on the same screen. No restart is needed.</li>
+    <li>Create a project and paste your brief.</li>
+  </ol>
+  <p class="prose muted">To watch the machinery without a model, <code>npm run demo</code> runs the scripted LED-board project in a separate workspace.</p>
+</section>
+
+<section>
+  <h2>Decisions for you</h2>
+  <ol class="prose">
+    <li><b>Models.</b> Every role currently uses the same model through your subscription. You may want a different model for the critics than for the generator, and a cost or turn cap per stage.</li>
+    <li><b>Supplier data.</b> A distributor API key (Digi-Key, Mouser, Nexar or similar) if you want cost and availability to be reliable.</li>
+    <li><b>Fab facility.</b> Which AdvancedPCB facility you use, and their standard stackups. Naming one relaxes several minimums.</li>
+    <li><b>Minimum library status for release.</b> Currently "datasheet-verified". You could require "prototype-proven" for production releases.</li>
+    <li><b>Reference designators.</b> Currently the common R, C, U, J, Q letters with IEC 60617 symbol shapes.</li>
+    <li><b>Critic re-runs.</b> Whether a critic's re-run of a simulation is kept as project evidence. Currently it is not.</li>
+    <li><b>Git.</b> Nothing has been committed in the source repository. Say the word and I will make the first commit.</li>
+  </ol>
+</section>
+
+</div>

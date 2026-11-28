@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "emitDeclarationOnly": false,
+    "noEmit": true,
+    "tsBuildInfoFile": null,
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "src",
+    "dev",
+    "fixtures/records.ts",
+    "test",
+    "vite.config.ts"
+  ]
+}

@@ -1,0 +1,9 @@
+flowchart TD
+  brief([Brief]) --> intake[Intake: derive spec]
+  intake --> concept[Concept and BOM]
+  concept --> gate{Human gate}
+  gate -- approve --> sch[Schematic]
+  gate -- redirect --> concept
+  sch --> pcb[PCB layout]
+  pcb --> release[Release outputs]
+  release --> report([Report])

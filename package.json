@@ -1,0 +1,29 @@
+{
+  "name": "eisler",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Autonomous PCB design agent harness built on pi durable",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --noEmit false",
+    "test": "vitest run",
+    "build:web": "npm run build -w @eisler/viewers && npm run build -w @eisler/web",
+    "eisler": "node packages/app/dist/main.js",
+    "demo": "node packages/app/dist/main.js demo --auto-gate"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

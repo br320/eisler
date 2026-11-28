@@ -1,0 +1,437 @@
+[
+  {
+    "id": "fp.courtyard-line-width",
+    "appliesTo": "footprint",
+    "statement": "The courtyard is drawn on `F.CrtYd` with a 0.05 mm line (layer line width: F.CrtYd 0.05 mm, F.Fab 0.10 mm, F.SilkS 0.15 mm).",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.courtyard.line-width",
+      "value": 0.05,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "ipc-7351"
+    },
+    "provenance": "internal",
+    "basis": "IPC-7351 land-pattern practice as generally taught; the standard is sold and was not read, so no clause is cited; 0.05 mm is KiCad's library convention"
+  },
+  {
+    "id": "fp.courtyard-grid",
+    "appliesTo": "footprint",
+    "statement": "Courtyard corners lie on a 0.01 mm grid.",
+    "check": {
+      "kind": "multiple-of",
+      "property": "footprint.courtyard.corner",
+      "value": 0.01,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "ipc-7351"
+    },
+    "provenance": "internal",
+    "basis": "IPC-7351 land-pattern practice as generally taught; the standard is sold and was not read, so no clause is cited"
+  },
+  {
+    "id": "fp.courtyard-clearance",
+    "appliesTo": "footprint",
+    "statement": "The courtyard clears the body outline and every pad by at least 0.25 mm (nominal density); connectors and parts needing tool access get more, stated in the part record.",
+    "check": {
+      "kind": "min",
+      "property": "footprint.courtyard.clearance",
+      "value": 0.25,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "ipc-7351"
+    },
+    "provenance": "internal",
+    "basis": "IPC-7351 land-pattern practice as generally taught; the standard is sold and was not read, so no clause is cited; 0.25 mm is the commonly used nominal-density courtyard excess"
+  },
+  {
+    "id": "fp.courtyard-closed",
+    "appliesTo": "footprint",
+    "statement": "Exactly one closed courtyard outline exists per side the part occupies.",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.courtyard.closed-outlines",
+      "value": 1
+    },
+    "source": {
+      "document": "ipc-7351"
+    },
+    "provenance": "internal",
+    "basis": "IPC-7351 land-pattern practice as generally taught; the standard is sold and was not read, so no clause is cited; KiCad DRC needs a closed courtyard"
+  },
+  {
+    "id": "fp.silk-line-width",
+    "appliesTo": "footprint",
+    "statement": "Silkscreen (`F.SilkS`) lines are 0.15 mm wide; a polarity bar or pin-1 mark may be drawn thicker, never thinner. Fill-only shapes have no line and are not measured.",
+    "check": {
+      "kind": "min",
+      "property": "footprint.silk.line-width",
+      "value": 0.15,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "0.15 mm clears the fab profile's silk.min-line (0.127 mm); KiCad's stock 0.12 mm does not, so stock values are not used"
+  },
+  {
+    "id": "fp.silk-pad-clearance",
+    "appliesTo": "footprint",
+    "statement": "Silkscreen keeps at least 0.2 mm from exposed copper (pads) and is never drawn over a pad.",
+    "check": {
+      "kind": "min",
+      "property": "footprint.silk.pad-clearance",
+      "value": 0.2,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Common library practice; fabs clip silkscreen over mask openings"
+  },
+  {
+    "id": "fp.fab-line-width",
+    "appliesTo": "footprint",
+    "statement": "The assembly body outline is drawn on `F.Fab` with a 0.10 mm line at the nominal body size (leads included for leaded packages only as the body, not the lead tips).",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.fab.line-width",
+      "value": 0.1,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad library practice"
+  },
+  {
+    "id": "fp.fab-outline",
+    "appliesTo": "footprint",
+    "statement": "Exactly the nominal body outline is drawn closed on `F.Fab`; the assembly drawing is generated from this layer.",
+    "check": {
+      "kind": "min",
+      "property": "footprint.fab.outline-count",
+      "value": 1
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Eisler practice"
+  },
+  {
+    "id": "fp.reference-layer",
+    "appliesTo": "footprint",
+    "statement": "The `Reference` field is on `F.SilkS`, placed outside the body outline and clear of pads, reading left-to-right or bottom-to-top.",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.reference.layer",
+      "value": "F.SilkS"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad stock-library practice, adopted as the house rule"
+  },
+  {
+    "id": "fp.silk-text-height",
+    "appliesTo": "footprint",
+    "statement": "Silkscreen text is 1.0 mm high and 1.0 mm wide.",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.silk.text-height",
+      "value": 1.0,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "House value; above the fab profile's silk.min-height (0.508 mm) and legible at 1:1"
+  },
+  {
+    "id": "fp.silk-text-thickness",
+    "appliesTo": "footprint",
+    "statement": "Silkscreen text is drawn with a 0.15 mm stroke.",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.silk.text-thickness",
+      "value": 0.15,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "House value, the same as the silkscreen line width; above the fab profile's silk.min-line (0.127 mm)"
+  },
+  {
+    "id": "fp.value-layer",
+    "appliesTo": "footprint",
+    "statement": "The `Value` field is on `F.Fab`, below or beside the body, never on silkscreen.",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.value.layer",
+      "value": "F.Fab"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad stock-library practice, adopted as the house rule"
+  },
+  {
+    "id": "fp.fab-reference",
+    "appliesTo": "footprint",
+    "exempt": [
+      "mechanical-footprint"
+    ],
+    "statement": "The assembly layer carries the reference designator: exactly one text `${REFERENCE}` on `F.Fab`, centred in the body outline and rotated to the body's long axis.",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.fab.reference-text-count",
+      "value": 1
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad stock-library practice, adopted as the house rule; the assembly drawing needs the designator inside the outline"
+  },
+  {
+    "id": "fp.fab-text-max",
+    "appliesTo": "footprint",
+    "statement": "Assembly-layer (`F.Fab`) text is 1.0 mm high where the body allows it, and never larger.",
+    "check": {
+      "kind": "max",
+      "property": "footprint.fab.text-height",
+      "value": 1.0,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "House value"
+  },
+  {
+    "id": "fp.fab-text-min",
+    "appliesTo": "footprint",
+    "statement": "Assembly-layer (`F.Fab`) text is scaled down to fit inside a small body outline, but never below 0.5 mm high; if it still does not fit it is placed beside the body.",
+    "check": {
+      "kind": "min",
+      "property": "footprint.fab.text-height",
+      "value": 0.5,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "House value; 0.5 mm stays readable on a printed assembly drawing"
+  },
+  {
+    "id": "fp.fab-text-thickness",
+    "appliesTo": "footprint",
+    "statement": "Assembly-layer text stroke is 15 % of its height (0.15 mm at 1.0 mm).",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.fab.text-thickness-ratio",
+      "value": 0.15
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad stock-library practice, adopted as the house rule"
+  },
+  {
+    "id": "fp.pad-grid",
+    "appliesTo": "footprint",
+    "statement": "Pad positions and sizes are multiples of 0.001 mm (datasheet land-pattern values are kept to the micrometre, not rounded to 0.01 mm).",
+    "check": {
+      "kind": "multiple-of",
+      "property": "footprint.pad.geometry",
+      "value": 0.001,
+      "unit": "mm"
+    },
+    "source": {
+      "document": "ipc-7351"
+    },
+    "provenance": "internal",
+    "basis": "IPC-7351 land-pattern practice as generally taught; the standard is sold and was not read, so no clause is cited"
+  },
+  {
+    "id": "fp.smd-origin",
+    "appliesTo": "footprint",
+    "exempt": [
+      "mechanical-footprint"
+    ],
+    "statement": "A surface-mount footprint's origin is the centre of the body (the pick-and-place point reported in the position file).",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.smd.origin",
+      "value": "body-center"
+    },
+    "source": {
+      "document": "ipc-7351"
+    },
+    "provenance": "internal",
+    "basis": "IPC-7351 land-pattern practice as generally taught; the standard is sold and was not read, so no clause is cited; the position file reports the footprint origin"
+  },
+  {
+    "id": "fp.tht-origin",
+    "appliesTo": "footprint",
+    "exempt": [
+      "mechanical-footprint"
+    ],
+    "statement": "A through-hole footprint's origin is the centre of pad 1, so its leads land on the placement grid.",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.tht.origin",
+      "value": "pad-1"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "House decision: KiCad stock-library practice is followed for through-hole parts (they do not appear in the pick-and-place file); surface-mount parts use the body centre"
+  },
+  {
+    "id": "fp.zero-orientation",
+    "appliesTo": "footprint",
+    "exempt": [
+      "mechanical-footprint"
+    ],
+    "statement": "Zero rotation is defined by pad 1 (KiCad's Y axis points down, so 'top' is negative Y): a two-terminal part lies along the X axis with pad 1 at the left; a part with pads on two or four sides or in a grid (SOT, SOIC, QFN, QFP, BGA ball A1, pin headers) has pad 1 at the top-left; a package whose pin 1 is mid-side (PLCC, some power modules) has pad 1 at the top centre; a through-hole part has pad 1 at the origin with the other pads to the right of or below it.",
+    "check": {
+      "kind": "one-of",
+      "property": "footprint.pad1.direction",
+      "value": [
+        "left",
+        "top-left",
+        "top",
+        "origin"
+      ]
+    },
+    "source": {
+      "document": "ipc-7351"
+    },
+    "provenance": "internal",
+    "basis": "IPC-7351 land-pattern practice as generally taught; the standard is sold and was not read, so no clause is cited (its zero-orientation, 'Level A': pin 1 left or upper-left); through-hole case from KiCad stock practice"
+  },
+  {
+    "id": "fp.zero-orientation-polarity",
+    "appliesTo": "footprint",
+    "statement": "On a polarised two-terminal part pad 1 is the cathode of a diode or LED and the positive terminal of a polarised capacitor, so with fp.zero-orientation the cathode / positive end is at the left.",
+    "source": {
+      "document": "ipc-7351"
+    },
+    "provenance": "internal",
+    "basis": "IPC-7351 land-pattern practice as generally taught; the standard is sold and was not read, so no clause is cited. The pad-to-terminal assignment needs the datasheet, so the verifier checks it (checklist footprint.pin1-marking)"
+  },
+  {
+    "id": "fp.zero-orientation-connectors",
+    "appliesTo": "footprint",
+    "statement": "Connectors follow fp.zero-orientation by pad 1; in addition a right-angle or edge connector's mating face points toward the bottom (+Y) at zero rotation, and the mating direction is drawn as an arrow on `F.Fab`.",
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "House convention; IPC practice does not fix connector orientation, so it is fixed here for consistency"
+  },
+  {
+    "id": "fp.pin1-silk",
+    "appliesTo": "footprint",
+    "exempt": [
+      "mechanical-footprint"
+    ],
+    "statement": "Pin 1 is marked on `F.SilkS` by a filled circle 0.5 mm in diameter placed outside the body outline next to pad 1, at least 0.2 mm from any pad, so it stays visible with the part mounted. A polarised two-pad part is marked instead by a bar across the pad-1 end outside the body (or the outline extended around pad 1). The mark makes the silkscreen differ from its own 180° rotation.",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.silk.orientation-mark",
+      "value": "present"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "House geometry built on common library practice"
+  },
+  {
+    "id": "fp.pin1-fab",
+    "appliesTo": "footprint",
+    "exempt": [
+      "mechanical-footprint"
+    ],
+    "statement": "Pin 1 is marked on `F.Fab` by chamfering the body outline's pin-1 corner by 1.0 mm, or by 25 % of the shorter body side when that is smaller. A polarised two-pad part instead has a line across the body 25 % in from the pad-1 end. The mark makes the assembly outline differ from its own 180° rotation.",
+    "check": {
+      "kind": "equals",
+      "property": "footprint.fab.orientation-mark",
+      "value": "present"
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad stock-library practice, adopted as the house rule"
+  },
+  {
+    "id": "fp.silk-outline",
+    "appliesTo": "footprint",
+    "statement": "The silkscreen shows the body: lines 0.11 mm outside the `F.Fab` outline (line centre), interrupted wherever they would come within 0.2 mm of a pad, and not drawn under the body.",
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad stock-library practice, adopted as the house rule"
+  },
+  {
+    "id": "fp.pad-numbers",
+    "appliesTo": "footprint",
+    "statement": "Pad numbers equal the symbol's pin numbers; copper sub-pads of one terminal (an exposed pad split into several copper pads) share its number; paste-only windows (pads on `F.Paste` / `B.Paste` without copper) are unnumbered, as KiCad 10 writes them.",
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Eisler practice; checked without a model by verification"
+  },
+  {
+    "id": "fp.thermal-pad-paste",
+    "appliesTo": "footprint",
+    "statement": "An exposed pad larger than about 2 × 2 mm has its paste split into windows covering 50–80 % of the pad unless the datasheet states a pattern, which then wins.",
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "Common assembly practice; the datasheet is the authority"
+  },
+  {
+    "id": "fp.attribute",
+    "appliesTo": "footprint",
+    "exempt": [
+      "mechanical-footprint"
+    ],
+    "statement": "An electrical footprint's type attribute is `smd` or `through_hole`. Mechanical footprints (mounting holes, fiducials, logos) leave the type unset and carry `exclude_from_bom` and `exclude_from_pos_files` (fiducials and mounting holes) or `board_only`.",
+    "check": {
+      "kind": "one-of",
+      "property": "footprint.attribute",
+      "value": [
+        "smd",
+        "through_hole"
+      ]
+    },
+    "source": {
+      "document": "eisler-internal"
+    },
+    "provenance": "internal",
+    "basis": "KiCad position and BOM exports depend on it"
+  }
+]

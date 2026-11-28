@@ -1,0 +1,38 @@
+{
+  "name": "@eisler/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:mock": "vite --mode mock",
+    "build": "vite build && tsc -b",
+    "typecheck": "tsc -b && tsc -p tsconfig.dev.json",
+    "test": "vitest run",
+    "serve:fixture": "node dev/serve-fixture.ts",
+    "check:browser": "node dev/check-app.mjs"
+  },
+  "dependencies": {
+    "@eisler/contracts": "*",
+    "@eisler/viewers": "*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "happy-dom": "^21.0.4",
+    "vite": "^7.3.8"
+  }
+}
