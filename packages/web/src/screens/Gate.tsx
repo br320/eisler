@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { AnalysisSummary, Budgets, GateDecision, GateItem, GatePackage, ProjectBom } from "@eisler/contracts";
+import type { Budgets, GateDecision, GateItem, GatePackage, ProjectBom } from "@eisler/contracts";
 import { api, ApiError } from "../api.js";
 import { FeedbackDialog, RefLink } from "../components.js";
 import { artifactLink, routes } from "../links.js";
 import { Link } from "../router.js";
 import { useProjectLive, useProjectStore } from "../store.js";
+import { BomBreakdown, BudgetMeters, GateDataContext, ItemEvidenceView, JumpLink, type GateData } from "./GateEvidence.js";
 import { Async, Badge, Button, Empty, ErrorPanel, FEEDBACK_STATUS, Field, Icon, PageHeader, RELEASE_STATUS, StatusBadge, cx, formatMoney, formatTime, isConflict, useAsync, useOwnerName } from "../ui.js";
 
 type Choice = { readonly action: "approve" | "change"; readonly note: string };
@@ -37,6 +38,80 @@ export function buildDecision(pkg: GatePackage, action: GateDecision["action"], 
 	};
 }
 
+/** Fields an agent may add to a gate item beyond the contract, in the order and wording an owner reads them. */
+const EXTRA_TEXT: readonly (readonly [string, string])[] = [
+	["default", "Default if unanswered"],
+	["basis", "Basis"],
+	["consequenceOfChange", "If you change it"],
+];
+const EXTRA_LISTS: readonly (readonly [string, string])[] = [
+	["decisions", "Decisions"],
+	["requirements", "Requirements"],
+	["assumptions", "Assumptions"],
+];
+const KNOWN_FIELDS = new Set(["id", "kind", "feature", "title", "proposal", "rationale", "evidence", "alternatives", "questionId", ...EXTRA_TEXT.map(([key]) => key), ...EXTRA_LISTS.map(([key]) => key)]);
+
+function textOf(value: unknown): string {
+	if (typeof value === "string") return value;
+	if (typeof value === "number" || typeof value === "boolean") return String(value);
+	if (Array.isArray(value)) return value.map(textOf).join(", ");
+	if (typeof value === "object" && value !== null) {
+		return Object.entries(value)
+			.filter(([, inner]) => inner !== undefined && inner !== null && inner !== "")
+			.map(([key, inner]) => `${key} ${textOf(inner)}`)
+			.join("; ");
+	}
+	return "";
+}
+
+/** What the agent wrote into a gate item beyond the contract fields: defaults, basis, alternatives, linked ids. */
+function ItemDetails({ item }: { item: GateItem }): ReactNode {
+	const extra = item as unknown as Record<string, unknown>;
+	const alternatives = Array.isArray(extra.alternatives) ? extra.alternatives : [];
+	const others = Object.entries(extra).filter(([key, value]) => !KNOWN_FIELDS.has(key) && value !== undefined && value !== null && value !== "");
+	return (
+		<>
+			{EXTRA_TEXT.map(([key, label]) =>
+				typeof extra[key] === "string" && extra[key] !== "" ? (
+					<p key={key} className="prose ev-muted gate-item__extra">
+						{label}: {extra[key] as string}
+					</p>
+				) : null,
+			)}
+			{alternatives.length > 0 ? (
+				<div className="prose ev-muted gate-item__extra">
+					<span className="ev-label">Alternatives</span>
+					<ul>
+						{alternatives.map((alternative, index) => {
+							const entry = typeof alternative === "object" && alternative !== null ? (alternative as Record<string, unknown>) : undefined;
+							const option = entry ? textOf(entry.option ?? entry.title ?? "") : textOf(alternative);
+							const why = entry ? (entry.consequence ?? entry.rejectedBecause ?? entry.why) : undefined;
+							return (
+								<li key={index}>
+									<strong>{option}</strong>
+									{why !== undefined ? ` — ${textOf(why)}` : null}
+								</li>
+							);
+						})}
+					</ul>
+				</div>
+			) : null}
+			{EXTRA_LISTS.map(([key, label]) =>
+				Array.isArray(extra[key]) && (extra[key] as unknown[]).length > 0 ? (
+					<p key={key} className="ev-muted gate-item__extra">
+						{label}: {(extra[key] as unknown[]).map(textOf).join(", ")}
+					</p>
+				) : null,
+			)}
+			{others.map(([key, value]) => (
+				<p key={key} className="ev-muted gate-item__extra">
+					{key}: {textOf(value)}
+				</p>
+			))}
+		</>
+	);
+}
+
 function ItemCard(props: { slug: string; item: GateItem; choice: Choice; locked: boolean; onChange: (choice: Choice) => void }): ReactNode {
 	const { item, choice, locked } = props;
 	const name = `gate-item-${item.id}`;
@@ -49,14 +124,8 @@ function ItemCard(props: { slug: string; item: GateItem; choice: Choice; locked:
 			</div>
 			<p className="prose">{item.proposal}</p>
 			{item.rationale ? <p className="prose ev-muted">Why: {item.rationale}</p> : null}
-			{item.evidence && item.evidence.length > 0 ? (
-				<div className="gate-item__evidence">
-					<span className="ev-label">Evidence</span>
-					{item.evidence.map((ref, index) => (
-						<RefLink key={index} slug={props.slug} at={ref} />
-					))}
-				</div>
-			) : null}
+			<ItemDetails item={item} />
+			<ItemEvidenceView entries={item.evidence} />
 			<fieldset className="gate-item__choice" disabled={locked}>
 				<legend className="visually-hidden">Your answer for “{item.title}”</legend>
 				<label className="choice">
@@ -155,77 +224,6 @@ function BomTable({ slug, bom }: { slug: string; bom: ProjectBom }): ReactNode {
 	);
 }
 
-function Meter({ label, value, limit, format, limitLabel }: { label: string; value: number; limit: number | undefined; format: (value: number) => string; limitLabel: string }): ReactNode {
-	const over = limit !== undefined && value > limit;
-	const share = limit === undefined || limit <= 0 ? 0 : Math.min(100, (value / limit) * 100);
-	return (
-		<div className="meter">
-			<div className="meter__head">
-				<span className="ev-label">{label}</span>
-				{limit === undefined ? <Badge>no {limitLabel} given</Badge> : <Badge tone={over ? "error" : "ok"} icon={over ? "cross" : "check"}>{over ? `over ${limitLabel}` : `within ${limitLabel}`}</Badge>}
-			</div>
-			<div className="meter__value">
-				<strong>{format(value)}</strong>
-				{limit === undefined ? null : (
-					<span className="ev-muted">
-						of {format(limit)} {limitLabel}
-					</span>
-				)}
-			</div>
-			{limit === undefined ? null : (
-				<div className="bar" role="img" aria-label={`${Math.round((value / limit) * 100)} % of ${limitLabel}`}>
-					<div className={cx("bar__fill", over && "bar__fill--over")} style={{ width: `${share}%` }} />
-				</div>
-			)}
-		</div>
-	);
-}
-
-function analysisVerdict(summary: AnalysisSummary | undefined): ReactNode {
-	if (!summary) return <Badge tone="error" icon="cross">missing</Badge>;
-	if (summary.loadError) return <Badge tone="error" icon="alert">load error</Badge>;
-	if (!summary.latest) return <Badge icon="circle">not run</Badge>;
-	if (summary.stale) return <Badge tone="warning" icon="alert">stale</Badge>;
-	const pass = summary.latest.status === "ok" && summary.latest.assertions.every((assertion) => assertion.pass);
-	return <Badge tone={pass ? "ok" : "error"} icon={pass ? "check" : "cross"}>{pass ? "pass" : "fail"}</Badge>;
-}
-
-function BudgetsView({ slug, budgets, analyses }: { slug: string; budgets: Budgets; analyses: readonly AnalysisSummary[] | undefined }): ReactNode {
-	const money = (value: number): string => formatMoney(value, budgets.cost.currency);
-	return (
-		<div className="budgets">
-			<div>
-				<Meter label={`Cost per board at ${budgets.cost.quantity}`} value={budgets.cost.estimatedUnit} limit={budgets.cost.targetUnit} format={money} limitLabel="target" />
-				{budgets.cost.otherUnit !== undefined ? <p className="ev-muted">includes {money(budgets.cost.otherUnit)} for fabrication and assembly</p> : null}
-			</div>
-			<div>
-				<Meter label="Board area" value={budgets.area.requiredMm2} limit={budgets.area.availableMm2} format={(value) => `${value.toFixed(0)} mm²`} limitLabel="available" />
-				<p className="ev-muted">Basis: {budgets.area.basis}</p>
-			</div>
-			<div className="meter">
-				<div className="meter__head">
-					<span className="ev-label">Thermal, at {budgets.thermal.ambientC} °C ambient</span>
-				</div>
-				{budgets.thermal.analyses.length === 0 ? (
-					<p className="ev-muted">No thermal analysis backs this budget.</p>
-				) : (
-					<ul className="plain-list">
-						{budgets.thermal.analyses.map((id) => (
-							<li key={id} className="row">
-								{analysisVerdict(analyses?.find((summary) => summary.definition.id === id))}
-								<Link className="ev-link" to={routes.analyses(slug, id)}>
-									{analyses?.find((summary) => summary.definition.id === id)?.definition.title ?? id}
-								</Link>
-							</li>
-						))}
-					</ul>
-				)}
-			</div>
-			{budgets.notes ? <p className="ev-muted budgets__notes">{budgets.notes}</p> : null}
-		</div>
-	);
-}
-
 function DecisionSummary({ pkg, choices, note }: { pkg: GatePackage; choices: ReadonlyMap<string, Choice>; note: string }): ReactNode {
 	const changed = pkg.items.filter((item) => choices.get(item.id)?.action === "change");
 	return (
@@ -258,8 +256,12 @@ function GateBody({ slug, pkg, stored, onDecided, onConflict }: { slug: string; 
 	const [error, setError] = useState<unknown>();
 	const [commenting, setCommenting] = useState(false);
 	const bom = useAsync(() => api.projectFile<ProjectBom>(slug, pkg.bom.path || "concept/bom.json"), [slug, pkg.bom.path, pkg.round]);
-	const budgets = useAsync(() => api.projectFile<Budgets>(slug, "concept/budgets.json"), [slug, pkg.round]);
+	// The package names its budgets file beside the BOM (not a contract field; the concept stage writes it).
+	const budgetsPath = (pkg as { budgets?: { path?: unknown } }).budgets?.path;
+	const budgets = useAsync(() => api.projectFile<Budgets>(slug, typeof budgetsPath === "string" && budgetsPath !== "" ? budgetsPath : "concept/budgets.json"), [slug, budgetsPath, pkg.round]);
 	const analyses = useAsync(() => api.analyses(slug), [slug, pkg.round]);
+	const features = useMemo(() => [...new Set(pkg.items.map((item) => item.feature).filter((feature): feature is string => Boolean(feature)))], [pkg.items]);
+	const gateData = useMemo<GateData>(() => ({ slug, analyses, budgets, bom, features }), [slug, analyses, budgets, bom, features]);
 
 	const decision = stored && stored.round === pkg.round ? stored : null;
 	const locked = decision !== null || live.run?.status !== "awaiting-gate";
@@ -298,15 +300,29 @@ function GateBody({ slug, pkg, stored, onDecided, onConflict }: { slug: string; 
 	}
 
 	return (
-		<>
+		<GateDataContext.Provider value={gateData}>
 			<section className="section">
 				<h2 className="section__title">Summary · round {pkg.round}</h2>
+				{locked ? null : (
+					<JumpLink to="gate-decide" className="ev-button ev-button--primary gate__jump">
+						Go to your decision
+					</JumpLink>
+				)}
 				<p className="prose prose--lead">{pkg.summary}</p>
 				{pkg.estimatedUnitCost ? (
 					<p className="ev-muted">
 						Estimated {formatMoney(pkg.estimatedUnitCost.value, pkg.estimatedUnitCost.currency)} per board at {pkg.estimatedUnitCost.quantity} · prepared {formatTime(pkg.createdAt)}
 					</p>
 				) : null}
+			</section>
+
+			<section className="section" aria-labelledby="gate-budgets">
+				<h2 id="gate-budgets" className="section__title">
+					Budgets against their limits
+				</h2>
+				<Async state={budgets} what="the budgets">
+					{(data) => <BudgetMeters budgets={data} />}
+				</Async>
 			</section>
 
 			{decision ? (
@@ -371,16 +387,12 @@ function GateBody({ slug, pkg, stored, onDecided, onConflict }: { slug: string; 
 					Bill of materials
 				</h2>
 				<Async state={bom} what="the bill of materials">
-					{(data) => <BomTable slug={slug} bom={data} />}
-				</Async>
-			</section>
-
-			<section className="section" aria-labelledby="gate-budgets">
-				<h2 id="gate-budgets" className="section__title">
-					Budgets
-				</h2>
-				<Async state={budgets} what="the budgets">
-					{(data) => <BudgetsView slug={slug} budgets={data} analyses={analyses.data?.analyses} />}
+					{(data) => (
+						<>
+							<BomBreakdown bom={data} />
+							<BomTable slug={slug} bom={data} />
+						</>
+					)}
 				</Async>
 			</section>
 
@@ -429,7 +441,7 @@ function GateBody({ slug, pkg, stored, onDecided, onConflict }: { slug: string; 
 				</section>
 			)}
 			{commenting ? <FeedbackDialog slug={slug} target={{ path: "gate/package.json", anchor: { kind: "artifact" } }} onClose={() => setCommenting(false)} onPosted={(item) => store.addFeedback(item)} /> : null}
-		</>
+		</GateDataContext.Provider>
 	);
 }
 

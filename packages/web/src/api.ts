@@ -150,6 +150,16 @@ export const api = {
 	view: (project: string, path: string, variant?: "3d") => call<ViewResponse>("view", { project, path }, { query: { view: variant } }),
 	/** A JSON file of the project (`concept/bom.json`). */
 	projectFile: <T>(project: string, path: string) => send<T>(urls.file(project, path), "GET"),
+	/** A text file at a URL from `urls` (an analysis series' CSV). */
+	text: async (url: string): Promise<string> => {
+		const response = await fetch(url, { credentials: "same-origin" }).catch((cause: unknown) => {
+			throw new ApiError("network", `The Eisler server did not answer (${cause instanceof Error ? cause.message : String(cause)})`, 0);
+		});
+		if (!response.ok) throw await errorFrom(response);
+		return response.text();
+	},
+	/** A JSON file of the library (`evidence/E-….json`). */
+	libraryFile: <T>(path: string) => send<T>(urls.libraryFile(path), "GET"),
 	gate: (project: string) => call<GateResponse>("getGate", { project }),
 	decideGate: (project: string, body: DecideGateRequest) => call<AcceptedResponse>("decideGate", { project }, { body }),
 	resolveEscalation: (project: string, body: ResolveEscalationRequest) => call<AcceptedResponse>("resolveEscalation", { project }, { body }),

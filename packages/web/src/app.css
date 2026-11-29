@@ -411,6 +411,11 @@ a.ev-button {
 
 .table-scroll {
 	overflow-x: auto;
+	/* A wide table scrolls inside this box; the box itself never grows past its parent. */
+	max-width: 100%;
+	min-width: 0;
+	/* Clips absolutely positioned descendants (visually hidden labels in cells) as well. */
+	position: relative;
 }
 
 /* The app's own tables size their columns by whole words; long paths still wrap when a cell runs out of room. */
@@ -1087,6 +1092,11 @@ button.feed__row:hover,
 	font-weight: 600;
 }
 
+.gate-item__extra {
+	/* Agent-written values can be long identifiers or numbers with no spaces. */
+	overflow-wrap: anywhere;
+}
+
 .gate-item__evidence {
 	display: flex;
 	flex-wrap: wrap;
@@ -1203,6 +1213,414 @@ button.feed__row:hover,
 	flex: 1 1 48px;
 	min-width: 48px;
 	max-width: 120px;
+}
+
+/* ---------- Gate: evidence drawn inline (screens/GateEvidence.tsx) ---------- */
+
+/* Below 1024 px the decision panel is not sticky: this goes straight to it. */
+.gate__jump {
+	display: none;
+	align-self: flex-start;
+	text-decoration: none;
+}
+
+.gate-evidence {
+	min-width: 0;
+	border-radius: var(--ev-radius-sm);
+	background: var(--ev-surface-sunken);
+}
+
+.gate-evidence__summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ev-space-2);
+	min-height: 32px;
+	padding: var(--ev-space-1) var(--ev-space-3);
+	cursor: pointer;
+	list-style: none;
+}
+
+.gate-evidence__summary::-webkit-details-marker {
+	display: none;
+}
+
+.gate-evidence__summary::before {
+	content: "";
+	flex: none;
+	width: 6px;
+	height: 6px;
+	border-right: 1.5px solid var(--ev-text-muted);
+	border-bottom: 1.5px solid var(--ev-text-muted);
+	transform: rotate(-45deg);
+	transition: transform 120ms ease;
+}
+
+.gate-evidence[open] > .gate-evidence__summary::before {
+	transform: rotate(45deg);
+}
+
+.gate-evidence__body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-space-3);
+	min-width: 0;
+	padding: 0 var(--ev-space-3) var(--ev-space-3);
+}
+
+.analysis-card,
+.evidence-block {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-space-2);
+	min-width: 0;
+	padding: var(--ev-space-3);
+	border: 1px solid var(--ev-border);
+	border-radius: var(--ev-radius);
+	background: var(--ev-surface);
+}
+
+.analysis-card .ev-notice {
+	border: 0;
+	border-radius: var(--ev-radius-sm);
+}
+
+.analysis-card__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ev-space-1) var(--ev-space-2);
+}
+
+/* Analysis titles run to several sentences; the whole one is the tooltip and heads the full result. */
+.analysis-card__title {
+	display: -webkit-box;
+	flex: 1 1 260px;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow-wrap: anywhere;
+}
+
+.analysis-card__meta {
+	margin-left: auto;
+	font-size: var(--ev-text-sm);
+}
+
+/* Numbers beside the chart where there is room, below it on a phone. */
+.analysis-card__body {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+	align-items: start;
+	gap: var(--ev-space-3);
+}
+
+.analysis-card__chart {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-space-1);
+	min-width: 0;
+	margin: 0;
+	font-size: var(--ev-text-sm);
+}
+
+.analysis-card__chart img,
+.csv-chart {
+	display: block;
+	width: 100%;
+	max-height: 300px;
+	object-fit: contain;
+	border-radius: var(--ev-radius-sm);
+	background: var(--ev-paper);
+}
+
+.analysis-card__actions {
+	flex-wrap: wrap;
+	gap: var(--ev-space-2) var(--ev-space-4);
+}
+
+.analysis-card__chevron {
+	transition: transform 120ms ease;
+}
+
+.analysis-card__chevron--open {
+	transform: rotate(90deg);
+}
+
+/* The analysis viewer needs a sized box; it scrolls inside it. */
+.analysis-card__full {
+	height: min(75vh, 720px);
+	min-height: 360px;
+}
+
+.limits {
+	gap: var(--ev-space-1);
+	min-width: 0;
+	font-size: var(--ev-text-sm);
+}
+
+.limits__row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 2px var(--ev-space-2);
+	padding: var(--ev-space-1) 0;
+	border-bottom: 1px solid var(--ev-border);
+}
+
+.limits__icon {
+	grid-row: span 2;
+	display: flex;
+	padding-top: 2px;
+}
+
+.limits__icon--pass {
+	color: var(--ev-success);
+}
+
+.limits__icon--fail {
+	color: var(--ev-danger);
+}
+
+.limits__text {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow-wrap: anywhere;
+}
+
+.limits__num {
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+
+.limits__row--fail .limits__num strong {
+	color: var(--ev-danger);
+}
+
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ev-space-1);
+}
+
+.chip {
+	max-width: 100%;
+	padding: 2px var(--ev-space-2);
+	overflow: hidden;
+	border: 1px solid var(--ev-border);
+	border-radius: 999px;
+	background: var(--ev-surface);
+	color: var(--ev-text);
+	font: inherit;
+	font-size: var(--ev-text-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+	border-color: var(--ev-accent);
+	background: var(--ev-accent-soft);
+}
+
+.csv-chart__axis {
+	stroke: var(--ev-border-strong);
+}
+
+.csv-chart__label {
+	fill: var(--ev-text-muted);
+	font-size: 11px;
+}
+
+.csv-chart__line {
+	fill: none;
+	stroke: var(--ev-accent);
+	stroke-width: 1.5;
+}
+
+.csv-chart__line--other {
+	stroke: var(--ev-text-muted);
+}
+
+.stored-pages {
+	gap: var(--ev-space-1);
+}
+
+.stored-page {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ev-space-2);
+	min-width: 0;
+}
+
+.stored-page__text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.stored-page__meta {
+	font-size: var(--ev-text-sm);
+	overflow-wrap: anywhere;
+}
+
+/* Budgets inside an item: one line each (label, bar, numbers). */
+.budget-rows {
+	gap: var(--ev-space-1);
+	font-size: var(--ev-text-sm);
+}
+
+.budget-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1.2fr) minmax(60px, 1fr) minmax(0, 1.6fr);
+	align-items: center;
+	gap: var(--ev-space-1) var(--ev-space-3);
+}
+
+.budget-row__label {
+	overflow-wrap: anywhere;
+}
+
+.budget-row__num {
+	font-variant-numeric: tabular-nums;
+}
+
+.budget-row__num .icon {
+	color: var(--ev-success);
+	vertical-align: -3px;
+}
+
+.budget-row--over .budget-row__num .icon,
+.budget-row--over .budget-row__num strong {
+	color: var(--ev-danger);
+}
+
+.budget-thermal {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ev-space-1) var(--ev-space-2);
+	font-size: var(--ev-text-sm);
+}
+
+.thermal-analyses__row {
+	flex-wrap: nowrap;
+	min-width: 0;
+}
+
+.thermal-analyses__row > .badge {
+	flex: none;
+}
+
+.thermal-analyses__title {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.budgets__wide {
+	grid-column: 1 / -1;
+}
+
+.limit-bar {
+	position: relative;
+	height: 8px;
+	margin: 3px 0;
+	border-radius: 4px;
+	background: var(--ev-border);
+}
+
+.limit-bar__fill {
+	height: 100%;
+	border-radius: 4px;
+	background: var(--ev-accent);
+}
+
+.limit-bar__fill--over {
+	background: var(--ev-danger);
+}
+
+.limit-bar__tick,
+.legend-tick {
+	width: 2px;
+	background: var(--ev-text);
+}
+
+.limit-bar__tick {
+	position: absolute;
+	top: -3px;
+	bottom: -3px;
+	margin-left: -1px;
+}
+
+.limit-bar__tick--mark,
+.legend-tick--mark {
+	background: repeating-linear-gradient(to bottom, var(--ev-text-muted) 0 2px, transparent 2px 4px);
+}
+
+.legend-tick {
+	display: inline-block;
+	height: 10px;
+	vertical-align: -1px;
+}
+
+.meter__legend {
+	font-size: var(--ev-text-xs);
+}
+
+.meter__status .fold__summary {
+	padding: 2px 0;
+	font-size: var(--ev-text-sm);
+}
+
+.number-table th[scope="row"] {
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.thermal-analyses {
+	gap: var(--ev-space-1);
+}
+
+.bom-cost {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-space-2);
+	min-width: 0;
+	margin-bottom: var(--ev-space-3);
+}
+
+.bom-cost__columns {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+	gap: var(--ev-space-3) var(--ev-space-5);
+}
+
+.cost-rows {
+	gap: var(--ev-space-1);
+	margin-top: var(--ev-space-1);
+	font-size: var(--ev-text-sm);
+}
+
+.cost-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1.4fr) minmax(40px, 1fr) 8em;
+	align-items: center;
+	gap: var(--ev-space-2);
+}
+
+.cost-row__name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cost-row__num {
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	white-space: nowrap;
 }
 
 /* ---------- Artifacts ---------- */
@@ -2171,6 +2589,42 @@ ul.notice-block {
 
 	.gate-item__note {
 		flex-basis: 100%;
+	}
+
+	.gate__jump {
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.gate-evidence__summary {
+		min-height: var(--ev-control);
+		padding: var(--ev-space-1) var(--ev-space-2);
+	}
+
+	.gate-evidence__body {
+		padding: 0 var(--ev-space-1) var(--ev-space-2);
+	}
+
+	.analysis-card,
+	.evidence-block {
+		padding: var(--ev-space-2);
+	}
+
+	.analysis-card__meta {
+		margin-left: 0;
+	}
+
+	.chip {
+		min-height: 32px;
+	}
+
+	/* Label above, bar and numbers below. */
+	.budget-row {
+		grid-template-columns: minmax(60px, 1fr) minmax(0, 2fr);
+	}
+
+	.budget-row__label {
+		grid-column: 1 / -1;
 	}
 
 	.budgets {

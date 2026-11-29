@@ -75,7 +75,14 @@ export function FeedbackDialog(props: { slug: string; target: ArtifactRef; onClo
 }
 
 /** A link to an artifact, optionally at a place inside it. */
-export function RefLink({ slug, at, children }: { slug: string; at: ArtifactRef; children?: ReactNode }): ReactNode {
+export function RefLink({ slug, at, children }: { slug: string; at: ArtifactRef | string; children?: ReactNode }): ReactNode {
+	// Agents sometimes cite with a plain sentence instead of a reference object: a bare project path still links,
+	// anything else is shown as written.
+	if (typeof at === "string") {
+		if (/^[\w.@:-]+(\/[\w.@-]+)+$/.test(at)) at = { path: at };
+		else return <span className="ev-ref">{children ?? at}</span>;
+	}
+	if (typeof at !== "object" || at === null || typeof at.path !== "string") return <span className="ev-ref">{children ?? String(at)}</span>;
 	return (
 		<Link className="ev-link ev-ref" to={artifactLink(slug, at)}>
 			{children ?? (at.anchor && at.anchor.kind !== "artifact" ? `${at.path} · ${anchorLabel(at.anchor)}` : at.path)}

@@ -13,7 +13,10 @@ export function formatDuration(ms: number): string {
 	return `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`;
 }
 
-export function refLabel(ref: ArtifactRef): string {
+export function refLabel(ref: ArtifactRef | string): string {
+	// Agents sometimes cite with a plain sentence instead of a reference object; show it as written.
+	if (typeof ref === "string") return ref;
+	if (typeof ref !== "object" || ref === null || typeof ref.path !== "string") return String(ref);
 	return ref.anchor && ref.anchor.kind !== "artifact" ? `${ref.path} · ${anchorLabel(ref.anchor)}` : ref.path;
 }
 
@@ -25,7 +28,8 @@ export function sourceLabel(source: SourceRef): string {
 }
 
 /** A link to a place in an artifact; plain text when the host gave no way to open it. */
-export function RefLink({ at, onOpen }: { at: ArtifactRef; onOpen?: (at: ArtifactRef) => void }): ReactNode {
+export function RefLink({ at, onOpen }: { at: ArtifactRef | string; onOpen?: (at: ArtifactRef) => void }): ReactNode {
+	if (typeof at !== "object" || at === null) return <span className="ev-ref">{refLabel(at)}</span>;
 	if (!onOpen) return <span className="ev-ref">{refLabel(at)}</span>;
 	return (
 		<button type="button" className="ev-link ev-ref" onClick={() => onOpen(at)}>
@@ -61,6 +65,6 @@ export function SourceCite({ source, onOpen }: { source: SourceRef | string; onO
 	);
 }
 
-export function isSourceRef(value: ArtifactRef | SourceRef): value is SourceRef {
-	return "document" in value;
+export function isSourceRef(value: ArtifactRef | SourceRef | string): value is SourceRef {
+	return typeof value === "object" && value !== null && "document" in value;
 }

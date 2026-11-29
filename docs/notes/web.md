@@ -452,3 +452,48 @@ passes after a `board` run without restarting the fixture.
 - Metrics, gate BOM and the viewers' data tables scroll sideways inside their container instead of becoming
   cards.
 - The flows `gate` and `board` change the fixture (approve, a new feedback item); restart the fixture to reset.
+
+## Gate evidence inline (2026-11-28)
+
+The gate items' evidence is drawn on the page instead of listed as text and JSON links.
+
+- `src/evidence.ts`: `parseEvidence(entry)` reads both forms an item's `evidence` takes: the contract's
+  `ArtifactRef` and the strings agents write (`"analysis <id> run <runId>"`, `"analysis <id>"`,
+  `"evidence E-<hex>"`, `"concept/bom.json"`, `"concept/budgets.json"`, any project path); paths
+  `analysis/<id>[/runs/<runId>/…]` and `library:evidence/E-…` are recognised too. Anything else stays text.
+  `groupEvidence(entries)` collapses repeats: one entry per analysis with every cited run id, newest first.
+  Test: `test/evidence.test.ts`.
+- `src/screens/GateEvidence.tsx` (used by `Gate.tsx` through `GateDataContext`, which holds the analyses list,
+  budgets and BOM fetched once per round):
+  - `ItemEvidenceView`: a `<details>` per item whose summary line counts analyses and their verdicts, budgets, BOM
+    and stored pages. Open by default when the item cites at most 2 analyses (`OPEN_UP_TO`) and 3 stored pages;
+    contents render (and fetch) only while open. It sits above the item's Approve / Change choice.
+  - `AnalysisCard`: verdict of the **cited** run (from `AnalysesResponse.latest` when it is the latest, else
+    `files/analysis/<id>/runs/<runId>/result.json`, cached per run; a 404 shows the latest run and says so; an
+    older cited run says a newer one exists), "n of m limits met", failed limits always plus the first passing
+    ones up to 3 (description, actual, limit), the run's SVG chart (click opens it full size; "Chart n" buttons
+    switch series; a series without `plot` is drawn from its CSV), "Full result" = the viewers' `AnalysisViewer`
+    in a sized box, opened on the cited run (the loader hands it `summary.latest = cited run`), and a link to
+    the Analyses screen.
+  - `BudgetMeters`: one meter per budget with a solid tick at the limit and a dashed tick for a second reference.
+    Read from the contract (cost, area, thermal) plus the fields this project's concept stage added, each only
+    when present: `cost.proposedCeilingUnit`, `cost.bomUnit`, `cost.status`, `area.utilisation`/`outlineMm`/
+    `specOutline`, `mass.{estimatedG,targetG,restatedG}`, `power.inputCurrentA` (worst-case at 7.8 V vs the
+    `spec…` key, `designMaximum`), `power.efficiencyPct` (minimum-type), `power.idleDrawUA`, `power.rail5VmA`,
+    `thermal.{burst100W,ratedContinuousW_20V,status}`. The full set is shown once, in a "Budgets against their
+    limits" section right after the Summary; items citing `budgets.json` get one line per budget.
+  - `BomBreakdown`: parts cost per board by feature (from the "feature: …" prefix of each line's `note`; a
+    prefix that is not one of the package's features counts as "shared") and the five most expensive lines.
+    Shown above the BOM table and in items citing `bom.json`.
+  - Stored pages: `library/files/evidence/<id>.json` is read for URL, date, type and `snapshot`; the link opens
+    `library:<snapshot>` (PDF or HTML) in the Artifacts screen.
+- `api.ts`: `api.libraryFile<T>(path)` and `api.text(url)` (CSV), both GET.
+- Phones: a "Go to your decision" button above the summary (the decision panel is not sticky below 1024 px);
+  budget lines stack label over bar and numbers. No server change.
+- Verified against the live project `drone-usb-pd-source` (read-only: a scratch Vite config in
+  `packages/web/.tmp/vite.live.config.ts` proxies GETs to 8081 with the token and refuses every other method),
+  `dev/check-app.mjs` desktop (light and dark) and phone, scratch steps in `.tmp/flows-gate.mjs` scrolling to items,
+  budgets, BOM, the decision and an opened "Full result": every route clean, no sideways scroll.
+- Limits: the budget extras above are this concept stage's own keys, not contract fields; another project's
+  extras are not drawn (the contract's three are). The `capability` object on G-01 is still shown as text by
+  `ItemDetails`. The SVG charts follow the OS colour scheme, not the app's theme switch (as in the analysis viewer).
