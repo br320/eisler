@@ -264,3 +264,8 @@ is logged per address.
   reconnects therefore starts from the current live state.
 - `GET …/conversations/:id` items may carry `thinking`, `interrupted`, `error` (passed through).
 - No server test was added; the path was exercised with curl and a browser against the real harness (see web notes).
+
+## `PUT /api/models/parallel` (added 2026-11-28)
+
+Body `{ maxParallelAgents: integer 1..MAX_PARALLEL_AGENTS (64, contracts) }` → `ModelsStatus` (with `maxParallelAgents`). 404 when the models
+service does not offer `setMaxParallelAgents`. See `docs/notes/parallel-concept.md`.

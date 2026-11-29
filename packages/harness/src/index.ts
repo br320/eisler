@@ -1,5 +1,5 @@
 export { createHarness } from "./harness.js";
-export type { EislerHarness, HarnessLimits, HarnessOptions, RoleConfig, ToolPolicy } from "./types.js";
+export type { EislerHarness, HarnessLimits, HarnessOptions, RoleChange, RoleConfig, ToolPolicy } from "./types.js";
 export { DEFAULT_STAGES, owningStage } from "./stages.js";
 export { createHarnessChecks, harnessChecks } from "./checks.js";
 export { defaultToolPolicy, toPiTool } from "./adapter.js";

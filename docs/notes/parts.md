@@ -300,3 +300,9 @@ Conventions a caller must know:
 - `Parts` methods are not bound: pass `parts.recordChange` wrapped in a closure.
 - In the demo a BOM line whose offer states no stock gave the `stock-unknown` warning and the gate package
   carried it as a `risk` item, as ruled.
+
+## Concurrent part creation (added 2026-11-28, see `docs/notes/parallel-concept.md`)
+
+`parts_create` runs one call at a time per tool package (claim-or-reuse queue in `createToolPackage`), so two
+features creating the same specific part get one record and the second call reuses it. Tested in "ranks the
+used…" (two concurrent calls, one `DIO-00003`); the test fails without the queue.

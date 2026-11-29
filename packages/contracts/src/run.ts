@@ -176,7 +176,13 @@ export interface RunState {
 	readonly stages: readonly StageState[];
 	readonly currentStage?: StageKey;
 	readonly gate?: { readonly open: boolean; readonly round: number };
+	/** The escalation the owner is asked to resolve now. */
 	readonly escalation?: Escalation;
+	/**
+	 * Escalations raised while `escalation` was open (features whose concept runs in parallel), oldest first. Each
+	 * becomes `escalation` in turn once the one before it is resolved. Absent or empty: none waiting.
+	 */
+	readonly escalationQueue?: readonly Escalation[];
 	readonly costUsd: number;
 	readonly startedAt?: IsoTime;
 	readonly updatedAt: IsoTime;

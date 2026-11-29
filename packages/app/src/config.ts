@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
-import { AGENT_ROLES, RELEASE_STATUSES } from "@eisler/contracts";
+import { AGENT_ROLES, MAX_PARALLEL_AGENTS, RELEASE_STATUSES } from "@eisler/contracts";
 import type { AgentRole, ReleaseStatus } from "@eisler/contracts";
 import { writeFileAtomic } from "@eisler/store";
 
@@ -25,6 +25,8 @@ export interface EislerConfig {
 	};
 	models: "faux" | Record<AgentRole, RoleModelConfig>;
 	limits?: { stageCostUsd?: number; criticAttempts?: number; generatorContinues?: number };
+	/** Per-feature concept stages (design agents) working at once; integer >= 1, default 1. Editable on the Models page. */
+	maxParallelAgents?: number;
 	/** Lowest library status a design may use. Default `datasheet-verified`. */
 	library?: { minimumStatus?: ReleaseStatus };
 	/** Knowledge fab profile id. Default `advancedpcb-standard`. */
@@ -105,7 +107,7 @@ function parseModels(file: string, value: unknown): EislerConfig["models"] {
 /** Validates a parsed config file. `file` is only used in messages. */
 export function parseConfig(value: unknown, file: string = CONFIG_FILE): EislerConfig {
 	if (!isRecord(value)) fail(file, "the file must hold a JSON object");
-	knownKeys(file, "", value, ["workspace", "server", "models", "limits", "library", "fab", "kicad", "fetch"]);
+	knownKeys(file, "", value, ["workspace", "server", "models", "limits", "maxParallelAgents", "library", "fab", "kicad", "fetch"]);
 	if (value.models === undefined) fail(file, `"models" is required: "faux", or one { provider, modelId } per role`);
 	const config: EislerConfig = { models: parseModels(file, value.models) };
 
@@ -136,6 +138,11 @@ export function parseConfig(value: unknown, file: string = CONFIG_FILE): EislerC
 			...(criticAttempts === undefined ? {} : { criticAttempts }),
 			...(generatorContinues === undefined ? {} : { generatorContinues }),
 		};
+	}
+	const parallel = optionalNumber(file, "maxParallelAgents", value.maxParallelAgents, 1);
+	if (parallel !== undefined) {
+		if (!Number.isInteger(parallel) || parallel > MAX_PARALLEL_AGENTS) fail(file, `"maxParallelAgents" must be an integer from 1 to ${MAX_PARALLEL_AGENTS}`);
+		config.maxParallelAgents = parallel;
 	}
 	if (value.library !== undefined) {
 		if (!isRecord(value.library)) fail(file, `"library" must be an object`);
@@ -215,6 +222,24 @@ export async function loadConfig(path: string = configPath(), options: LoadConfi
  * models in the web UI. Writing the same roles twice leaves the same file.
  */
 export async function saveModelRoles(path: string, roles: Record<AgentRole, RoleModelConfig>): Promise<void> {
+	await updateConfigFile(path, { models: Object.fromEntries(AGENT_ROLES.map((role) => [role, roles[role]])) });
+}
+
+/** Writes `maxParallelAgents` into the config file, leaving every other key as it is. */
+export async function saveMaxParallelAgents(path: string, value: number): Promise<void> {
+	await updateConfigFile(path, { maxParallelAgents: value });
+}
+
+let configWrites: Promise<unknown> = Promise.resolve();
+
+/** Sets top-level keys of the config file, validating the result before it is written. One update at a time. */
+function updateConfigFile(path: string, keys: Record<string, unknown>): Promise<void> {
+	const next = configWrites.then(() => writeConfigKeys(path, keys));
+	configWrites = next.catch(() => undefined);
+	return next;
+}
+
+async function writeConfigKeys(path: string, keys: Record<string, unknown>): Promise<void> {
 	const file = resolve(path);
 	let current: Record<string, unknown> = {};
 	try {
@@ -225,7 +250,7 @@ export async function saveModelRoles(path: string, roles: Record<AgentRole, Role
 		if (error instanceof ConfigError) throw error;
 		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(`${file}: cannot be updated: ${(error as Error).message}`);
 	}
-	const next = { ...current, models: Object.fromEntries(AGENT_ROLES.map((role) => [role, roles[role]])) };
+	const next = { ...current, ...keys };
 	parseConfig(next, file);
 	await writeFileAtomic(file, `${JSON.stringify(next, null, 2)}\n`);
 }

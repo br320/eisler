@@ -176,6 +176,13 @@ describe.skipIf(!corpus)("parts library (needs KiCad 10 and its stock corpus for
 		expect((await parts.get("DIO-00002"))?.creationNote).toMatch(/end of life/);
 		const reusedGeneric = await call("parts_create", { generic: R10K });
 		expect(reusedGeneric.text).toMatch(/Reusing the existing part RES-0603-10K0-F/);
+
+		// Two features selecting the same new part at the same moment: one record, the second call reuses it.
+		const tvs = { class: "DIO", description: "TVS 24 V SMB", value: "SMBJ24A", parameters: { voltageRating: 24, package: "SMB" }, symbol: "D_TVS", footprint: "D_SMB", manufacturer: "Littelfuse", mpn: "SMBJ24A", creationNote: "a TVS, not a Schottky" };
+		const pair = await Promise.all([call("parts_create", tvs), call("parts_create", tvs)]);
+		expect(pair.filter((result) => /Created part DIO-00003/.test(result.text))).toHaveLength(1);
+		expect(pair.filter((result) => /Reusing the existing part DIO-00003/.test(result.text))).toHaveLength(1);
+		expect(await parts.get("DIO-00004")).toBeUndefined();
 	});
 
 	it("accepts prices only with stored, unaltered evidence that contains the quote", async () => {

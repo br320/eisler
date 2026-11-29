@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AGENT_ROLES } from "@eisler/contracts";
+import { AGENT_ROLES, MAX_PARALLEL_AGENTS } from "@eisler/contracts";
 import type { AgentRole, ModelLogin, ModelProviderStatus, ModelThinkingLevel, ModelsStatus, RoleModel } from "@eisler/contracts";
 import { api } from "../api.js";
 import { LimitWaitBanner } from "../components.js";
@@ -213,7 +213,7 @@ function RolesSection({ status, onChanged }: { status: ModelsStatus; onChanged: 
 						{status.rolesFrom === "subscription-default"
 							? "These are the defaults for your subscription: the most capable model it lists, for every role. Change any of them and save."
 							: status.rolesFrom === "config"
-								? "Stored in eisler.config.json. A change applies to the next stage or review that starts; work already under way keeps its model."
+								? "Stored in eisler.config.json. A change also reaches work already under way: each running agent uses the new model from its next request."
 								: "Choose a model for every role and save."}
 					</p>
 					<div className="table-scroll">
@@ -304,6 +304,48 @@ function RolesSection({ status, onChanged }: { status: ModelsStatus; onChanged: 
 	);
 }
 
+/** How many feature concepts are designed at once. Critics are not counted: each design agent starts its own. */
+function ParallelSection({ value, onChanged }: { value: number; onChanged: (status: ModelsStatus) => void }): ReactNode {
+	const [draft, setDraft] = useState(String(value));
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<unknown>();
+	useEffect(() => setDraft(String(value)), [value]);
+	const parsed = Number(draft);
+	const valid = Number.isInteger(parsed) && parsed >= 1 && parsed <= MAX_PARALLEL_AGENTS;
+
+	async function save(): Promise<void> {
+		setBusy(true);
+		setError(undefined);
+		try {
+			onChanged(await api.setMaxParallelAgents({ maxParallelAgents: parsed }));
+		} catch (failure) {
+			setError(failure);
+		}
+		setBusy(false);
+	}
+
+	return (
+		<section className="section" aria-labelledby="parallel-agents">
+			<h2 id="parallel-agents" className="section__title">
+				Design agents working at once
+			</h2>
+			<p className="ev-muted">
+				How many features of the concept stage are designed at the same time. Every other stage runs on its own, and each design agent asks its own critics for reviews. A change
+				applies the next time a feature finishes; nothing running is stopped.
+			</p>
+			<div className="row">
+				<Field label="Design agents working at once">
+					<input className="ev-input" type="number" min={1} max={MAX_PARALLEL_AGENTS} step={1} value={draft} onChange={(event) => setDraft(event.target.value)} />
+				</Field>
+				<Button variant="primary" busy={busy} disabled={!valid || parsed === value} onClick={() => void save()}>
+					Save
+				</Button>
+			</div>
+			{error ? <ErrorPanel compact title="The setting was not saved" error={error} /> : null}
+		</section>
+	);
+}
+
 export default function Models(): ReactNode {
 	const [version, setVersion] = useState(0);
 	const [pushed, setPushed] = useState<ModelsStatus>();
@@ -339,7 +381,7 @@ export default function Models(): ReactNode {
 									</Badge>
 								)}
 							</div>
-							<LimitWaitBanner waits={status.waiting} />
+							<LimitWaitBanner waits={status.waiting} offerSwitch={false} />
 							{!status.runsCanStart && status.rolesFrom !== "none" ? (
 								<ul className="notice-block" role="alert">
 									{status.problems.map((problem) => (
@@ -352,6 +394,7 @@ export default function Models(): ReactNode {
 									<ProviderSection key={provider.id} provider={provider} onChanged={changed} />
 								))}
 								<RolesSection status={status} onChanged={changed} />
+								{status.maxParallelAgents === undefined ? null : <ParallelSection value={status.maxParallelAgents} onChanged={changed} />}
 							</div>
 							<p className="ev-muted prose-note">
 								A subscription has usage limits. When one is reached during a run, Eisler holds the request and continues when the limit resets; the Run page says so while it waits. API keys

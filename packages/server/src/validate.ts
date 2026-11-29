@@ -1,4 +1,4 @@
-import { AGENT_ROLES, PROJECT_SLUG_PATTERN, STAGE_IDS } from "@eisler/contracts";
+import { AGENT_ROLES, MAX_PARALLEL_AGENTS, PROJECT_SLUG_PATTERN, STAGE_IDS } from "@eisler/contracts";
 import type {
 	Anchor,
 	AttestItemRequest,
@@ -8,6 +8,7 @@ import type {
 	LibraryItemKind,
 	ModelThinkingLevel,
 	RoleModel,
+	SetMaxParallelAgentsRequest,
 	SetModelRolesRequest,
 	ResolveEscalationRequest,
 	StageId,
@@ -184,4 +185,10 @@ export function modelRolesRequest(body: unknown): SetModelRolesRequest {
 	}
 	if (Object.keys(roles).length === 0) throw badRequest("body.roles names no role");
 	return { roles };
+}
+
+export function maxParallelAgentsRequest(body: unknown): SetMaxParallelAgentsRequest {
+	const value = object(body, "body").maxParallelAgents;
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > MAX_PARALLEL_AGENTS) throw badRequest(`body.maxParallelAgents must be an integer from 1 to ${MAX_PARALLEL_AGENTS}`);
+	return { maxParallelAgents: value };
 }

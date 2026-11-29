@@ -517,6 +517,15 @@ export function createApp(options: ServerOptions, version: string): EislerApp {
 		return json(c, (await models((service) => service.setRoles(roles))) satisfies ModelsStatus);
 	});
 
+	app.put("/api/models/parallel", async (c) => {
+		const { maxParallelAgents } = validate.maxParallelAgentsRequest(await body(c));
+		const status = await models(async (service) => {
+			if (service.setMaxParallelAgents === undefined) throw notFound("This server does not offer the number of design agents working at once as a setting");
+			return service.setMaxParallelAgents(maxParallelAgents);
+		});
+		return json(c, status satisfies ModelsStatus);
+	});
+
 	app.all("/api", (c) => { throw notFound(`No route ${c.req.method} ${c.req.path}`); });
 	app.all("/api/*", (c) => { throw notFound(`No route ${c.req.method} ${c.req.path}`); });
 

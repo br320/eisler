@@ -286,3 +286,8 @@ The notes (every formula, source and validity range) are returned by `evaluateTh
   `packages/knowledge/sources/` with a `sources.json` entry, and a check that it really states this figure (the
   attribution is from the builder's memory). Until then sim's notes say "empirical correlation; source not on
   file" and cite nothing.
+
+## Sibling features (added 2026-11-28, see `docs/notes/parallel-concept.md`)
+
+`stageInScope`: an analysis defined at `concept:b` is not in scope of `concept:a` (features may run in
+parallel; b's work in progress must not fail a's `sim.analyses`). Later stages still see all.

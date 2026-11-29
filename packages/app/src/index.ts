@@ -1,4 +1,4 @@
-export { CONFIG_FILE, DEFAULT_BIND, DEFAULT_PORT, configPath, defaultWorkspace, loadConfig, parseConfig, saveModelRoles } from "./config.js";
+export { CONFIG_FILE, DEFAULT_BIND, DEFAULT_PORT, configPath, defaultWorkspace, loadConfig, parseConfig, saveMaxParallelAgents, saveModelRoles } from "./config.js";
 export type { EislerConfig, LoadConfigOptions, RoleModelConfig, ThinkingLevel } from "./config.js";
 export { STATIC_DIR, assertComposition, compose, workspaceProblem } from "./compose.js";
 export type { ComposeOptions, Composition } from "./compose.js";

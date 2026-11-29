@@ -3,6 +3,7 @@ import type {
 	AgentRole,
 	AnyEislerTool,
 	CheckDefinition,
+	ProjectPaths,
 	RunController,
 	StageId,
 	StageRequirement,
@@ -42,12 +43,34 @@ export interface HarnessOptions {
 	/** Which tools a role is offered in a stage. Default `defaultToolPolicy`. */
 	toolPolicy?: ToolPolicy;
 	limits?: HarnessLimits;
+	/**
+	 * How many per-feature concept stages run at once (integer >= 1, default 1). A function is asked each time a
+	 * slot frees up, so a changed setting applies without a restart. Every other stage runs alone.
+	 */
+	maxParallelAgents?: number | (() => number);
+	/**
+	 * Extra project-relative paths a per-feature stage instance owns besides its artifact directory, `checks/` and
+	 * `reviews/` (the analyses it defined). They go into that stage's path-scoped commits and review revisions.
+	 */
+	ownedPaths?: (project: ProjectPaths, stageKey: string) => Promise<readonly string[]>;
 	/** `memory` keeps run state in process memory (tests); default `sqlite`. */
 	storage?: "sqlite" | "memory";
 	now?: () => number;
 	onReport?: (report: { kind: string; message: string }) => void;
 }
 
+/** One role's model as it was and as it is now; what `EislerHarness.rolesChanged` is told. */
+export interface RoleChange {
+	role: AgentRole;
+	from: RoleConfig;
+	to: RoleConfig;
+}
+
 export interface EislerHarness extends RunController {
+	/**
+	 * Call after `options.roles` was changed in place. Every live conversation of every active run is moved to its
+	 * role's current model from its next request, and each change is logged as a human decision in those runs.
+	 */
+	rolesChanged(changes: readonly RoleChange[]): Promise<void>;
 	close(): Promise<void>;
 }

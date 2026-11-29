@@ -249,3 +249,55 @@ export function owningStage(stages: readonly StageRequirement[], slug: string, p
 	}
 	return undefined;
 }
+
+/**
+ * Project-relative directories (or files) that hold one per-feature stage instance's own artifacts: each required
+ * artifact pattern cut after the segment that names the item (`concept/{item}/proposal.md` → `concept/<item>`).
+ * Patterns that do not name the item are shared and not listed.
+ */
+export function itemArtifactRoots(requirement: StageRequirement, slug: string, item: string): string[] {
+	const roots = new Set<string>();
+	for (const artifact of requirement.artifacts) {
+		const segments = artifact.pattern.split("/");
+		const at = segments.findIndex((segment) => segment.includes("{item}"));
+		if (at < 0) continue;
+		roots.add(expandPattern(segments.slice(0, at + 1).join("/"), slug, item));
+	}
+	return [...roots];
+}
+
+/** True when `path` is the root or lies below it. */
+export function isUnder(root: string, path: string): boolean {
+	return path === root || path.startsWith(`${root}/`);
+}
+
+/**
+ * Feature ids in an order that respects `dependsOn`, or the problem that prevents one: an unknown id, a feature
+ * depending on itself, or a cycle. Used by `harness.spec-shape` and by the run's concept scheduler.
+ */
+export function dependencyProblems(features: readonly { readonly id: string; readonly dependsOn?: readonly string[] }[]): string[] {
+	const ids = new Set(features.map((feature) => feature.id));
+	const problems: string[] = [];
+	const edges = new Map<string, string[]>();
+	for (const feature of features) {
+		const deps = feature.dependsOn ?? [];
+		for (const dep of deps) {
+			if (dep === feature.id) problems.push(`feature "${feature.id}" depends on itself`);
+			else if (!ids.has(dep)) problems.push(`feature "${feature.id}" depends on "${dep}", which is not a feature id`);
+		}
+		edges.set(feature.id, deps.filter((dep) => dep !== feature.id && ids.has(dep)));
+	}
+	const state = new Map<string, "visiting" | "done">();
+	const visit = (id: string, path: string[]): void => {
+		if (state.get(id) === "done") return;
+		if (state.get(id) === "visiting") {
+			problems.push(`features depend on each other in a cycle: ${[...path.slice(path.indexOf(id)), id].join(" → ")}`);
+			return;
+		}
+		state.set(id, "visiting");
+		for (const dep of edges.get(id) ?? []) visit(dep, [...path, id]);
+		state.set(id, "done");
+	};
+	for (const feature of features) visit(feature.id, []);
+	return [...new Set(problems)];
+}

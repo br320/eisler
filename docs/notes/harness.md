@@ -57,6 +57,7 @@ await harness.transcript(project.slug, conversationId, { limit: 50 });     // ol
 (await harness.getRun(project.slug)).live;                     // AgentLive[]: what each working agent does right now (see "Live state")
 await harness.stopRun(project.slug); await harness.startRun(project.slug); // resumes at the first unpassed stage
 await harness.startRun(project.slug, { fromStage: "schematic" });          // revision run
+await harness.rolesChanged([{ role: "generator", from, to }]);  // after options.roles changed in place: live conversations follow, decision logged
 await harness.close();
 ```
 
@@ -245,6 +246,14 @@ await harness.close();
   "no test covers a crash mid-phase" limit above now has one, in `packages/app/test/demo.test.ts`).
 - Still as built: delegates are offered to the generator in every stage without consulting `toolPolicy`.
 
+## Role switches reach running work (added 2026-11-28, see `docs/notes/model-switch.md`)
+
+- `EislerHarness.rolesChanged(changes)` (`RoleChange` exported) and `ProjectRuntime.followRoles`: every
+  conversation listed `active` in the run document is `configure`d to its role's current model and thinking
+  level (applies from its next request), `eisler.agent.model` follows, and each change is a human decision in
+  every active run. Also run on project open, without logging. Idempotent.
+- Earlier text saying a conversation keeps the model it was created with is no longer true for live conversations.
+
 ## Live state (added 2026-11-28, after "the run view looks dead while the model thinks")
 
 **The bug.** `#watchConversation` turned `pi.live` into events only for tool slots and for content parts of type
@@ -290,3 +299,17 @@ transcript has the interrupted thinking-only item, and the run ends with an `idl
 
 **Limits.** `since` restarts when the process restarts. `lastActivityAt` falls back to the run document's
 `updatedAt` until the first commit after a restart. Transcript `thinking` is not bounded (the route is paged).
+
+## Parallel concept stages (added 2026-11-28, see `docs/notes/parallel-concept.md`)
+
+- `HarnessOptions.maxParallelAgents` (number or function, default 1) and `ownedPaths(project, stageKey)`.
+- `eisler.run` gained phase `features` (old phases unchanged, version still 1): a per-feature stage at the queue
+  head becomes a batch run by new task `eisler.feature` (`src/feature-task.ts`), up to N at once, honouring
+  `FeatureEntry.dependsOn`; everything else stays serial. Each feature task handles its own escalation.
+- Escalations: `RunDoc.escalationQueue`, `escalation.taskId` (hidden); `src/escalations.ts` raises/takes them.
+  `resolveEscalation` signals `escalation.taskId ?? runTaskId`. The run is `awaiting-human` while one is open.
+- Per-feature stages commit only their own paths (`ProjectContext.commitStage` / `stageScope`); reviews record
+  the revision of the feature's own inputs; critics may not read another unfinished feature's artifact root.
+- `harness.spec-shape` validates `dependsOn` (array of ids, known, no self-dependency, no cycle).
+- Feedback steers the working stage whose artifact root holds the commented path, also while `awaiting-human`.
+- Test: `test/parallel.test.ts` (3 tests). The test count in the header above is now 15 + the live tests.

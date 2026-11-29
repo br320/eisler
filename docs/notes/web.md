@@ -295,7 +295,9 @@ the state was looked at in headless Chromium against the installed service.
 - Projects: the "Models not configured" notice has a "Set up models" button; the models badge links to
   `/models` and names what is used ("Models: Claude subscription").
 - Run: `LimitWaitBanner` (`components.tsx`) — while the run is running the screen asks `GET /api/models` every
-  20 s and shows "Waiting for the subscription limit to reset" when a request is held.
+  20 s and shows "Waiting for the subscription limit to reset" when a request is held. Since the model-switch
+  change it names the limited model(s) and links to the Models page to switch (`offerSwitch={false}` on the
+  Models page itself, which says the same without the link); see `docs/notes/model-switch.md`.
 - Mock: `MockBackend.requireSignIn`, `signedIn`, `modelRoles`, `signInCode`, `modelsStatus()`; `data.models`.
   Default mock behaviour is unchanged (scripted demo).
 - Test: `test/app.test.tsx` "models" (19 tests in the file now). Browser steps: `dev/flows-models.mjs`.
@@ -334,3 +336,13 @@ the state was looked at in headless Chromium against the installed service.
   say which conversation a held request belongs to) and follows the 20 s poll.
 - Test fix: the "models" test in `app.test.tsx` read the role picker's value right after sign-in without waiting
   and failed about every second run of the file; it now waits for the value (6 of 6 runs pass).
+
+## Parallel concept agents (added 2026-11-28, see `docs/notes/parallel-concept.md`)
+
+- Models page: section "Design agents working at once" (number field + Save → `api.setMaxParallelAgents`),
+  shown when `ModelsStatus.maxParallelAgents` is present; bounded by `MAX_PARALLEL_AGENTS` from contracts. Its text
+  says a change applies the next time a feature finishes. The config-roles hint now says a change reaches
+  running work from its next request (Part A made that true).
+- Run page: the escalation banner/modal shows whenever an active run has `escalation` (other features may keep
+  working, so not only in `awaiting-human`), and names the queued ones (`RunState.escalationQueue`). The limit
+  poll and the activity feed treat `awaiting-human` with live agents as running.

@@ -13,7 +13,7 @@ import type { EislerAgentState } from "./docs.js";
 import { checksRel, listFeedback, logDecision, reviewPath, reviewsRel, updateFeedback } from "./project-files.js";
 import { agentDoc, identityOf } from "./runtime.js";
 import type { ProjectContext } from "./runtime.js";
-import { artifactPresence, iterationName, matchesPattern } from "./stages.js";
+import { artifactPresence, hasPassed, isUnder, itemArtifactRoots, iterationName, matchesPattern } from "./stages.js";
 
 const LIBRARY_PREFIX = "library:";
 const MAX_TEXT_BYTES = 60_000;
@@ -94,6 +94,22 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 		if (relative === ".eisler" || relative.startsWith(".eisler/") || relative === ".git" || relative.startsWith(".git/")) {
 			throw new Error(`"${shown}" is internal state, not a project file`);
 		}
+		const sibling = agent.critic === undefined ? undefined : siblingInProgress(agent, relative);
+		if (sibling !== undefined) {
+			throw new Error(`"${shown}" belongs to ${sibling}, which is still being worked on; review ${agent.stageKey} on its own artifacts`);
+		}
+	}
+
+	/** The key of another feature's instance of the caller's per-feature stage that owns `relative` and has not passed. */
+	function siblingInProgress(agent: Readonly<EislerAgentState>, relative: string): string | undefined {
+		if (agent.item === undefined || agent.stage === "") return undefined;
+		const requirement = project.stages.find((s) => s.stage === agent.stage);
+		if (requirement?.perFeature !== true) return undefined;
+		for (const stage of project.latestRun()?.stages ?? []) {
+			if (stage.stage !== agent.stage || stage.item === undefined || stage.item === agent.item || hasPassed(stage.status)) continue;
+			if (itemArtifactRoots(requirement, project.project.slug, stage.item).some((root) => isUnder(root, relative))) return stage.key;
+		}
+		return undefined;
 	}
 
 	/**
@@ -383,7 +399,9 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 			if (agent.critic === undefined) return text("This conversation is not a critic of a review round", true);
 			const ids = new Set(args.findings.map((finding) => finding.id));
 			if (ids.size !== args.findings.length) return text("Finding ids must be unique within the review", true);
-			const revision = await project.versions.revision(["."]).catch(() => undefined);
+			// A per-feature stage's review binds to that feature's own files, not to the other features in progress.
+			const scope = await project.stageScope(agent.stageKey);
+			const revision = await project.versions.revision(scope?.inputs ?? ["."]).catch(() => undefined);
 			const review: Review = {
 				schema: 1,
 				stageKey: agent.stageKey,

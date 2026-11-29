@@ -58,7 +58,15 @@ export interface ModelsStatus {
 	readonly problems: readonly string[];
 	/** Requests currently waiting for a provider limit to reset. */
 	readonly waiting: readonly ModelLimitWait[];
+	/**
+	 * How many design agents (per-feature concept stages) may work at once; absent where the server does not
+	 * offer the setting. Changed with {@link ModelsService.setMaxParallelAgents}.
+	 */
+	readonly maxParallelAgents?: number;
 }
+
+/** The largest `maxParallelAgents` the config file, the API and the UI accept. */
+export const MAX_PARALLEL_AGENTS = 64;
 
 export interface StartModelLoginRequest {
 	readonly provider: string;
@@ -82,6 +90,10 @@ export interface ModelLogoutRequest {
 export interface SetModelRolesRequest {
 	/** Every role, or only the ones to change when roles are already set. */
 	readonly roles: Partial<Record<AgentRole, RoleModel>>;
+}
+export interface SetMaxParallelAgentsRequest {
+	/** Integer >= 1. Applies the next time a concept slot frees up; running stages are not stopped. */
+	readonly maxParallelAgents: number;
 }
 
 /** Why a {@link ModelsService} call was refused; the server maps it to 404 / 400 / 409. */
@@ -109,4 +121,6 @@ export interface ModelsService {
 	cancelLogin(loginId: string): Promise<void>;
 	logout(provider: string): Promise<ModelsStatus>;
 	setRoles(roles: Partial<Record<AgentRole, RoleModel>>): Promise<ModelsStatus>;
+	/** Absent where the setting is not offered (the server answers 404). */
+	setMaxParallelAgents?(value: number): Promise<ModelsStatus>;
 }

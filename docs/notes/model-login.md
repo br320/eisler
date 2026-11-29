@@ -73,8 +73,8 @@ const waits = createLimitWaits(models); waits.models; waits.list();      // wrap
   collection is never replaced. Order of precedence: scripted agents installed (demo) → roles from the config /
   set in the UI → a stored subscription sign-in (default model for every role) → nothing (runs refused).
   `runBlocked` and health now ask the setup each time (problems are remembered for 10 s).
-  A conversation that already exists keeps the model it was configured with; a retried stage and every new
-  critic are configured anew, so "retry" on an `agent-failure` escalation picks up a new sign-in.
+  Since the model-switch change, a conversation that already exists is moved to its role's new model too
+  (`docs/notes/model-switch.md`); a retried stage and every new critic are configured anew as before.
 - **Default model** (`mostCapable`): the catalog has no ranking, so: the model line with the highest list price
   is the top tier, and within that line the highest version (natural order of ids) is taken. On the pinned
   catalog that is `claude-fable-5-2` ("Claude Fable 5.2"); nothing in the code names an id. Thinking level
@@ -203,7 +203,8 @@ observed on this host**.
   (`canSignIn` = the provider has `auth.oauth`); a device-code flow (`notify` type `device_code`) is not handled.
 - The Models page cannot enter an API key or add a provider; that stays in the env file and the config.
 - The Run page learns of a wait by polling (20 s), not from the event stream.
-- Changing roles while a stage runs affects the next conversation only.
+- ~~Changing roles while a stage runs affects the next conversation only.~~ Fixed: live conversations and held
+  requests follow a switch (`docs/notes/model-switch.md`; `ModelSetup.onRolesChanged`, `LimitWaits.release`).
 
 ## Issues for other owners
 

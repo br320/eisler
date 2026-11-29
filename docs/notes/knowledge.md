@@ -419,3 +419,8 @@ Text only; signatures, variables and ids unchanged; the 14 tests pass.
   pour, the open-connection count as the measure.
 - A backticked word that looks like a tool name must be a tool (`PLAN_TOOLS` test): write ERC codes and pin types
   without backticks.
+
+## Feature dependencies (added 2026-11-28)
+
+The intake brief describes the optional `dependsOn` of `spec/features.json` (use only when one feature's concept
+cannot be chosen before another's; no unknown ids, no cycles).

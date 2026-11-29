@@ -42,6 +42,18 @@ export interface ProjectContext {
 	readonly tools: ReadonlyMap<string, ToolRegistration>;
 	/** Commits the project repository; resolves null when nothing changed. */
 	commitRepository(message: string, author?: AgentIdentity): Promise<string | null>;
+	/**
+	 * Paths of a per-feature stage instance (undefined for a stage that runs alone): `inputs` are its own design
+	 * files (artifact directory, analyses it defined), what its reviews bind to; `commit` adds its check results,
+	 * reviews and the append-only logs, what its commits hold.
+	 */
+	stageScope(stageKey: string): Promise<{ inputs: string[]; commit: string[] } | undefined>;
+	/** Commits a stage's work: only its own paths for a per-feature stage, everything otherwise. */
+	commitStage(stageKey: string, message: string, author: AgentIdentity): Promise<string | null>;
+	/** Per-feature concept stages that may run at once now (>= 1). */
+	maxParallelAgents(): number;
+	/** The newest run document seen by the project's runtime (for synchronous access rules). */
+	latestRun(): Readonly<RunDocState> | undefined;
 	/** Filled during assembly, before anything runs. */
 	readonly extensions: { workflow?: Extension; domain?: Extension; generator?: Extension };
 }

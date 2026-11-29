@@ -20,7 +20,10 @@ few questions whose answers would change the design. The owner never writes requ
   do not block: the run proceeds on the defaults and open ones are shown to the owner at the gate.
 - `spec/features.json` — `FeatureEntry[]`, not empty: `id` (kebab-case; it names the concept stage and the
   directory `concept/<id>/`), `title`, `summary`. The features are functional blocks that can each be conceived
-  and reviewed on their own; `spec/spec.md` says which requirements each one carries.
+  and reviewed on their own; `spec/spec.md` says which requirements each one carries. Feature concepts may be
+  worked on at the same time, so give a feature `dependsOn: ["<feature id>", …]` only when its concept truly
+  cannot be chosen before another one's (it starts after those have passed); leave it out otherwise. Ids must
+  name features of the list and must not form a cycle.
 
 Checks that must pass: `harness.artifacts`, `harness.spec-shape`, `harness.review-package`,
 `harness.feedback-resolved`. `run_checks` runs them for you before you answer.

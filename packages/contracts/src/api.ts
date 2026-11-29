@@ -71,6 +71,8 @@ export const API_ROUTES = {
 	modelLogout: "POST /api/models/logout",
 	/** {@link SetModelRolesRequest} → {@link ModelsStatus}. */
 	setModelRoles: "PUT /api/models/roles",
+	/** {@link SetMaxParallelAgentsRequest} → {@link ModelsStatus}. */
+	setMaxParallelAgents: "PUT /api/models/parallel",
 } as const;
 export type ApiRouteName = keyof typeof API_ROUTES;
 

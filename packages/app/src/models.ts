@@ -2,7 +2,7 @@ import { InMemoryCredentialStore, ModelsError, createModels, fauxAssistantMessag
 import type { Api, AssistantMessage, CredentialStore, FauxProviderHandle, Message, Model, Models, Provider } from "@earendil-works/pi-ai";
 import { AGENT_ROLES, ModelsServiceError } from "@eisler/contracts";
 import type { AgentRole, AvailableModel, ModelConfiguredVia, ModelProviderStatus, ModelsService, ModelsStatus, RoleModel } from "@eisler/contracts";
-import type { RoleConfig } from "@eisler/harness";
+import type { RoleChange, RoleConfig } from "@eisler/harness";
 import type { EislerConfig, RoleModelConfig } from "./config.js";
 import { createLimitWaits } from "./limits.js";
 import type { LimitWaitOptions } from "./limits.js";
@@ -40,6 +40,12 @@ export interface ModelSetup {
 	problems(): Promise<string[]>;
 	/** Sign-in, sign-out, status and the model per role, for the web UI. */
 	readonly service: ModelsService;
+	/**
+	 * Called after the roles changed to other real models (the owner picked models, signed in or out). The answer
+	 * that changed them waits for the listener; requests held for a limit of a model a role left are released
+	 * after it, so the listener moves the conversations first. Returns the unsubscribe function.
+	 */
+	onRolesChanged(listener: (changes: readonly RoleChange[]) => Promise<void>): () => void;
 	/** Cancels pending sign-ins. */
 	close(): void;
 }
@@ -131,6 +137,10 @@ function registerFauxProviders(models: ReturnType<typeof createModels>): FauxRol
 	return { roles, brains };
 }
 
+function modelKey(config: RoleConfig): string {
+	return `${config.model.provider}/${config.model.modelId}`;
+}
+
 function toRoleConfig(entry: RoleModelConfig): RoleConfig {
 	return {
 		model: { provider: entry.provider, modelId: entry.modelId },
@@ -173,13 +183,51 @@ export async function createModelSetup(config: EislerConfig["models"], options: 
 	}
 	for (const provider of real.values()) collection.setProvider(provider);
 
-	const limitWaits = createLimitWaits(collection, { log, ...options.limits });
+	/** `provider/model` a role left → the role's model after that switch (the first role's, generator first). */
+	const movedTo = new Map<string, RoleConfig>();
+	/**
+	 * A request for a real model that no role uses any more goes to a role's current model. pi durable fixes the
+	 * model of a compaction when it starts and keeps it across retries, so without this a compaction begun before
+	 * a switch (or before a restart with other roles) would stay on the old model, for hours if that model is
+	 * held for its limit. The model a role moved to from it wins; failing that, the generator's.
+	 */
+	const retarget = (model: Model<Api>): Model<Api> | undefined => {
+		if (rolesFrom !== "config" && rolesFrom !== "subscription-default") return undefined;
+		const key = `${model.provider}/${model.id}`;
+		if (!real.has(model.provider) || AGENT_ROLES.some((role) => modelKey(roles[role]) === key)) return undefined;
+		const to = movedTo.get(key) ?? roles.generator;
+		return collection.getModel(to.model.provider, to.model.modelId);
+	};
+	const limitWaits = createLimitWaits(collection, { log, retarget, ...options.limits });
 	const logins = createLoginManager(collection, { log, ...(options.loginTtlMs === undefined ? {} : { ttlMs: options.loginTtlMs }) });
 
 	let configured: ConfiguredRoles | undefined = config === "faux" ? undefined : config;
 	let rolesFrom: ModelsStatus["rolesFrom"] = "none";
 	const roles = { ...faux.roles };
 	let remembered: { at: number; problems: string[] } | undefined;
+	const roleListeners = new Set<(changes: readonly RoleChange[]) => Promise<void>>();
+
+	/**
+	 * Tells the listeners which roles now use another model than in `before`, then ends the limit holds of the
+	 * models a role left. Only between real models: scripted agents and "nothing configured" are not a switch.
+	 */
+	async function announce(before: Record<AgentRole, RoleConfig>, beforeFrom: ModelsStatus["rolesFrom"]): Promise<void> {
+		const real = (from: ModelsStatus["rolesFrom"]): boolean => from === "config" || from === "subscription-default";
+		if (!real(rolesFrom) || !real(beforeFrom)) return;
+		const changes: RoleChange[] = AGENT_ROLES.filter((role) => modelKey(before[role]) !== modelKey(roles[role]) || before[role].thinkingLevel !== roles[role].thinkingLevel).map((role) => ({ role, from: before[role], to: roles[role] }));
+		if (changes.length === 0) return;
+		const moved = changes.filter((change) => modelKey(change.from) !== modelKey(change.to));
+		// Reversed so that the first role (generator first) that left a model names where its requests go.
+		for (const change of [...moved].reverse()) movedTo.set(modelKey(change.from), change.to);
+		for (const listener of roleListeners) {
+			await listener(changes).catch((error: Error) => log(`models: moving the runs to the new roles failed: ${error.message}`));
+		}
+		// Every model a role left, even one another role still uses: a held request of that other role is prepared
+		// again on the same model and held again, which costs one of its retries; the request cannot say its role.
+		const left = [...new Set(moved.map((change) => modelKey(change.from)))];
+		const released = limitWaits.release(left);
+		if (released > 0) log(`models: ${released} request(s) waiting for a provider limit are sent again with the new models`);
+	}
 
 	function point(next: Record<AgentRole, RoleConfig>, from: ModelsStatus["rolesFrom"]): void {
 		for (const role of AGENT_ROLES) roles[role] = next[role];
@@ -203,6 +251,13 @@ export async function createModelSetup(config: EislerConfig["models"], options: 
 	let readFailure: string | undefined;
 
 	async function refresh(): Promise<void> {
+		const before = { ...roles };
+		const beforeFrom = rolesFrom;
+		await pointRoles();
+		await announce(before, beforeFrom);
+	}
+
+	async function pointRoles(): Promise<void> {
 		if (faux.brains.size > 0) return point(faux.roles, "scripted");
 		if (configured !== undefined) {
 			const chosen = configured;
@@ -370,6 +425,10 @@ export async function createModelSetup(config: EislerConfig["models"], options: 
 			point(faux.roles, "scripted");
 		},
 		problems,
+		onRolesChanged: (listener) => {
+			roleListeners.add(listener);
+			return () => roleListeners.delete(listener);
+		},
 		service: {
 			status,
 			startLogin: (provider) => logins.start(provider),

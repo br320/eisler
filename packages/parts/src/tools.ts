@@ -197,6 +197,14 @@ async function syncLibrary(parts: Parts, args: { ipns?: string[]; extraSymbols?:
 
 /** The agent tools for selecting and creating parts, bound to one parts database. */
 export function createToolPackage(parts: Parts): ToolPackage {
+	// Claim-or-reuse: part creation is one decision at a time (several features may select the same part at once),
+	// so a second request for the same part finds the record the first one created.
+	let claims: Promise<unknown> = Promise.resolve();
+	const claim = <T>(work: () => Promise<T>): Promise<T> => {
+		const next = claims.then(work, work);
+		claims = next.catch(() => undefined);
+		return next;
+	};
 	const tools: AnyEislerTool[] = [
 		defineEislerTool<PartQuery>({
 			name: "parts_search",
@@ -257,7 +265,7 @@ export function createToolPackage(parts: Parts): ToolPackage {
 				mpn: text("Manufacturer part number of the first source."),
 				creationNote: text("Why no existing part is suitable. Stored on the record and shown to reviewers."),
 			}),
-			execute: (args, context) => reported(() => createPart(parts, args, context)),
+			execute: (args, context) => reported(() => claim(() => createPart(parts, args, context))),
 		}),
 		defineEislerTool<{ ipn: string; manufacturer: string; mpn: string; preferred?: boolean }>({
 			name: "parts_add_source",

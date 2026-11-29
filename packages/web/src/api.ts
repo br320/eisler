@@ -22,6 +22,7 @@ import type {
 	MetricsResponse,
 	ModelLogin,
 	ModelsStatus,
+	SetMaxParallelAgentsRequest,
 	SetModelRolesRequest,
 	PartResponse,
 	PartsListResponse,
@@ -176,4 +177,5 @@ export const api = {
 	cancelModelLogin: (login: string) => call<AcceptedResponse>("cancelModelLogin", { login }),
 	modelLogout: (provider: string) => call<ModelsStatus>("modelLogout", {}, { body: { provider } }),
 	setModelRoles: (body: SetModelRolesRequest) => call<ModelsStatus>("setModelRoles", {}, { body }),
+	setMaxParallelAgents: (body: SetMaxParallelAgentsRequest) => call<ModelsStatus>("setMaxParallelAgents", {}, { body }),
 };

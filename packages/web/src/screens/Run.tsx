@@ -412,7 +412,9 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 	const store = useProjectStore();
 	const stages = useAsync(() => api.stages(), []);
 	const run = live.run;
-	const escalation = run?.status === "awaiting-human" ? run.escalation : undefined;
+	// With features designed in parallel, one feature's escalation waits while the others keep working.
+	const escalation = run !== undefined && isRunActive(run) ? run.escalation : undefined;
+	const queued = escalation === undefined ? [] : (run?.escalationQueue ?? []);
 	const [dismissed, setDismissed] = useState<string>();
 	const [commentOn, setCommentOn] = useState<ArtifactRef>();
 
@@ -426,7 +428,7 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 	const existing = useAsync(() => (listing ? api.artifacts(slug) : Promise.resolve(undefined)), [slug, listing, listing ? live.versions.artifacts : 0]);
 
 	// A request held back by a provider limit is known to the server's model settings, not to the run's events.
-	const running = run?.status === "running";
+	const running = run?.status === "running" || (run?.status === "awaiting-human" && (run.live?.length ?? 0) > 0);
 	const [limitTick, setLimitTick] = useState(0);
 	useEffect(() => {
 		if (!running) return undefined;
@@ -450,6 +452,7 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 					<Icon name="alert" />
 					<span>
 						<strong>Stage “{escalation.stageKey}” could not converge and waits for you.</strong> {ESCALATION_REASONS[escalation.reason] ?? escalation.reason}.
+						{queued.length > 0 ? ` Then ${queued.length} more: ${queued.map((entry) => `“${entry.stageKey}”`).join(", ")}.` : ""}
 					</span>
 					<Button variant="primary" onClick={() => setDismissed(undefined)}>
 						Decide
@@ -479,7 +482,7 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 				<ActivityFeed
 					slug={slug}
 					activity={live.activity}
-					running={run.status === "running"}
+					running={running}
 					now={<LiveAgents slug={slug} run={run} agents={live.agents} lastActivityAt={live.lastActivityAt} waits={models.data?.waiting} />}
 				/>
 			</div>

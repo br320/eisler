@@ -25,11 +25,13 @@ import * as verificationPackage from "@eisler/verification";
 import type { Verification } from "@eisler/verification";
 import { planBind, tailscaleAddress } from "./bind.js";
 import type { BindPlan } from "./bind.js";
-import { DEFAULT_PORT, defaultWorkspace, saveModelRoles } from "./config.js";
+import { DEFAULT_PORT, defaultWorkspace, saveMaxParallelAgents, saveModelRoles } from "./config.js";
 import type { EislerConfig } from "./config.js";
 import { lockWorkspace } from "./lock.js";
 import { createModelSetup } from "./models.js";
 import type { FauxBrain, ModelSetup } from "./models.js";
+import { withParallelSetting } from "./parallel.js";
+import type { ParallelSetting } from "./parallel.js";
 import { toolPolicy } from "./policy.js";
 
 const TAILSCALE_RETRY_MS = 15_000;
@@ -253,6 +255,7 @@ async function build(config: EislerConfig, options: ComposeOptions, { log, works
 	};
 	const roles = options.roles ?? modelSetup?.roles;
 	if (roles === undefined) throw new Error("compose: `models` was given without `roles`");
+	const parallel: ParallelSetting = { value: config.maxParallelAgents ?? 1 };
 	const harness = await createHarness({
 		workspace,
 		models: options.models ?? (modelSetup as ModelSetup).models,
@@ -261,9 +264,16 @@ async function build(config: EislerConfig, options: ComposeOptions, { log, works
 		checks,
 		toolPolicy,
 		...(config.limits === undefined ? {} : { limits: config.limits }),
+		maxParallelAgents: () => parallel.value,
+		// What a feature's concept stage owns besides its directory: the analyses it defined (path-scoped commits).
+		ownedPaths: async (project, stageKey) =>
+			(await analyses.list(project)).filter((summary) => summary.definition.stageKey === stageKey).map((summary) => `analysis/${summary.definition.id}`),
 		onReport: (entry) => log(`harness: ${entry.kind}: ${entry.message}`),
 	});
 	opened.push(() => harness.close());
+	// A role switch reaches running stages too: their conversations move to the new model from the next request.
+	const stopFollowing = modelSetup?.onRolesChanged((changes) => harness.rolesChanged(changes));
+	if (stopFollowing !== undefined) opened.push(async () => stopFollowing());
 
 	const servers: EislerServer[] = [];
 	const urls: string[] = [];
@@ -308,7 +318,7 @@ async function build(config: EislerConfig, options: ComposeOptions, { log, works
 					models: (modelSetup?.mode ?? "configured") === "faux" ? "faux" : "configured",
 					...(await modelHealth()),
 				}),
-				...(modelSetup === undefined ? {} : { models: modelSetup.service }),
+				...(modelSetup === undefined ? {} : { models: withParallelSetting(modelSetup.service, parallel, configFile === undefined ? undefined : (value) => saveMaxParallelAgents(configFile, value), log) }),
 				runBlocked,
 				modelGlb: modelGlbRenderer(library, kicad),
 				itemFrame: async (path) => kicadLib.itemFrame(path.endsWith(".kicad_sym") ? "symbol" : "footprint", await readFile(path, "utf8")),
@@ -394,6 +404,7 @@ function callerModels(models: Models, roles: Record<AgentRole, RoleConfig>): Mod
 		mode: "configured",
 		setBrain: () => undefined,
 		problems: async () => [],
+		onRolesChanged: () => () => undefined,
 		service: { status, startLogin: async () => refuse(), completeLogin: async () => refuse(), cancelLogin: async () => refuse(), logout: async () => refuse(), setRoles: async () => refuse() },
 		close: () => undefined,
 	};

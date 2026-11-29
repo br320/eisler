@@ -2,13 +2,14 @@ import { readdir } from "node:fs/promises";
 import type { Context } from "@earendil-works/chord/context";
 import { defineTask } from "@earendil-works/pi-durable";
 import type { Draft } from "@earendil-works/chord/delta";
-import type { TaskId, TaskRuntime } from "@earendil-works/pi-durable";
+import type { TaskId, TaskRuntime, Tx } from "@earendil-works/pi-durable";
 import { stageKey as makeStageKey } from "@eisler/contracts";
 import type { FeatureEntry, GateDecision, GatePackage, ReleaseManifest, StageId } from "@eisler/contracts";
 import { readJson, writeJson } from "@eisler/store";
 import { EscalationSignal, GateSignal } from "./docs.js";
 import type { QueuedStage, RunDocState } from "./docs.js";
-import { logDecision } from "./project-files.js";
+import { humanDecision as logHumanDecision, retryNote } from "./escalations.js";
+import type { FeatureTaskInput, FeatureTaskResult, createFeatureTask } from "./feature-task.js";
 import { HARNESS_IDENTITY, findStage, runDoc, stageEntry } from "./runtime.js";
 import type { ProjectContext } from "./runtime.js";
 import type { StageTaskInput, StageTaskResult, createStageTask } from "./stage-task.js";
@@ -25,15 +26,30 @@ export type RunTaskInput = {
 
 export type RunTaskResult = { status: "completed" | "stopped" | "failed"; detail?: string };
 
+/** One feature of a per-feature stage the run works through in parallel. */
+export interface FeatureSlot {
+	stage: StageId;
+	item: string;
+	note?: string;
+	force?: boolean;
+	/** Features of the same batch that must have passed first. */
+	after: string[];
+	/** The `eisler.feature` task, once started. */
+	task?: number;
+	done?: boolean;
+}
+
 type RunCheckpoint =
 	| { phase: "next"; queue: QueuedStage[]; round: number }
+	/** Up to `maxParallelAgents` features of one per-feature stage at once; `queue` is what follows the batch. */
+	| { phase: "features"; queue: QueuedStage[]; round: number; batch: FeatureSlot[] }
 	| { phase: "collect"; queue: QueuedStage[]; round: number; current: QueuedStage; child: number }
 	| { phase: "resolved"; queue: QueuedStage[]; round: number; current: QueuedStage; escalationId: string }
 	| { phase: "decided"; queue: QueuedStage[]; round: number };
 
 type RunRuntime = TaskRuntime<RunTaskInput, RunCheckpoint, RunTaskResult, object>;
 
-export function createRunTask(project: ProjectContext, StageTask: ReturnType<typeof createStageTask>) {
+export function createRunTask(project: ProjectContext, StageTask: ReturnType<typeof createStageTask>, FeatureTask: ReturnType<typeof createFeatureTask>) {
 	async function end(runtime: RunRuntime, context: Context, result: RunTaskResult): Promise<void> {
 		await runtime.commit(async (tx) => {
 			const run = await runDoc(tx, project);
@@ -56,19 +72,53 @@ export function createRunTask(project: ProjectContext, StageTask: ReturnType<typ
 		run.pending = { queue: queue.map((entry) => ({ ...entry })), round };
 	}
 
-	async function featureIds(): Promise<string[]> {
+	async function features(): Promise<FeatureEntry[]> {
 		const features = await readJson<FeatureEntry[]>(`${project.project.spec}/features.json`);
 		if (!Array.isArray(features) || features.length === 0) throw new Error("spec/features.json has no features to run the per-feature stage for");
-		return features.map((feature) => feature.id);
+		return features;
 	}
 
-	async function humanDecision(key: string, stageKey: string, title: string, decision: string, rationale: string, name?: string): Promise<void> {
-		const { entry, created } = await logDecision(
-			project.project,
-			{ key, kind: "human", stageKey, title, decision, rationale, author: { role: "human", ...(name === undefined ? {} : { name }) } },
-			project.iso(),
-		);
-		if (created) project.emit({ type: "decision", entry });
+	function humanDecision(key: string, stageKey: string, title: string, decision: string, rationale: string, name?: string): Promise<void> {
+		return logHumanDecision(project, key, stageKey, title, decision, rationale, name);
+	}
+
+	/**
+	 * The batch a per-feature stage at the head of the queue becomes: the consecutive entries of that stage (one
+	 * without a feature stands for every feature), each with the features of the batch it depends on.
+	 */
+	async function featureBatch(queue: readonly QueuedStage[]): Promise<{ batch: FeatureSlot[]; rest: QueuedStage[] }> {
+		const stage = queue[0]?.stage;
+		const entries = await features();
+		const dependsOn = new Map(entries.map((feature) => [feature.id, feature.dependsOn ?? []]));
+		const batch: FeatureSlot[] = [];
+		let index = 0;
+		for (; index < queue.length && queue[index]?.stage === stage; index++) {
+			const entry = queue[index] as QueuedStage;
+			for (const item of entry.item === undefined ? entries.map((feature) => feature.id) : [entry.item]) {
+				if (batch.some((slot) => slot.item === item)) continue;
+				batch.push({ stage: entry.stage, item, after: [], ...(entry.note === undefined ? {} : { note: entry.note }), ...(entry.force === undefined ? {} : { force: entry.force }) });
+			}
+		}
+		const inBatch = new Set(batch.map((slot) => slot.item));
+		// A dependency outside the batch passed in an earlier round (a redirect that redoes some features only).
+		for (const slot of batch) slot.after = (dependsOn.get(slot.item) ?? []).filter((dep) => inBatch.has(dep) && dep !== slot.item);
+		return { batch, rest: queue.slice(index) };
+	}
+
+	/** What the run still has to do while a batch runs: its unfinished features, then the rest of the queue. */
+	function batchPending(batch: readonly FeatureSlot[], rest: readonly QueuedStage[]): QueuedStage[] {
+		const open = batch
+			.filter((slot) => slot.done !== true)
+			.map((slot): QueuedStage => ({ stage: slot.stage, item: slot.item, ...(slot.note === undefined ? {} : { note: slot.note }), ...(slot.force === undefined ? {} : { force: slot.force }) }));
+		return [...open, ...rest];
+	}
+
+	async function startSlot(tx: Tx, runtime: RunRuntime, slot: FeatureSlot, round: number): Promise<number> {
+		const requirement = project.requirement(slot.stage);
+		const run = await runDoc(tx, project);
+		stageEntry(run, requirement, makeStageKey(slot.stage, slot.item), slot.item);
+		const input: FeatureTaskInput = { stage: slot.stage, item: slot.item, round, ...(slot.note === undefined ? {} : { note: slot.note }) };
+		return tx.createTask(FeatureTask, input, { ownership: { kind: "task", taskId: runtime.taskId } });
 	}
 
 	/**
@@ -130,16 +180,6 @@ export function createRunTask(project: ProjectContext, StageTask: ReturnType<typ
 		return lines.join("\n");
 	}
 
-	/** What a retried stage is told: why the last attempt was escalated, where the open items are, and the owner's note. */
-	function retryNote(escalation: Readonly<RunDocState["escalation"]>, ownerNote: string | undefined): string {
-		const lines: string[] = [];
-		if (escalation !== undefined) {
-			lines.push(`The previous attempt was escalated (${escalation.reason}): ${escalation.summary}`);
-			if (escalation.open.length > 0) lines.push(`Still open: ${escalation.open.map((ref) => ref.path).join(", ")}`);
-		}
-		lines.push(ownerNote === undefined ? "The owner asked for a retry without a note." : `Owner's note: ${ownerNote}`);
-		return lines.join("\n");
-	}
 
 	const RunTask = defineTask<RunTaskInput, RunCheckpoint, RunTaskResult>({
 		name: "eisler.run",
@@ -157,8 +197,17 @@ export function createRunTask(project: ProjectContext, StageTask: ReturnType<typ
 						return { status: "running", checkpoint: { phase: "next", queue: next, round } };
 					}, context);
 				if (requirement === undefined) return advance(rest);
-				if (requirement.perFeature === true && head.item === undefined) {
-					return advance([...(await featureIds()).map((item) => ({ ...head, item })), ...rest]);
+				if (requirement.perFeature === true) {
+					const { batch, rest: after } = await featureBatch(queue);
+					return runtime.commit(async (tx) => {
+						const run = await runDoc(tx, project);
+						for (const slot of batch) {
+							const entry = stageEntry(run, requirement, makeStageKey(slot.stage, slot.item), slot.item);
+							if (task.input.skipPassed && slot.force !== true && hasPassed(entry.status)) slot.done = true;
+						}
+						remember(run, batchPending(batch, after), round);
+						return { status: "running", checkpoint: { phase: "features", queue: after, round, batch } };
+					}, context);
 				}
 				const key = makeStageKey(head.stage, head.item);
 				await runtime.commit(async (tx) => {
@@ -184,6 +233,56 @@ export function createRunTask(project: ProjectContext, StageTask: ReturnType<typ
 					const input: StageTaskInput = { stage: head.stage, round, ...(head.item === undefined ? {} : { item: head.item }), ...(head.note === undefined ? {} : { note: head.note }) };
 					const child = await tx.createTask(StageTask, input, { ownership: { kind: "task", taskId: runtime.taskId } });
 					return { status: "waiting", on: [child], policy: "allSettled", checkpoint: { phase: "collect", queue: rest, round, current: head, child } };
+				}, context);
+			},
+
+			features: async (task, runtime, context) => {
+				const { queue, round } = task.state.checkpoint;
+				const batch = task.state.checkpoint.batch.map((slot) => ({ ...slot, after: [...slot.after] }));
+				// Collect the features whose task ended.
+				for (const slot of batch) {
+					if (slot.task === undefined || slot.done === true) continue;
+					const record = await runtime.getTask(slot.task as TaskId<FeatureTaskResult>, context);
+					if (record?.state.status !== "terminal") continue;
+					const outcome = record.state.outcome;
+					const key = makeStageKey(slot.stage, slot.item);
+					if (outcome.status === "completed" && (outcome.result.outcome === "passed" || outcome.result.outcome === "accepted")) {
+						slot.done = true;
+						continue;
+					}
+					// Stopped by the owner, or the feature's stage could not go on: the other features end too.
+					for (const other of batch) if (other.task !== undefined && other !== slot && other.done !== true) await runtime.abortOwned(other.task as TaskId, context);
+					if (outcome.status === "completed" && outcome.result.outcome === "stopped") return end(runtime, context, { status: "stopped", ...(outcome.result.detail === undefined ? {} : { detail: outcome.result.detail }) });
+					const why = outcome.status === "completed" ? (outcome.result.detail ?? "") : outcome.status === "faulted" || outcome.status === "failed" ? `Stage ${key} ended ${outcome.status}: ${outcome.error.message}` : `Stage ${key} ended ${outcome.status}`;
+					return end(runtime, context, { status: "failed", detail: why });
+				}
+				const done = new Set(batch.filter((slot) => slot.done === true).map((slot) => slot.item));
+				if (done.size === batch.length) {
+					return runtime.commit(async (tx) => {
+						remember(await runDoc(tx, project), queue, round);
+						return { status: "running", checkpoint: { phase: "next", queue, round } };
+					}, context);
+				}
+				// Fill the free slots with ready features, in the order of spec/features.json; asked anew each time.
+				const limit = project.maxParallelAgents();
+				return runtime.commit(async (tx) => {
+					let working = batch.filter((slot) => slot.task !== undefined && slot.done !== true).length;
+					for (const slot of batch) {
+						if (working >= limit) break;
+						if (slot.task !== undefined || slot.done === true || !slot.after.every((dep) => done.has(dep))) continue;
+						slot.task = await startSlot(tx, runtime, slot, round);
+						working += 1;
+					}
+					const on = batch.filter((slot) => slot.task !== undefined && slot.done !== true).map((slot) => slot.task as TaskId);
+					const run = await runDoc(tx, project);
+					if (on.length === 0) {
+						const blocked = batch.filter((slot) => slot.done !== true).map((slot) => `${slot.item} (after ${slot.after.join(", ")})`);
+						run.status = "failed";
+						run.detail = `No feature can start: their dependencies never pass: ${blocked.join("; ")}`;
+						return { status: "terminal", outcome: { status: "completed", result: { status: "failed", detail: run.detail } } };
+					}
+					remember(run, batchPending(batch, queue), round);
+					return { status: "waiting", on, policy: "any", checkpoint: { phase: "features", queue, round, batch } };
 				}, context);
 			},
 
@@ -296,6 +395,7 @@ export function createRunTask(project: ProjectContext, StageTask: ReturnType<typ
 				if (run.status !== "completed" && run.status !== "failed") run.status = "stopped";
 				if (run.gate?.open === true) run.gate.open = false;
 				delete run.escalation;
+				delete run.escalationQueue;
 				return { status: "terminal", outcome: { status: "aborted" } };
 			}, context);
 		},

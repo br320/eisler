@@ -144,7 +144,8 @@ export function createStageTask(project: ProjectContext) {
 			},
 		});
 		await writeJson(project.project.manifest, manifest);
-		await project.commitRepository(`stage(${agent.stageKey}): ${outcome}`, { role: "generator", model: agent.model, conversationId });
+		// A per-feature stage commits its own paths only; the manifest (whole project) waits for the next full commit.
+		await project.commitStage(agent.stageKey, `stage(${agent.stageKey}): ${outcome}`, { role: "generator", model: agent.model, conversationId });
 		return metrics;
 	}
 
@@ -197,7 +198,8 @@ export function createStageTask(project: ProjectContext) {
 					for (const conversationEntry of entry.conversations) conversationEntry.active = false;
 					entry.conversations.push({ role: "generator", conversationId: conversation.id, active: true });
 					run.currentStage = key;
-					run.status = "running";
+					// While another feature's escalation is open the run keeps waiting for the owner; this stage works on.
+					if (run.escalation === undefined) run.status = "running";
 					const doc = await agentDoc(tx, conversation.id);
 					Object.assign(doc, { role: "generator", model: project.modelOf("generator"), stage, stageKey: key, round, iteration, firstIteration: iteration, maxIterations, status: "generating", startedAt });
 					if (item !== undefined) doc.item = item;

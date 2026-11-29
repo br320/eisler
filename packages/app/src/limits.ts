@@ -93,6 +93,12 @@ export interface LimitWaitOptions {
 	giveUpAfterMs?: number;
 	now?: () => number;
 	log?: (line: string) => void;
+	/**
+	 * The model to send a request to instead of the one it names, or `undefined` to send it as named. Used for
+	 * requests whose model pi durable fixed before a role switch and does not look up again (a compaction keeps
+	 * its model in its checkpoint across retries).
+	 */
+	retarget?: (model: Model<Api>) => Model<Api> | undefined;
 }
 
 export interface LimitWaits {
@@ -100,6 +106,12 @@ export interface LimitWaits {
 	readonly models: Models;
 	/** Requests waiting right now. */
 	list(): ModelLimitWait[];
+	/**
+	 * Ends the holds of requests to these models (`provider/modelId`) now, because their role moved to another
+	 * model. Each gets a retryable rate-limit error, so pi durable prepares the request again, with the model its
+	 * conversation is configured with by then. Returns how many holds ended.
+	 */
+	release(models: readonly string[]): number;
 }
 
 /** Resolves `true` when the time passed, `false` when `signal` aborted first. */
@@ -139,7 +151,12 @@ export function createLimitWaits(inner: Models, options: LimitWaitOptions = {}):
 	const now = options.now ?? (() => Date.now());
 	const log = options.log ?? (() => undefined);
 	const giveUpAfterMs = options.giveUpAfterMs ?? GIVE_UP_AFTER_MS;
+	const retarget = options.retarget ?? (() => undefined);
+	/** `from -> to` pairs already logged, so a retargeted model is named once, not on every request. */
+	const retargetLogged = new Set<string>();
 	const waiting = new Map<number, ModelLimitWait>();
+	/** Held requests by id: their model and how to end the hold early. */
+	const holds = new Map<number, { readonly key: string; readonly release: AbortController }>();
 	/** `provider/model` → when a hold of it was last given up. */
 	const gaveUp = new Map<string, number>();
 	let nextId = 1;
@@ -177,6 +194,15 @@ export function createLimitWaits(inner: Models, options: LimitWaitOptions = {}):
 		return { ...event, error: { ...event.error, errorMessage: `The provider still refuses this request after Eisler held it for ${held} (provider limit; retry later or pick another model on the Models page): ${event.error.errorMessage ?? ""}` } };
 	}
 
+	/**
+	 * The error a released hold delivers. It must stay retryable for pi-ai (`rate limit`, `429`) and must not read
+	 * as billing or quota exhaustion, which pi-ai never retries.
+	 */
+	function switched(event: AssistantMessageEvent, key: string): AssistantMessageEvent {
+		if (event.type !== "error") return event;
+		return { ...event, error: { ...event.error, errorMessage: `Eisler stopped holding this request for the provider rate limit (429) of ${key}: the role was switched to another model, and the request is sent again with it.` } };
+	}
+
 	async function pump(model: Model<Api>, start: () => Attempt, signal: AbortSignal | undefined, out: AssistantMessageEventStream): Promise<void> {
 		const id = nextId++;
 		const key = `${model.provider}/${model.id}`;
@@ -186,6 +212,7 @@ export function createLimitWaits(inner: Models, options: LimitWaitOptions = {}):
 		let awaitedReset: number | undefined;
 		/** Before the answer is forwarded, so whoever awaits it never sees the request still listed as waiting. */
 		const clear = (): void => {
+			holds.delete(id);
 			if (waiting.delete(id)) log(`models: ${model.provider}/${model.id} is no longer waiting for the provider limit`);
 		};
 		try {
@@ -221,7 +248,19 @@ export function createLimitWaits(inner: Models, options: LimitWaitOptions = {}):
 					message: message.split("\n", 1)[0]?.slice(0, 300) ?? "",
 				});
 				if (attempt === 1) log(`models: ${model.provider}/${model.id} reached a provider limit; holding the request and trying again in ${Math.round(delayMs / 1000)} s`);
-				if (!(await sleep(delayMs, signal))) {
+				const release = new AbortController();
+				holds.set(id, { key, release });
+				const slept = await sleep(delayMs, signal === undefined ? release.signal : AbortSignal.any([signal, release.signal]));
+				holds.delete(id);
+				// `signal` may have aborted during the sleep (TypeScript keeps the narrowing from before it).
+				if (!slept && release.signal.aborted && !(signal as AbortSignal | undefined)?.aborted) {
+					clear();
+					log(`models: a request held for the limit of ${key} is sent again because its role moved to another model`);
+					for (const event of events) out.push(switched(event, key));
+					out.end();
+					return;
+				}
+				if (!slept) {
 					// Stopped while waiting: the caller gets the limit error it would have got without the wait.
 					clear();
 					for (const event of events) out.push(event);
@@ -234,8 +273,21 @@ export function createLimitWaits(inner: Models, options: LimitWaitOptions = {}):
 		}
 	}
 
-	const streamSimple: Models["streamSimple"] = (model, context: Context, streamOptions) => {
+	/** The model a request goes to: the one it names, unless that one was retired by a role switch. */
+	function target(named: Model<Api>): Model<Api> {
+		const other = retarget(named);
+		if (other === undefined) return named;
+		const pair = `${named.provider}/${named.id} -> ${other.provider}/${other.id}`;
+		if (!retargetLogged.has(pair)) {
+			retargetLogged.add(pair);
+			log(`models: a request for ${named.provider}/${named.id}, which no role uses any more, is sent to ${other.provider}/${other.id}`);
+		}
+		return other;
+	}
+
+	const streamSimple: Models["streamSimple"] = (named, context: Context, streamOptions) => {
 		const out = createAssistantMessageEventStream();
+		const model = target(named);
 		const start = (): Attempt => {
 			let refused: ProviderResponse | undefined;
 			// pi-ai reports every HTTP response here, refusals included; the headers are the only place Anthropic
@@ -266,5 +318,14 @@ export function createLimitWaits(inner: Models, options: LimitWaitOptions = {}):
 			return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
 		},
 	});
-	return { models, list: () => [...waiting.values()] };
+	const release = (keys: readonly string[]): number => {
+		let count = 0;
+		for (const hold of [...holds.values()]) {
+			if (!keys.includes(hold.key)) continue;
+			hold.release.abort();
+			count += 1;
+		}
+		return count;
+	};
+	return { models, list: () => [...waiting.values()], release };
 }

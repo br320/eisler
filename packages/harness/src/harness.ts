@@ -6,6 +6,8 @@ import { ProjectRuntime, RUN_STATE_FILE } from "./project.js";
 import { DEFAULT_STAGES } from "./stages.js";
 import type { EislerHarness, HarnessOptions } from "./types.js";
 
+const ACTIVE_RUN: readonly RunState["status"][] = ["running", "awaiting-gate", "awaiting-human"];
+
 function slugify(name: string): string {
 	const slug = name
 		.toLowerCase()
@@ -152,6 +154,23 @@ export async function createHarness(options: HarnessOptions): Promise<EislerHarn
 			return () => {
 				set.delete(listener);
 			};
+		},
+
+		async rolesChanged(changes) {
+			const at = new Date((options.now ?? Date.now)()).toISOString();
+			for (const slug of await listProjects(options.workspace)) {
+				const runtime = opened.get(slug);
+				// A project not open is opened only when its run is active: its conversations and decision log need the change.
+				if (runtime === undefined) {
+					const state = await readJson<RunState>(`${projectPaths(options.workspace, slug).state}/${RUN_STATE_FILE}`).catch(() => undefined);
+					if (state === undefined || !ACTIVE_RUN.includes(state.status)) continue;
+				}
+				try {
+					await (await open(slug)).followRoles(changes, at);
+				} catch (error) {
+					options.onReport?.({ kind: "roles-follow-failed", message: `${slug}: ${(error as Error).message}` });
+				}
+			}
 		},
 
 		async close() {

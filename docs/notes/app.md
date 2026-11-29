@@ -418,3 +418,21 @@ Full account: `docs/notes/model-login.md`. What changed here:
 - "Secrets come from the environment only" no longer holds: the subscription sign-in is in
   `~/.config/eisler/credentials.json` (`EISLER_CREDENTIALS`), mode 600. API keys and `EISLER_TOKEN` are unchanged.
 - Tests: `test/models.test.ts` (9). `npx vitest run packages/app` → 16 tests.
+
+## Model switch mid-run (2026-11-28, `docs/notes/model-switch.md`)
+
+- `ModelSetup.onRolesChanged(listener)`: called with `RoleChange[]` after the roles moved to other real models;
+  `compose` wires it to `harness.rolesChanged`. Afterwards `LimitWaits.release(models)` ends the limit holds of
+  the models a role left (retryable error, so pi durable prepares the request again on the new model).
+- `LimitWaitOptions.retarget(model)`: the model to send a request to instead. `createModelSetup` uses it to send
+  any request for a real model that no role uses any more to a role's current model (the one a role moved to from
+  it, else the generator's). Needed because pi durable's compaction pins its model in its checkpoint.
+- Test: `test/model-switch.test.ts` (2).
+
+## Parallel concept agents (added 2026-11-28, see `docs/notes/parallel-concept.md`)
+
+- Config key `maxParallelAgents` (integer 1..`MAX_PARALLEL_AGENTS` = 64 from contracts, default 1); `saveMaxParallelAgents(file, n)` (exported). Config
+  writes (roles, this setting) are now queued so they cannot overwrite each other.
+- `src/parallel.ts` `withParallelSetting(service, setting, persist, log)`: the models service the server gets,
+  with `maxParallelAgents` in every status and `setMaxParallelAgents`. `compose` passes the harness
+  `maxParallelAgents: () => setting.value` and `ownedPaths` = `analysis/<id>` of analyses defined by that stage.

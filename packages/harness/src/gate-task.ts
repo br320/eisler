@@ -219,7 +219,7 @@ export function createGateTasks(project: ProjectContext) {
 				const reviewDir = `${reviewsDir(project.project, agent.stageKey)}/${iterationName(agent.iteration)}`;
 				await copyIfPresent(`${reviewsDir(project.project, agent.stageKey)}/package.md`, `${reviewDir}/package.md`);
 				await copyIfPresent(`${reviewsDir(project.project, agent.stageKey)}/responses.json`, `${reviewDir}/responses.json`);
-				await project.commitRepository(`stage(${agent.stageKey}) i${agent.iteration}: checks pass`, { role: "generator", model: agent.model, conversationId: runtime.conversationId });
+				await project.commitStage(agent.stageKey, `stage(${agent.stageKey}) i${agent.iteration}: checks pass`, { role: "generator", model: agent.model, conversationId: runtime.conversationId });
 
 				const first = requirement.critics[0];
 				await runtime.commit(async (tx) => {

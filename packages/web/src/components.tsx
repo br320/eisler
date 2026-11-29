@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Anchor, ArtifactEntry, ArtifactRef, Feedback, ModelLimitWait, SourceRef, ViewResponse } from "@eisler/contracts";
 import { ArtifactViewer, anchorLabel, type Marker, type ViewerLoaders } from "@eisler/viewers";
 import { api, ApiError } from "./api.js";
-import { artifactLink } from "./links.js";
+import { artifactLink, routes } from "./links.js";
 import { Link, navigate } from "./router.js";
 import { Button, ErrorPanel, Field, Icon, Modal, formatTime, useAsync, useOwnerName } from "./ui.js";
 
@@ -231,15 +231,28 @@ export function limitWaitText(wait: ModelLimitWait): string {
 	return `${until}. The run continues by itself when the request is accepted.`;
 }
 
-export function LimitWaitBanner({ waits }: { waits: readonly ModelLimitWait[] }): ReactNode {
+/**
+ * A request held back by a provider limit: which model is limited, when it is tried again, and (outside the
+ * Models page) a link to switch models, which moves held and future requests to the new model at once.
+ */
+export function LimitWaitBanner({ waits, offerSwitch = true }: { waits: readonly ModelLimitWait[]; offerSwitch?: boolean }): ReactNode {
 	const first = waits[0];
 	if (first === undefined) return null;
+	const limited = [...new Set(waits.map((wait) => `${wait.provider}/${wait.modelId}`))].join(", ");
 	return (
 		<div className="banner banner--warning" role="status">
 			<Icon name="clock" />
 			<span>
-				<strong>Waiting for the subscription limit to reset.</strong> {limitWaitText(first)}
-				{waits.length > 1 ? ` (${waits.length} requests are waiting.)` : ""} <span className="ev-muted">{first.message}</span>
+				<strong>Waiting for the subscription limit of {limited} to reset.</strong> {limitWaitText(first)}
+				{waits.length > 1 ? ` (${waits.length} requests are waiting.)` : ""}{" "}
+				{offerSwitch ? (
+					<>
+						To go on now, <Link to={routes.models()}>switch the roles to another model</Link>; waiting requests move to it at once.
+					</>
+				) : (
+					"To go on now, pick another model for the roles below; waiting requests move to it at once."
+				)}{" "}
+				<span className="ev-muted">{first.message}</span>
 			</span>
 		</div>
 	);

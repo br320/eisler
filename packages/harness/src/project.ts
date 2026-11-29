@@ -2,11 +2,13 @@ import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import {
+	AgentDoc,
 	ConversationIdle,
 	GenerationTask,
 	Harness,
 	LiveDoc,
 	MemoryStorage,
+	configure,
 	createRegistry,
 	defineExtension,
 	hook,
@@ -21,6 +23,7 @@ import type {
 	AgentRole,
 	AnyAgentDelegate,
 	AnyEislerTool,
+	Escalation,
 	EscalationResolution,
 	Feedback,
 	GateDecision,
@@ -40,27 +43,40 @@ import { createBuiltinTools } from "./builtin-tools.js";
 import { createHarnessChecks } from "./checks.js";
 import { toDelegateTool } from "./delegates.js";
 import { EislerAgentDoc, EscalationSignal, GateSignal, RunDoc } from "./docs.js";
-import type { RunDocState } from "./docs.js";
+import type { EscalationDocState, RunDocState } from "./docs.js";
 import { createGateTasks, stageCostUsd } from "./gate-task.js";
 import { LiveTracker } from "./live.js";
-import { createFeedback, describeFeedback, updateFeedback } from "./project-files.js";
+import { createFeedback, describeFeedback, logDecision, updateFeedback } from "./project-files.js";
 import { createRunTask } from "./run-task.js";
 import type { QueuedStage, RunTaskInput } from "./run-task.js";
 import { HARNESS_IDENTITY, agentDoc, identityOf, isoTime, runDoc } from "./runtime.js";
 import type { ProjectContext } from "./runtime.js";
 import { createStageTask } from "./stage-task.js";
-import { DEFAULT_STAGES, owningStage } from "./stages.js";
-import type { HarnessOptions } from "./types.js";
+import { createFeatureTask } from "./feature-task.js";
+import { DEFAULT_STAGES, isUnder, itemArtifactRoots, owningStage, parseStageKey, stageDirName } from "./stages.js";
+import type { HarnessOptions, RoleChange, RoleConfig } from "./types.js";
 
 const ctx = BACKGROUND_CONTEXT;
 const ACTIVE_RUN: readonly RunState["status"][] = ["running", "awaiting-gate", "awaiting-human"];
 
 export const RUN_STATE_FILE = "run-state.json";
+/** Append-only project logs whose lines are whole entries: a per-feature stage's commit takes them as they are. */
+const SHARED_LOGS = ["decisions/log.jsonl", "metrics/stages.jsonl", "feedback"];
 
 /** The contract view of the run document: the same data without the harness's own bookkeeping. */
 export function toRunState(doc: Readonly<RunDocState>, slug: string, fallbackTime: string): RunState {
-	const { runTaskId: _task, escalationCount: _count, pending: _pending, ...state } = JSON.parse(JSON.stringify(doc)) as RunDocState;
-	return { ...state, project: state.project === "" ? slug : state.project, updatedAt: state.updatedAt === "" ? fallbackTime : state.updatedAt };
+	const { runTaskId: _task, escalationCount: _count, pending: _pending, escalation, escalationQueue, ...state } = JSON.parse(JSON.stringify(doc)) as RunDocState;
+	const shown = (entry: EscalationDocState): Escalation => {
+		const { taskId: _owner, ...rest } = entry;
+		return rest;
+	};
+	return {
+		...state,
+		...(escalation === undefined ? {} : { escalation: shown(escalation) }),
+		...(escalationQueue === undefined || escalationQueue.length === 0 ? {} : { escalationQueue: escalationQueue.map(shown) }),
+		project: state.project === "" ? slug : state.project,
+		updatedAt: state.updatedAt === "" ? fallbackTime : state.updatedAt,
+	};
 }
 
 interface ContentPart {
@@ -160,6 +176,7 @@ export class ProjectRuntime {
 		const tools = new Map<string, ToolRegistration>();
 		const extensions: ProjectContext["extensions"] = {};
 		let builtinRoles: (name: string) => readonly AgentRole[] = () => [];
+		let runtime: ProjectRuntime | undefined;
 
 		const context: ProjectContext = {
 			options,
@@ -214,6 +231,25 @@ export class ProjectRuntime {
 			},
 			tools,
 			commitRepository: (message, author: AgentIdentity = HARNESS_IDENTITY) => versions.commit({ message, author }),
+			stageScope: async (stageKey) => {
+				const { stage, item } = parseStageKey(stageKey);
+				const requirement = stages.find((s) => s.stage === stage);
+				if (item === undefined || requirement?.perFeature !== true) return undefined;
+				const owned = (await options.ownedPaths?.(project, stageKey)) ?? [];
+				const inputs = [...itemArtifactRoots(requirement, project.slug, item), ...owned];
+				const dir = stageDirName(stageKey);
+				return { inputs, commit: [...inputs, `checks/${dir}`, `reviews/${dir}`, ...SHARED_LOGS] };
+			},
+			commitStage: async (stageKey, message, author) => {
+				const scope = await context.stageScope(stageKey);
+				return versions.commit({ message, author, ...(scope === undefined ? {} : { paths: scope.commit }) });
+			},
+			maxParallelAgents: () => {
+				const setting = options.maxParallelAgents;
+				const value = typeof setting === "function" ? setting() : (setting ?? 1);
+				return Number.isFinite(value) && value >= 1 ? Math.floor(value) : 1;
+			},
+			latestRun: () => runtime?.document,
 			extensions,
 		};
 
@@ -250,8 +286,9 @@ export class ProjectRuntime {
 
 		const { ReviewGateTask, BudgetGuardTask } = createGateTasks(context);
 		const StageTask = createStageTask(context);
-		const RunTask = createRunTask(context, StageTask);
-		extensions.workflow = defineExtension({ name: "eisler-workflow", tools: builtin.tools, tasks: [RunTask, StageTask, ReviewGateTask, BudgetGuardTask] });
+		const FeatureTask = createFeatureTask(context, StageTask);
+		const RunTask = createRunTask(context, StageTask, FeatureTask);
+		extensions.workflow = defineExtension({ name: "eisler-workflow", tools: builtin.tools, tasks: [RunTask, StageTask, FeatureTask, ReviewGateTask, BudgetGuardTask] });
 		extensions.domain = defineExtension({ name: "eisler-domain", tools: [...adapted, ...delegateTools] });
 		extensions.generator = defineExtension({
 			name: "eisler-generator",
@@ -278,7 +315,6 @@ export class ProjectRuntime {
 			await mkdir(dirname(project.runDatabase), { recursive: true });
 			storage = await openNodeSqliteStorage(project.runDatabase);
 		}
-		let runtime: ProjectRuntime | undefined;
 		const harness = await Harness.open(
 			storage,
 			{
@@ -307,9 +343,16 @@ export class ProjectRuntime {
 			return JSON.parse(JSON.stringify(run)) as RunDocState;
 		}, ctx);
 		runtime = new ProjectRuntime(context, harness, root, RunTask, listeners, latest);
+		// Roles may have changed while the project was closed (config edited, service restarted mid-run).
+		await runtime.followRoles().catch((error: Error) => report("roles-follow-failed", `${project.slug}: ${error.message}`));
 		await runtime.#observe();
 		harness.resume();
 		return runtime;
+	}
+
+	/** The newest run document (harness bookkeeping included). */
+	get document(): Readonly<RunDocState> {
+		return this.#latest;
 	}
 
 	/** The run state with what the agents are doing at this moment. */
@@ -481,6 +524,7 @@ export class ProjectRuntime {
 			run.startedAt = this.#context.iso();
 			delete run.detail;
 			delete run.escalation;
+			delete run.escalationQueue;
 		}, ctx);
 		this.#harness.resume();
 		return this.#snapshot();
@@ -507,6 +551,58 @@ export class ProjectRuntime {
 			run.status = "failed";
 			run.detail = detail;
 		}, ctx);
+	}
+
+	/**
+	 * Moves every live conversation of the run to its role's current model and thinking level; pi durable applies
+	 * it from the conversation's next request (a request already prepared keeps its model; a retry prepares again).
+	 * With `changes`, logs each as a human decision while a run is active. Returns how many conversations moved.
+	 * Idempotent: a conversation already on its role's model is left alone, and a decision key names the change.
+	 */
+	async followRoles(changes: readonly RoleChange[] = [], at: string = this.#context.iso()): Promise<number> {
+		const { options } = this.#context;
+		const moved = await this.#harness.commit(async (tx) => {
+			const run = await tx.doc(RunDoc);
+			let count = 0;
+			for (const stage of run.stages) {
+				for (const listed of stage.conversations) {
+					const role = options.roles[listed.role] as RoleConfig | undefined;
+					if (!listed.active || role === undefined) continue;
+					const id = listed.conversationId as ConversationId;
+					const stored = await tx.doc(AgentDoc, id);
+					if (stored.model?.provider === role.model.provider && stored.model.modelId === role.model.modelId && stored.thinkingLevel === role.thinkingLevel) continue;
+					await configure(tx, id, { model: role.model, thinkingLevel: role.thinkingLevel ?? null });
+					(await agentDoc(tx, listed.conversationId)).model = this.#context.modelOf(listed.role);
+					count += 1;
+				}
+			}
+			return count;
+		}, ctx);
+		if (moved > 0) this.#context.report("roles-followed", `${this.#context.project.slug}: ${moved} live conversation(s) moved to their role's current model`);
+		if (changes.length > 0 && ACTIVE_RUN.includes(this.#latest.status)) await this.#logRoleChanges(changes, at);
+		return moved;
+	}
+
+	async #logRoleChanges(changes: readonly RoleChange[], at: string): Promise<void> {
+		const stageKey = this.#latest.currentStage ?? "run";
+		const name = (config: RoleConfig): string => `${config.model.provider}/${config.model.modelId}${config.thinkingLevel === undefined ? "" : ` (thinking ${config.thinkingLevel})`}`;
+		for (const { role, from, to } of changes) {
+			const switched = `${role} switched from ${name(from)} to ${name(to)}`;
+			const { entry, created } = await logDecision(
+				this.#context.project,
+				{
+					key: `model-switch:${role}:${name(from)}->${name(to)}:${at}`,
+					kind: "human",
+					stageKey,
+					title: switched,
+					decision: `${switched} at stage ${stageKey}`,
+					rationale: "The owner changed the role's model while the run was active. Every live conversation of the role uses the new model from its next request; usage lines name the model of each request.",
+					author: { role: "human" },
+				},
+				at,
+			);
+			if (created) this.#context.emit({ type: "decision", entry });
+		}
 	}
 
 	async #snapshot(): Promise<RunState> {
@@ -537,7 +633,9 @@ export class ProjectRuntime {
 		if (runTaskId === undefined) return { accepted: false, reason: "not_found" };
 		if (escalation !== undefined && escalation.id !== resolution.escalationId) return { accepted: false, reason: "not_found" };
 		const value = { escalationId: resolution.escalationId, action: resolution.action, ...(resolution.note === undefined ? {} : { note: resolution.note }) };
-		const result = await this.#harness.signal(runTaskId as TaskId, EscalationSignal, resolution.escalationId, value, ctx);
+		// A per-feature stage's escalation is resolved by its own slot task; the others by the run task.
+		const target = escalation?.taskId ?? runTaskId;
+		const result = await this.#harness.signal(target as TaskId, EscalationSignal, resolution.escalationId, value, ctx);
 		return result === "delivered" ? { accepted: true } : { accepted: false, reason: result };
 	}
 
@@ -557,7 +655,7 @@ export class ProjectRuntime {
 			...(owner === undefined ? {} : { routedTo: owner }),
 		}));
 		this.#context.emit({ type: "feedback", feedback: created });
-		const current = state.status === "running" ? state.stages.find((stage) => stage.key === state.currentStage) : undefined;
+		const current = this.#steeredStage(state, feedback.target.path);
 		const generator = current?.conversations.find((c) => c.role === "generator" && c.active);
 		if (current === undefined || generator === undefined) return created;
 		const delivered = await this.#steer(generator.conversationId, created);
@@ -565,6 +663,20 @@ export class ProjectRuntime {
 		const updated = (await updateFeedback(project, created.id, (item) => (item.status === "open" ? { ...item, status: "delivered", deliveredTo: current.key } : item))) ?? created;
 		this.#context.emit({ type: "feedback", feedback: updated });
 		return updated;
+	}
+
+	/**
+	 * The working stage a feedback item steers: with features in parallel, the one whose own files the item is on,
+	 * else the current stage. Undefined when no stage's generator is working.
+	 */
+	#steeredStage(state: RunState, path: string): StageState | undefined {
+		if (state.status !== "running" && state.status !== "awaiting-human") return undefined;
+		const working = state.stages.filter((stage) => stage.conversations.some((c) => c.role === "generator" && c.active));
+		const owner = working.find((stage) => {
+			const requirement = this.#context.stages.find((s) => s.stage === stage.stage);
+			return stage.item !== undefined && requirement !== undefined && itemArtifactRoots(requirement, this.#context.project.slug, stage.item).some((root) => isUnder(root, path));
+		});
+		return owner ?? working.find((stage) => stage.key === state.currentStage);
 	}
 
 	/**

@@ -25,7 +25,7 @@ import {
 	reviewIterations,
 	reviewsRel,
 } from "./project-files.js";
-import { DEFAULT_STAGES, artifactPresence, isNonEmptyFile, parseStageKey } from "./stages.js";
+import { DEFAULT_STAGES, artifactPresence, dependencyProblems, isNonEmptyFile, parseStageKey } from "./stages.js";
 
 type IssueSink = (code: string, message: string, path?: string, severity?: CheckIssue["severity"]) => void;
 
@@ -140,7 +140,15 @@ const specShapeCheck: CheckDefinition = {
 					if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) issue("invalid-field", `${where}: id "${id}" must be kebab-case`, "spec/features.json");
 					if (seen.has(id)) issue("duplicate-id", `${where}: id "${id}" is used twice`, "spec/features.json");
 					seen.add(id);
+					const deps = feature.dependsOn;
+					if (deps !== undefined && (!Array.isArray(deps) || deps.some((dep) => typeof dep !== "string"))) {
+						issue("invalid-field", `${where}: dependsOn must be an array of feature ids`, "spec/features.json");
+					}
 				});
+				const wellFormed = features.filter((feature) => isRecord(feature) && (feature.dependsOn === undefined || (Array.isArray(feature.dependsOn) && feature.dependsOn.every((dep) => typeof dep === "string"))));
+				for (const problem of dependencyProblems(wellFormed.map((feature) => ({ id: String(feature.id), ...(feature.dependsOn === undefined ? {} : { dependsOn: feature.dependsOn }) })))) {
+					issue("invalid-dependency", `spec/features.json: ${problem}`, "spec/features.json");
+				}
 			}
 			return undefined;
 		}),

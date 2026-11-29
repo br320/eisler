@@ -26,6 +26,8 @@ export type EscalationDocState = {
 	summary: string;
 	open: { path: string }[];
 	raisedAt: string;
+	/** The task the resolution is signalled to; absent: the run task (serial stages). Not part of `RunState`. */
+	taskId?: number;
 };
 
 /** One entry of the run's work queue. A per-feature stage without `item` is expanded when it is reached. */
@@ -46,6 +48,8 @@ export type RunDocState = {
 	currentStage?: string;
 	gate?: { open: boolean; round: number };
 	escalation?: EscalationDocState;
+	/** Escalations raised while `escalation` was open; each becomes `escalation` in turn. */
+	escalationQueue?: EscalationDocState[];
 	costUsd: number;
 	startedAt?: string;
 	updatedAt: string;

@@ -36,6 +36,11 @@ export interface FeatureEntry {
 	readonly id: string;
 	readonly title: string;
 	readonly summary: string;
+	/**
+	 * Feature ids whose concept must have passed before this feature's concept starts. Optional; absent means the
+	 * feature is independent. Unknown ids and cycles are refused by `harness.spec-shape`.
+	 */
+	readonly dependsOn?: readonly string[];
 }
 
 /** `concept/<feature>/components.json` is an array of these: the core components of one feature. */
