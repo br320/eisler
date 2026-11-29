@@ -23,7 +23,8 @@ rounds than others.
 
 - **Today:** each stage's limit is hard-coded as `maxIterations` in `DEFAULT_STAGES`
   (`packages/harness/src/stages.ts`): intake, concept, concept integration, pcb-setup, release and report 3;
-  schematic and placement 4; routing 6. Nothing in `eisler.config.json` or the UI can change it.
+  schematic and placement 4; routing 6, raised to 15 on 2026-11-29 at the owner's request. Nothing in `eisler.config.json`
+  or the UI can change it.
 - **In this run:** `concept:usb-pd-port` hit its limit and escalated to the owner, then passed at iteration 5 after a
   retry (iteration numbers carry on across retries).
 - **Possible change:** per-stage limits in `eisler.config.json` (with the current values as defaults), editable in

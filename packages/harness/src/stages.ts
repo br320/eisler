@@ -106,7 +106,8 @@ export const DEFAULT_STAGES: readonly StageRequirement[] = [
 		artifacts: [{ pattern: "kicad/{slug}.kicad_pcb", kind: "board", description: "Fully routed board, zones filled" }],
 		checks: ["harness.artifacts", "kicad.erc", "kicad.drc", "pcb.fab-rules", "sim.analyses"],
 		critics: ["blind", "design-review"],
-		maxIterations: 6,
+		// Raised from 6 by the owner (2026-11-29): routing a dense board by hand takes more review rounds.
+		maxIterations: 15,
 	},
 	{
 		stage: "release",
