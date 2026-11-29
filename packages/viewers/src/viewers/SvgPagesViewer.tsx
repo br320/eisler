@@ -3,6 +3,7 @@ import { useFocusRequest } from "../shared/focus.js";
 import { useDrawingScale, type DrawingScale } from "../shared/frame.js";
 import { LoadError, useLoaded } from "../shared/load.js";
 import { MarkerList, numberMarkers } from "../shared/markers.js";
+import { markersAt } from "../shared/overlays.js";
 import { anchorTarget, isPositioned, pickToAnchor, placeMarkers } from "../shared/placement.js";
 import { fetchSvgFrame } from "../shared/svg.js";
 import { Button, CommentOnArtifact, ErrorMessage, Frame, Loading, Notice, Spacer, ToolbarTitle } from "../shared/ui.js";
@@ -52,7 +53,7 @@ export function SvgPagesViewer(props: ViewerProps): ReactNode {
 
 	const focus: StageFocus | undefined =
 		isPositioned(props.focus) && scale !== undefined && (pageForSheet(pages, props.focus.sheet) ?? page).id === page.id
-			? { key: `${focusKey}@${page.id}`, target: anchorTarget(props.focus, scale) }
+			? { key: `${focusKey}@${page.id}`, target: anchorTarget(props.focus, scale), reveal: markersAt(numbered, props.focus) }
 			: undefined;
 
 	const toolbar = (
@@ -118,7 +119,7 @@ function PageStage({ page, scale, placed, focus, onPick }: PageStageProps): Reac
 	}
 	const box = frame.value;
 	return (
-		<Stage label={page.title} content={box} unitsPerMm={scale?.unitsPerMm} frame={scale?.frame} surface="paper" markers={placed} focus={focus} onPick={onPick}>
+		<Stage label={page.title} content={box} unitsPerMm={scale?.unitsPerMm} frame={scale?.frame} surface="paper" markers={placed} focus={focus} overlays="schematic" onPick={onPick}>
 			<img
 				className="ev-stage__image"
 				src={page.url}

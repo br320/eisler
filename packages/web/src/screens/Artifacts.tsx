@@ -70,10 +70,11 @@ export function notesFor(path: string, feedback: readonly Feedback[], reviews: R
 			}
 		}
 	}
-	for (const { result } of checks?.results ?? []) {
+	for (const { stageKey, result } of checks?.results ?? []) {
 		for (const [index, issue] of result.issues.entries()) {
 			if (issue.at?.path !== path || issue.excluded) continue;
-			notes.push({ id: `${result.checkId}/${index}`, kind: "check", severity: issue.severity, label: issue.message, anchor: issue.at.anchor ?? WHOLE, detail: `${result.checkId} · ${issue.severity}` });
+			// The same check runs in several stages: the stage keeps ids unique (React keys, the viewers' pins).
+			notes.push({ id: `${stageKey}/${result.checkId}/${index}`, kind: "check", severity: issue.severity, label: issue.message, anchor: issue.at.anchor ?? WHOLE, detail: `${result.checkId} · ${issue.severity}` });
 		}
 	}
 	return notes;

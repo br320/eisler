@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import type { SvgFrame } from "@eisler/contracts";
 import { svgToFile } from "../shared/frame.js";
 import { markerTitle, markerTone, type NumberedMarker } from "../shared/markers.js";
+import { overlayShows, useOverlaySettings, type OverlayScope, type OverlaySettings } from "../shared/overlays.js";
 import { Button, cx } from "../shared/ui.js";
+import { OverlayMenu } from "./OverlayMenu.js";
 import {
 	boxFromCorners,
 	boxToScreen,
@@ -34,6 +36,8 @@ export interface StageFocus {
 	/** Changes whenever the host asks for a focus, including a repeat of the previous one. */
 	key: string;
 	target: Point | Box;
+	/** Markers this focus is about: drawn even when their overlay class is hidden, until the next focus or toggle. */
+	reveal?: readonly string[];
 }
 
 export interface StageProps {
@@ -51,6 +55,8 @@ export interface StageProps {
 	surface?: "paper" | "board" | "plain";
 	markers?: readonly PlacedMarker[];
 	focus?: StageFocus;
+	/** Enables the overlay toggles; settings are remembered per scope. Absent → every marker is drawn. */
+	overlays?: OverlayScope;
 	/** Enables comment mode. */
 	onPick?: (pick: Pick) => void;
 	children: ReactNode;
@@ -80,6 +86,8 @@ function isBox(target: Point | Box): target is Box {
 function distance(a: Point, b: Point): number {
 	return Math.hypot(a.x - b.x, a.y - b.y);
 }
+
+const NOTHING_REVEALED: ReadonlySet<string> = new Set();
 
 function boxKey(box: Box): string {
 	return `${box.x},${box.y},${box.width},${box.height}`;
@@ -132,6 +140,10 @@ export function Stage(props: StageProps): ReactNode {
 	const [draft, setDraft] = useState<Pick | null>(null);
 	const [cursor, setCursor] = useState<Point | null>(null);
 	const [highlight, setHighlight] = useState<Point | Box | null>(null);
+	const [overlays, updateOverlays] = useOverlaySettings(props.overlays ?? "schematic");
+	const [revealed, setRevealed] = useState<ReadonlySet<string>>(NOTHING_REVEALED);
+	/** Marker ids present when the user picked a spot to comment on; the first new comment after it is revealed. */
+	const awaitingPin = useRef<ReadonlySet<string> | null>(null);
 
 	const touched = useRef(false);
 	const appliedFit = useRef("");
@@ -161,7 +173,10 @@ export function Stage(props: StageProps): ReactNode {
 	const focusKey = props.focus?.key ?? "";
 	useEffect(() => {
 		// Forgetting a withdrawn focus lets the same key be applied again later.
-		if (!props.focus) appliedFocus.current = "";
+		if (!props.focus) {
+			appliedFocus.current = "";
+			setRevealed(NOTHING_REVEALED);
+		}
 		if (!viewport || !props.focus || appliedFocus.current === focusKey) return;
 		appliedFocus.current = focusKey;
 		const target = props.focus.target;
@@ -170,11 +185,32 @@ export function Stage(props: StageProps): ReactNode {
 		touched.current = true;
 		setView(fitView(box, viewport, mirrorAxis));
 		setHighlight(target);
+		setRevealed(new Set(props.focus.reveal ?? []));
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [viewport, focusKey]);
 
-	const markerCount = props.markers?.length ?? 0;
+	const markers = props.markers ?? [];
+	const markerCount = markers.length;
 	useEffect(() => setDraft(null), [markerCount]);
+	useEffect(() => {
+		const before = awaitingPin.current;
+		if (!before) return;
+		const added = markers.filter((placed) => placed.marker.kind === "feedback" && !before.has(placed.marker.id)).map((placed) => placed.marker.id);
+		if (added.length === 0) return;
+		awaitingPin.current = null;
+		setRevealed((current) => new Set([...current, ...added]));
+		// Only a change in the set of markers can bring the new comment.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [props.markers]);
+
+	const changeOverlays = (next: (current: OverlaySettings) => OverlaySettings): void => {
+		// A deliberate toggle ends every temporary reveal: the user now sees exactly what they chose.
+		awaitingPin.current = null;
+		setRevealed(NOTHING_REVEALED);
+		updateOverlays(next);
+	};
+	const toggleAllOverlays = (): void => changeOverlays((current) => ({ ...current, shown: !current.shown }));
+	const drawn = props.overlays ? markers.filter((placed) => overlayShows(overlays, placed.marker, revealed)) : markers;
 
 	const change = useCallback((next: (current: View) => View) => {
 		touched.current = true;
@@ -229,6 +265,7 @@ export function Stage(props: StageProps): ReactNode {
 	const pick = (chosen: Pick): void => {
 		setDraft(chosen);
 		setCommenting(false);
+		awaitingPin.current = new Set(markers.map((placed) => placed.marker.id));
 		onPick?.(chosen);
 	};
 
@@ -346,6 +383,7 @@ export function Stage(props: StageProps): ReactNode {
 			ArrowUp: () => change((current) => panBy(current, 0, KEY_PAN_PX)),
 			ArrowDown: () => change((current) => panBy(current, 0, -KEY_PAN_PX)),
 			c: () => onPick && toggleCommenting(),
+			h: () => props.overlays && markerCount > 0 && toggleAllOverlays(),
 			Escape: () => setCommenting(false),
 		};
 		// Letters are matched in either case: Shift or Caps Lock must not disable a shortcut.
@@ -363,7 +401,7 @@ export function Stage(props: StageProps): ReactNode {
 			className={cx("ev-stage", `ev-stage--${props.surface ?? "paper"}`, commenting && "ev-stage--commenting")}
 			data-testid="stage"
 			role="group"
-			aria-label={`${props.label}. Drag to pan, scroll or pinch to zoom, double-tap to zoom in; plus and minus zoom, arrow keys pan, 0 fits${onPick ? ", C toggles comment mode; press and hold to comment on a point" : ""}.`}
+			aria-label={`${props.label}. Drag to pan, scroll or pinch to zoom, double-tap to zoom in; plus and minus zoom, arrow keys pan, 0 fits${onPick ? ", C toggles comment mode; press and hold to comment on a point" : ""}${props.overlays ? ", H hides or shows the markers" : ""}.`}
 			tabIndex={0}
 			onPointerDown={onPointerDown}
 			onPointerMove={onPointerMove}
@@ -388,7 +426,7 @@ export function Stage(props: StageProps): ReactNode {
 			{view ? (
 				<div className="ev-stage__overlay">
 					{highlight ? <Highlight view={view} target={highlight} mirrorAxis={mirrorAxis} focusKey={focusKey} /> : null}
-					{(props.markers ?? []).map((placed) => (
+					{drawn.map((placed) => (
 						<PlacedPin key={placed.marker.id} placed={placed} view={view} mirrorAxis={mirrorAxis} />
 					))}
 					{draft ? <Draft view={view} pick={draft} mirrorAxis={mirrorAxis} /> : null}
@@ -405,6 +443,9 @@ export function Stage(props: StageProps): ReactNode {
 			) : null}
 
 			<div className="ev-stage__controls" onPointerDown={(event) => event.stopPropagation()}>
+				{props.overlays && markerCount > 0 ? (
+					<OverlayMenu scope={props.overlays} markers={markers} drawn={drawn.length} settings={overlays} onChange={changeOverlays} onToggleAll={toggleAllOverlays} />
+				) : null}
 				<Button onClick={() => zoomBy(1 / KEY_ZOOM)} aria-label="Zoom out" title="Zoom out (−)">
 					−
 				</Button>

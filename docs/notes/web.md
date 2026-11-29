@@ -508,3 +508,26 @@ content). Items already waived show "accepted by the owner (D-nnnn)". Items are 
 (`library:footprints/…/<name>.kicad_mod`). Styles `.waiver*` in `app.css` wrap long names (no sideways scroll on
 a phone; the textarea and buttons use the existing 44 px / 16 px touch sizes). The top bar's library badge title
 lists the waivers. Not added to the mock backend (`src/mock/backend.ts`); not checked in a headless browser.
+
+## Overlay toggles on the drawings (2026-11-29)
+
+Owner request: hide comments / ERC / DRC pins that cover the drawing. Built entirely in `@eisler/viewers` (see
+`docs/notes/viewers.md`, "Overlay toggles"); **no server change**. The Artifacts screen already passes every
+note as a `Marker` with its `kind` and `severity`. One web fix was needed: check-issue note ids were
+`<checkId>/<index>`, which collide when the same check runs in several stages (the live project's ERC is stored
+under both `schematic` and `placement`), giving duplicate React keys (a stale "Not placed" list) and pins that
+could not be told apart. They are now `<stageKey>/<checkId>/<index>` (`notesFor` in `screens/Artifacts.tsx`).
+The same issue reported by two stages still appears twice (two pins at one spot); deduplicating is left to the
+integrator.
+
+- What the owner sees: `Overlays <n drawn>` + `▾` at the left of the zoom controls on schematic and board views.
+  The button hides or shows every pin (key `H`); the menu has Comments / ERC or DRC / Findings with counts and
+  "errors only". Remembered per schematic vs board in `localStorage`, across artifacts and reloads.
+- The "Comments and findings" list beside the viewer is untouched and still opens each item. Opening one (the
+  `?anchor=` deep link plus `focusToken`) draws that item's pin even when its class is hidden, until the next
+  toggle or focus. A comment placed while comments are hidden shows its new pin.
+- Verified on a read-only copy of the live `drone-usb-pd-source` (scratch server script in
+  `packages/web/.tmp/serve-live.ts`, real `@eisler/server` on port 8097 with a stub controller; copy and script
+  deleted afterwards) with `dev/check-app.mjs --device desktop` and `--device phone`: board 278 DRC pins → 0 →
+  278, DRC-off survives a reload; schematic sheet usb-pd-control 4 ERC pins hide/show, survive a reload, a deep
+  link to one issue shows exactly that pin while hidden; placing a comment with everything hidden shows 1 pin.

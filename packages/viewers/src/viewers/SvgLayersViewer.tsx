@@ -3,6 +3,7 @@ import { useFocusRequest } from "../shared/focus.js";
 import { useDrawingScale } from "../shared/frame.js";
 import { fetchText, useLoaded } from "../shared/load.js";
 import { MarkerList, numberMarkers } from "../shared/markers.js";
+import { markersAt } from "../shared/overlays.js";
 import { anchorTarget, isPositioned, pickToAnchor, placeMarkers } from "../shared/placement.js";
 import { fetchSvgFrame, measureSvgContent } from "../shared/svg.js";
 import { Button, CommentOnArtifact, cx, ErrorMessage, Frame, Loading, Notice, Spacer, ToolbarTitle } from "../shared/ui.js";
@@ -213,7 +214,7 @@ export function SvgLayersViewer(props: ViewerProps): ReactNode {
 	const activeLayer = state.active && state.layers[state.active]?.visible ? state.active : visible[0]?.id;
 
 	const focus: StageFocus | undefined =
-		isPositioned(props.focus) && scale !== undefined ? { key: focusKey, target: anchorTarget(props.focus, scale) } : undefined;
+		isPositioned(props.focus) && scale !== undefined ? { key: focusKey, target: anchorTarget(props.focus, scale), reveal: markersAt(numbered, props.focus) } : undefined;
 	const onPick =
 		props.onAnchor && scale !== undefined
 			? (pick: Parameters<typeof pickToAnchor>[0]) => props.onAnchor?.(pickToAnchor(pick, scale, activeLayer ? { layer: activeLayer } : {}))
@@ -273,6 +274,7 @@ export function SvgLayersViewer(props: ViewerProps): ReactNode {
 				surface="board"
 				markers={placement.placed}
 				focus={focus}
+				overlays="board"
 				onPick={onPick}
 			>
 				{[...layers].reverse().map((layer) => {

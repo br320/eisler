@@ -7,7 +7,7 @@ import type { Anchor, ArtifactEntry, ViewDescriptor } from "@eisler/contracts";
 import { analysisRuns, analysisSummary, checkResult } from "../fixtures/records.js";
 import { renderBoard } from "../src/gerber/render.js";
 import { layerRole, parseX2Attributes } from "../src/gerber/x2.js";
-import { anchorLabel, ArtifactViewer, CheckResultView, SvgLayersViewer, SvgPagesViewer } from "../src/index.js";
+import { anchorLabel, ArtifactViewer, CheckResultView, SvgLayersViewer, SvgPagesViewer, type Marker } from "../src/index.js";
 import { renderMarkdown } from "../src/text/markdown.js";
 import { isDoubleTap, pinchStep, toUser } from "../src/stage/view.js";
 
@@ -234,6 +234,50 @@ describe("SvgPagesViewer comment mode", () => {
 			rerender(<SvgPagesViewer entry={entry} view={view} markers={[marker]} focus={focusOn()} />);
 			await waitFor(() => expect(pinLeft(stage)).toBe("400px"));
 		});
+	});
+
+	it("hides overlay classes, remembers the choice, and still shows a focused marker and a new comment", async () => {
+		const view: ViewDescriptor = { kind: "svg-pages", unitsPerMm: 1, pages: [{ id: "power", title: "Power", url: "/power.svg" }] };
+		const check = { id: "c1", kind: "check" as const, severity: "warning", label: "Off grid", anchor: { kind: "point" as const, x: 60, y: 40, sheet: "power" } };
+		const comment = { id: "f1", kind: "feedback" as const, label: "Move this", anchor: { kind: "point" as const, x: 20, y: 20, sheet: "power" } };
+		const pin = (stage: HTMLElement, id: string) => stage.querySelector(`[data-marker="${id}"]`);
+		const show = (markers: Marker[], extra: { focus?: Anchor; focusToken?: number } = {}) => (
+			<SvgPagesViewer entry={entry} view={view} markers={markers} onAnchor={() => {}} {...extra} />
+		);
+		const { rerender, unmount } = render(show([check, comment]));
+		const stage = await screen.findByTestId("stage");
+		await waitFor(() => expect(pin(stage, "c1")).not.toBeNull());
+
+		fireEvent.click(screen.getByTestId("overlays-menu"));
+		fireEvent.click(screen.getByLabelText(/^ERC\s*\d+$/));
+		expect(pin(stage, "c1")).toBeNull();
+		expect(pin(stage, "f1")).not.toBeNull();
+		fireEvent.keyDown(stage, { key: "h" });
+		expect(pin(stage, "f1")).toBeNull();
+
+		// Opening the check from a list shows that one marker; the next toggle hides it again.
+		rerender(show([check, comment], { focus: { sheet: "power", y: 40, x: 60, kind: "point" }, focusToken: 1 }));
+		await waitFor(() => expect(pin(stage, "c1")).not.toBeNull());
+		expect(pin(stage, "f1")).toBeNull();
+
+		// A comment placed with comments hidden appears once the host adds it.
+		fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+		fireEvent.pointerDown(stage, { clientX: 200, clientY: 200, button: 0, pointerId: 1 });
+		fireEvent.pointerUp(stage, { clientX: 200, clientY: 200, button: 0, pointerId: 1 });
+		const added = { ...comment, id: "f2" };
+		rerender(show([check, comment, added], { focus: { sheet: "power", y: 40, x: 60, kind: "point" }, focusToken: 1 }));
+		await waitFor(() => expect(pin(stage, "f2")).not.toBeNull());
+
+		// Showing everything again ends the temporary reveals; ERC stays off as chosen.
+		fireEvent.click(screen.getByTestId("overlays-toggle"));
+		expect([pin(stage, "c1"), pin(stage, "f1"), pin(stage, "f2")].map(Boolean)).toEqual([false, true, true]);
+
+		// The choice outlives the viewer: a new one (another artifact, a reload) starts from it.
+		unmount();
+		render(show([check, comment]));
+		const again = await screen.findByTestId("stage");
+		await waitFor(() => expect(pin(again, "f1")).not.toBeNull());
+		expect(pin(again, "c1")).toBeNull();
 	});
 
 	it("toggles comment mode with C in either case", async () => {

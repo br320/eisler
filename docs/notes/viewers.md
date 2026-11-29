@@ -124,6 +124,35 @@ targets (`anchorTarget`), and the stage uses it for the mm read-out under the cu
   calls in one event handler are batched and the viewer never sees the gap — use the token.
 - Colours: feedback = accent; `error`/`blocker`/`major` = red; `warning`/`minor` = amber; anything else = neutral.
 
+### Overlay toggles (2026-11-29)
+
+The owner can hide the pins drawn over a schematic or board. Files: `shared/overlays.ts` (settings, storage,
+filter, counts; pure), `stage/OverlayMenu.tsx` (the control), `Stage` props `overlays` and `StageFocus.reveal`.
+
+- Where: at the left end of the stage's zoom controls (bottom right), on `SvgPagesViewer` (`overlays="schematic"`)
+  and `SvgLayersViewer` (`overlays="board"`). Footprints use the board scope, symbols the schematic scope. Gerber,
+  PDF, model and text viewers draw no pins, so they have none. The control is absent when nothing is placed.
+  Below 560 px wide the group floats as its own box just above the zoom controls (one row would overflow a
+  phone); its buttons and menu rows are 44 px under `pointer: coarse`.
+- `Overlays <n>` (toggle, `aria-pressed` = shown) hides or shows every pin at once; key `H` does the same. `▾`
+  opens a menu: "All markers", then one checkbox per class present with its count — Comments (`feedback`), ERC
+  (schematic) / DRC (board) (`check`), Findings (`finding`) — and "ERC/DRC errors only" when some check issues are
+  not errors (`error`/`blocker`/`major`/`critical`). Ticking a class also lifts "hide all". Counts are the pins
+  *placed on this view*; markers listed in the side strip are never hidden (they are already off the drawing).
+  The menu closes on Escape or a press outside it.
+- Persisted per scope in `localStorage["eisler.viewers.overlays:schematic" | ":board"]` as
+  `{ shown, classes: { feedback, finding, check }, errorsOnly }`, read and written in try/catch (blocked storage →
+  defaults, all shown). So the choice carries across artifacts, sheets and reloads.
+- Hidden is not lost. A focus request reveals the markers whose anchor equals the focus anchor (`markersAt`,
+  compared with sorted keys because the host may rebuild the anchor from a URL), via `StageFocus.reveal`. A
+  comment the user places is revealed too: on a pick the stage records the marker ids present, and the first new
+  `feedback` marker that arrives after it is shown. Reveals end at the next focus request, when the focus is
+  withdrawn, or when the user touches any overlay toggle. The focus ring and the comment draft are never hidden.
+- Seen while verifying, not fixed (pre-existing): on a 390-px phone the schematic's sheet tabs (`.ev-tabs`, six
+  sheets) overlap each other instead of scrolling.
+- Not done: no per-severity filter beyond errors-only; no filter by check id (all 278 DRC warnings of a board are
+  one class).
+
 ## Theming (CSS variables supplied by the host)
 
 All defaults are declared with zero specificity (`:where(:root)`), so the host overrides any variable with an

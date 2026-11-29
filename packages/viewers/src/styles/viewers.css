@@ -870,6 +870,79 @@ button.ev-marker-list__row:hover {
 	text-align: center;
 }
 
+/* Overlay toggles: "hide all" plus a menu of classes, at the left end of the zoom controls. */
+.ev-overlays {
+	position: relative;
+	display: flex;
+	align-items: center;
+	padding-right: var(--ev-space-1);
+	border-right: 1px solid var(--ev-border);
+}
+
+.ev-overlays .ev-count {
+	margin-left: 0;
+}
+
+.ev-overlays__menu {
+	position: absolute;
+	right: 0;
+	bottom: calc(100% + var(--ev-space-2));
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	min-width: 200px;
+	padding: var(--ev-space-1);
+	border: 1px solid var(--ev-border);
+	border-radius: var(--ev-radius);
+	background: var(--ev-surface);
+	box-shadow: var(--ev-shadow);
+}
+
+.ev-overlays__row {
+	display: flex;
+	align-items: center;
+	gap: var(--ev-space-2);
+	min-height: var(--ev-control);
+	padding: 0 var(--ev-space-2);
+	border-radius: var(--ev-radius-sm);
+	font-size: var(--ev-text-sm);
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.ev-overlays__row:hover {
+	background: var(--ev-surface-sunken);
+}
+
+.ev-overlays__row--strong {
+	margin-bottom: var(--ev-space-1);
+	border-bottom: 1px solid var(--ev-border);
+	border-radius: 0;
+	font-weight: 600;
+}
+
+.ev-overlays__row--dimmed .ev-overlays__label {
+	color: var(--ev-text-muted);
+}
+
+.ev-overlays__label {
+	flex: 1;
+}
+
+/* A phone has no room for both groups in one row: the overlay group floats as its own box above the zoom controls. */
+@media (max-width: 560px) {
+	.ev-overlays {
+		position: absolute;
+		right: -1px;
+		bottom: calc(100% + var(--ev-space-2));
+		padding: var(--ev-space-1);
+		border: 1px solid var(--ev-border);
+		border-radius: var(--ev-radius);
+		background: var(--ev-surface);
+		box-shadow: var(--ev-shadow);
+	}
+}
+
 .ev-stage__readout {
 	bottom: var(--ev-space-3);
 	left: var(--ev-space-3);
@@ -1513,6 +1586,12 @@ button.ev-marker-list__row:hover {
 
 	.ev-stage__pin:hover {
 		transform: translate(-50%, -50%);
+	}
+
+	/* The .ev-hit box gives the checkbox its 44 px; the row needs no left padding of its own. */
+	.ev-overlays__row {
+		min-height: 44px;
+		padding: 0 var(--ev-space-3) 0 0;
 	}
 
 	.ev-layer-row .ev-range {
