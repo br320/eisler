@@ -29,3 +29,36 @@ rounds than others.
 - **Possible change:** per-stage limits in `eisler.config.json` (with the current values as defaults), editable in
   the UI, applied to stages that have not started yet. Look at each stage's iteration counts from this run
   (`metrics/stages.jsonl`) before choosing new defaults.
+
+## Schematic layout needs real design standards, checked visually by critics (2026-11-28)
+
+The owner wants proper standards for schematic layout: good visual layout and flow, verified by the critics.
+
+- **Today:**
+  - The only layout guidance is a few lines in `packages/knowledge/content/iec/conventions.md`: signal flow left to
+    right, supplies up and ground down, one function per sheet region, text not overlapping graphics or wires.
+  - The schematic brief adds "Draw in signal-flow order".
+  - There is no schematic layout checklist: `packages/knowledge/content/checklists/` covers library symbols,
+    footprints and 3D models only.
+  - The blind critic's role prompt tells it to look at renders, but nothing defines what a good sheet looks like, so
+    a critic has nothing to judge layout against.
+  - Tool limits that affect layout (`docs/notes/kicad-sch.md`): reference and value text positions are computed and
+    cannot be moved by the agent, overlap warnings are estimates, and moving a symbol drags wire ends without
+    re-routing.
+- **Possible change:**
+  - A written schematic layout standard in the knowledge base, covering:
+    - sheet structure and what goes on the root sheet;
+    - signal and power flow direction;
+    - grouping of a functional block with its support parts (decoupling beside its pin, feedback network beside its
+      IC);
+    - spacing and alignment to grid;
+    - wire routing (no crossings where a label reads better, no wires through symbols);
+    - label and net-name placement;
+    - text that never overlaps;
+    - sheet size and fill;
+    - title block.
+  - A schematic layout checklist that both critics must answer item by item, from rendered images of every sheet.
+  - Tooling the agent needs to meet it: movable reference/value text, real overlap detection from the rendered sheet,
+    wire re-routing on move.
+- **After the run:** look at the finished sheets and the critics' reviews of the schematic stage to see what they
+  caught and what they let through.
