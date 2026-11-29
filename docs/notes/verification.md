@@ -291,3 +291,57 @@ replay of it finds the new record). Without this the caller was told "pass" whil
   fresh `library-verifier` conversation that calls `verification_dossier`, `datasheet_read` and
   `verification_submit`; every record promoted, and `verification.status` passed at schematic, placement and
   release. The demo's verifier is scripted, so this proves the mechanics, not a verifier's judgement.
+
+## Board features and owner waivers (added 2026-11-29, fix/library-gate)
+
+Why: a live run (`drone-usb-pd-source`, placement) could not converge. Mounting holes and test pads have no
+manufacturer datasheet, so every datasheet item was refused ("no datasheet is named…", "no datasheet page is
+cited"); and the XT30 datasheet assigns no pin 1, so `pad-numbering`/`pin1-marking` can never be confirmed. A
+person's attestation needs `datasheet-verified` first, so it did not help, and nothing consumed `exclusion`.
+
+**Board features** (`src/assess.ts` `isBoardFeature`): a footprint, or a non-BOM non-power symbol, that **no part
+record uses** and that has **at most one distinct pad/pin number**, gets the item class `board-feature` (added to
+knowledge). The class is assigned here, not by kicad-lib lint, because it depends on the parts database.
+- The checklist leaves out `footprint.pad-numbering`, `footprint.thermal-pad`, `footprint.pin1-marking` and
+  `symbol.power-pins`, `symbol.unit-split`, `symbol.alternate-variants` (`exempt: ["board-feature"]`).
+- Rule (4) of `#judge`: for a board feature the record-level datasheet is optional; each `needsDatasheet` check
+  cites either a page of a stored drawing (validated as before) or a knowledge-base rule:
+  `{ document: "kb:design.connectors-mounting", locator: "rule 2", quote? }` — the section must exist, the
+  locator must be `rule N` with N in the section's `## Rules` list (`knowledge.sectionRule`), and a quote must be
+  in that rule. A check citing only the dossier is refused.
+- A `kb:` citation on any other item is refused ("stands in for a datasheet only on a board feature"): an item a
+  part uses still needs that part's datasheet. Lint and every other rule apply unchanged.
+- `verification_submit`: `document: "kb:<section>"` per check; under a record-level `datasheet` of
+  `kb:<section>`, a check with only `locator: "rule N"` cites that section. The dossier keeps the checklist labels
+  (`[needs a datasheet page]`, parsed by the demo's scripted verifier) and adds one paragraph for a board feature.
+
+**Owner waivers** (`src/waivers.ts`): an entry in the project's `decisions/log.jsonl` with `kind: "exclusion"`,
+`author.role: "human"`, `waives: { kind, name, contentHash }` and `key: waiverKey(waives)` (contracts
+`isOwnerWaiver`). Only the harness's `waiveLibraryItem` writes one (server route `POST /api/projects/:p/waivers`);
+`log_decision` refuses `waiver:` keys and cannot set `waives`, and an agent-authored entry with `waives` is ignored.
+- `v.statusReport(project)` adds `waivers` (absent when none, so older written reports compare equal): the waivers
+  of items in the report, below the minimum, whose **current** content hash is the waived one. Edit the item and
+  the waiver is no longer in effect. `writeStatusReport` writes it into `release/<rev>/status-report.json`.
+- `verification.status`: a waived item is a **warning** `owner-waiver` ("…; accepted by the owner for this design:
+  <reason> (D-nnnn)"), not an error. `data.belowMinimum` lists `{ kind, name, contentHash, status, waivedBy? }` for
+  the web UI.
+- Remedy text of `below-minimum-status` now says which path applies: a board feature → verify against the KB rule
+  (named in its description); a part's item → verify against its datasheet, and if the datasheet cannot settle a
+  point, stop calling `library_verify`, write what the owner must decide in the review package. It counts failed
+  verifications of the current content.
+
+```ts
+import { readWaivers, waiverFor, KNOWLEDGE_REF_PREFIX } from "@eisler/verification";
+const waivers = await readWaivers(project);            // Map "kind:name:hash" → OwnerWaiver
+waiverFor(report.waivers, item, status.contentHash);   // OwnerWaiver | undefined
+```
+
+Tests: two added (board feature verified against `kb:design.connectors-mounting` rule 2, a `kb:` citation refused
+on a part's footprint; waiver: agent entry ignored, human entry → warning + report, edit → error again).
+
+Known limits: a waiver cannot be withdrawn except by editing the item (a later decision superseding it is not
+read). The report package's "How proven are the library parts?" slide does not list waivers yet (see below).
+
+### Issues for other owners (board features / waivers)
+- report: `libraryStatusSlides` should list `StatusReport.waivers` as owner waivers (data is in the status report).
+- app: the demo's scripted verifier parses the dossier's checklist labels with a regex; keep the labels or update it.

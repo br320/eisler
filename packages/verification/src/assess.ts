@@ -172,6 +172,15 @@ async function ownDatasheet(parts: Parts, properties: Record<string, string>, kn
 	return existsSync(file) ? [{ document, sha256: await sha256File(file) }] : [];
 }
 
+/**
+ * True for a board feature: a mounting hole, test pad, fiducial or tooling hole. No part record uses it, so no
+ * manufacturer datasheet stands behind it, and it has at most one distinct pad or pin number, so it cannot stand in
+ * for a real package. A symbol must also be out of the BOM and not a power symbol.
+ */
+function isBoardFeature(users: readonly PartRecord[], numbers: readonly string[], classes: readonly ItemClass[]): boolean {
+	return users.length === 0 && new Set(numbers.filter((number) => number !== "")).size <= 1 && !classes.includes("power-symbol");
+}
+
 /** Loads an item and computes its facts, lint result, classes, checklist and pairings. Throws when the item does not exist. */
 export async function assess(parts: Parts, item: LibraryItemRef): Promise<Assessment> {
 	const file = parts.itemFile(item);
@@ -183,12 +192,14 @@ export async function assess(parts: Parts, item: LibraryItemRef): Promise<Assess
 	if (item.kind === "symbol") {
 		const symbol = await readSymbolFile(file);
 		const classes = symbolClasses(symbol);
+		if (classes.includes("non-bom-symbol") && isBoardFeature(users, symbol.pins.map((pin) => pin.number), classes)) classes.push("board-feature");
 		common.datasheets = [...common.datasheets, ...(await ownDatasheet(parts, symbol.properties, common.datasheets))];
 		return { ...common, facts: symbolFacts(symbol), lint: lintSymbol(symbol), classes, checklist: checklist("symbol", classes), pairings: await symbolPairings(parts, symbol, users), notes: [] };
 	}
 	if (item.kind === "footprint") {
 		const footprint = readFootprint(await readFile(file, "utf8"));
 		const classes = footprintClasses(footprint);
+		if (isBoardFeature(users, footprint.pads.map((pad) => pad.number), classes)) classes.push("board-feature");
 		common.datasheets = [...common.datasheets, ...(await ownDatasheet(parts, footprint.properties, common.datasheets))];
 		return {
 			...common,

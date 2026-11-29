@@ -497,3 +497,14 @@ The gate items' evidence is drawn on the page instead of listed as text and JSON
 - Limits: the budget extras above are this concept stage's own keys, not contract fields; another project's
   extras are not drawn (the contract's three are). The `capability` object on G-01 is still shown as text by
   `ItemDetails`. The SVG charts follow the OS colour scheme, not the app's theme switch (as in the analysis viewer).
+
+## Accept a library item for this design (added 2026-11-29)
+
+`src/waivers.tsx` `WaiverPanel`: on the Checks and reviews screen, under a failing `verification.status` in the
+newest round of each stage, every below-minimum item has an "Accept for this design" button that opens a reason
+field and your name (`useOwnerName`), then `api.waiveItem` → `POST /api/projects/:p/waivers` with the content hash
+from `result.data.belowMinimum` (results written before this change have none: the server then takes the current
+content). Items already waived show "accepted by the owner (D-nnnn)". Items are read from the issues' `at.path`
+(`library:footprints/…/<name>.kicad_mod`). Styles `.waiver*` in `app.css` wrap long names (no sideways scroll on
+a phone; the textarea and buttons use the existing 44 px / 16 px touch sizes). The top bar's library badge title
+lists the waivers. Not added to the mock backend (`src/mock/backend.ts`); not checked in a headless browser.

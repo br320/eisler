@@ -1912,6 +1912,32 @@ a.ev-marker-list__row:hover {
 	font-size: var(--ev-text-md);
 }
 
+.waiver {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-space-2);
+	padding: var(--ev-space-2) 0;
+}
+
+.waiver + .waiver {
+	border-top: 1px solid var(--ev-border);
+}
+
+.waiver__head {
+	flex-wrap: wrap;
+	justify-content: space-between;
+}
+
+.waiver__head .ev-ref,
+.waiver__message {
+	overflow-wrap: anywhere;
+	min-width: 0;
+}
+
+.waiver__message {
+	margin: 0;
+}
+
 .check-fold > .ev-card {
 	padding: var(--ev-space-2) 0 var(--ev-space-3) var(--ev-space-4);
 }

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import type { ArtifactRef, CheckResult, CriticKind, FindingResponse, Review, ReviewsResponse } from "@eisler/contracts";
 import { BLOCKING_SEVERITIES } from "@eisler/contracts";
 import { CheckResultView, ReviewView } from "@eisler/viewers";
@@ -6,6 +6,7 @@ import { api } from "../api.js";
 import { artifactLink } from "../links.js";
 import { navigate } from "../router.js";
 import { useProjectLive } from "../store.js";
+import { WaiverPanel } from "../waivers.js";
 import { Async, Badge, CHECK_STATUS, Empty, PageHeader, StatusBadge, VERDICT_STATUS, look, useAsync } from "../ui.js";
 
 interface Round {
@@ -84,7 +85,7 @@ function ReviewColumn({ review, responses, onOpen }: { review: Review | undefine
 	);
 }
 
-function RoundView({ slug, round, responses }: { slug: string; round: Round; responses: ReviewsResponse["responses"] }): ReactNode {
+function RoundView({ slug, round, responses, latest }: { slug: string; round: Round; responses: ReviewsResponse["responses"]; latest: boolean }): ReactNode {
 	const open = (at: ArtifactRef): void => navigate(artifactLink(slug, at));
 	const failing = round.checks.filter((check) => check.status !== "pass");
 	const passing = round.checks.filter((check) => check.status === "pass");
@@ -94,7 +95,10 @@ function RoundView({ slug, round, responses }: { slug: string; round: Round; res
 				<div className="round__checks">
 					<h4 className="ev-label">Deterministic checks (run before any critic)</h4>
 					{failing.map((check) => (
-						<CheckResultView key={check.checkId} result={check} onOpenIssue={open} />
+						<Fragment key={check.checkId}>
+							<CheckResultView result={check} onOpenIssue={open} />
+							{latest ? <WaiverPanel slug={slug} result={check} /> : null}
+						</Fragment>
 					))}
 					{passing.map((check) => (
 						<details key={check.checkId} className="check-fold">
@@ -162,7 +166,7 @@ export default function Reviews({ slug }: { slug: string }): ReactNode {
 							{stage.rounds.map((round, index) => (
 								<details key={round.iteration} className="fold" open={index === 0}>
 									<summary className="fold__summary">{roundSummary(round)}</summary>
-									<RoundView slug={slug} round={round} responses={reviews.responses} />
+									<RoundView slug={slug} round={round} responses={reviews.responses} latest={index === 0} />
 								</details>
 							))}
 						</section>

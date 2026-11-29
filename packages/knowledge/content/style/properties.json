@@ -9,7 +9,8 @@
   "$classes": {
     "power-symbol": "A symbol with a `(power)` list, with or without an argument (KiCad 10 writes `(power global)`); its Reference starts with `#` (`#PWR`, `#FLG`).",
     "non-bom-symbol": "A symbol with `(in_bom no)`: it stands for no purchasable part.",
-    "mechanical-footprint": "A footprint whose attributes include `exclude_from_bom` or `board_only`: mounting hole, fiducial, logo, board feature."
+    "mechanical-footprint": "A footprint whose attributes include `exclude_from_bom` or `board_only`: mounting hole, fiducial, logo, board feature.",
+    "board-feature": "A footprint, or a symbol with `(in_bom no)` that is not a power symbol, that no part record uses and that carries at most one distinct pad or pin number: mounting hole, test pad, fiducial, tooling hole. Assigned by verification from the parts database, not by lint. Its checklist items that need a datasheet are answered from the knowledge-base rule it was built from (`kb:<section>`, rule N) or a stored drawing (a fastener datasheet); items that make no sense for it are left out."
   },
   "symbol.pin.position": "x and y of every pin's connection point",
   "symbol.pin.length": "length of every pin",

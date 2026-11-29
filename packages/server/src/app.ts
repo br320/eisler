@@ -413,6 +413,25 @@ export function createApp(options: ServerOptions, version: string): EislerApp {
 		return json(c, await library.statusReport(paths));
 	});
 
+	// The owner accepts one below-minimum library item, at its current content, for this design.
+	app.post("/api/projects/:project/waivers", async (c) => {
+		const { paths } = await project(c);
+		const request = validate.waiveRequest(await body(c));
+		if (controller.waiveLibraryItem === undefined) throw conflict("This server's harness cannot record waivers");
+		const item = await library.getItem({ kind: request.kind, name: request.name });
+		if (!item) throw notFound(`No ${request.kind} "${request.name}" in the library`);
+		const { contentHash } = item.status;
+		if (request.contentHash !== undefined && request.contentHash !== contentHash) {
+			throw conflict(`${request.kind} ${request.name} has changed since you looked at it (content ${request.contentHash.slice(0, 12)}…, now ${contentHash.slice(0, 12)}…); reload and decide on the current content`);
+		}
+		try {
+			const entry = await controller.waiveLibraryItem(paths.slug, { target: { kind: request.kind, name: request.name, contentHash }, reason: request.reason, ...(request.decidedBy === undefined ? {} : { decidedBy: request.decidedBy }) });
+			return json(c, entry satisfies DecisionEntry, 201);
+		} catch (error) {
+			throw conflict(publicMessage(error));
+		}
+	});
+
 	app.get("/api/projects/:project/conversations/:conversation", async (c) => {
 		const { paths } = await project(c);
 		const integer = (name: string, value: string | undefined): number | undefined => {

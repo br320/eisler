@@ -90,6 +90,22 @@ export function section(id: string): KnowledgeSection | undefined {
 	return sections().find((candidate) => candidate.id === id);
 }
 
+/**
+ * Rule `number` of a guidance section's "## Rules" list, as written (continuation lines joined), or undefined
+ * when the section or the rule does not exist. This is what an internal reference `kb:<id>`, "rule N" cites.
+ */
+export function sectionRule(id: string, number: number): string | undefined {
+	const text = section(id)?.text;
+	if (text === undefined || !Number.isInteger(number) || number < 1) return undefined;
+	const rules = /^## Rules\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text)?.[1] ?? "";
+	const start = new RegExp(`^${number}\\.\\s+`, "m").exec(rules);
+	if (start === null) return undefined;
+	const [first = "", ...more] = rules.slice(start.index + start[0].length).split("\n");
+	const continuation = more.findIndex((line) => !/^\s+\S/.test(line));
+	const lines = [first, ...(continuation === -1 ? more : more.slice(0, continuation))];
+	return lines.join(" ").replace(/\s+/g, " ").trim();
+}
+
 function tokens(text: string): string[] {
 	return text.toLowerCase().match(/[\p{L}\p{N}]+(?:[.'-][\p{L}\p{N}]+)*/gu) ?? [];
 }

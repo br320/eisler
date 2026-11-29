@@ -1,6 +1,6 @@
 import type { ArtifactKind, ArtifactRef } from "./artifacts.js";
 import type { CheckStatus } from "./checks.js";
-import type { DecisionEntry } from "./decisions.js";
+import type { DecisionEntry, LibraryWaiverTarget } from "./decisions.js";
 import type { Feedback, NewFeedback } from "./feedback.js";
 import type { IsoTime } from "./json.js";
 import type { AgentRole, CriticKind, FindingSeverity, ReviewVerdict } from "./review.js";
@@ -288,6 +288,11 @@ export interface RunController {
 	decideGate(project: string, decision: GateDecision): Promise<{ readonly accepted: boolean; readonly reason?: string }>;
 	resolveEscalation(project: string, resolution: EscalationResolution): Promise<{ readonly accepted: boolean; readonly reason?: string }>;
 	submitFeedback(project: string, feedback: NewFeedback): Promise<Feedback>;
+	/**
+	 * Logs a person's waiver of one library item at one content hash for this design (a human `exclusion` decision
+	 * with `waives`). Idempotent per item and hash. Optional: a controller without it cannot take waivers.
+	 */
+	waiveLibraryItem?(project: string, waiver: { readonly target: LibraryWaiverTarget; readonly reason: string; readonly decidedBy?: string }): Promise<DecisionEntry>;
 	listStageMetrics(project: string): Promise<readonly StageMetrics[]>;
 	stageRequirements(): readonly StageRequirement[];
 	transcript(project: string, conversationId: number, options?: { readonly before?: number; readonly limit?: number }): Promise<readonly TranscriptItem[]>;

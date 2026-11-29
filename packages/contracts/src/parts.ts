@@ -213,6 +213,20 @@ export interface StatusReport {
 	readonly otherItems: readonly (LibraryItemStatus & { readonly outOfDate: boolean })[];
 	/** Number of items (parts' and other) per status. */
 	readonly counts: { readonly [S in ReleaseStatus]: number };
+	/** Items below the minimum status that the owner accepted for this design, for their current content. Absent when none. */
+	readonly waivers?: readonly OwnerWaiver[];
+}
+
+/** An owner's acceptance of one below-minimum library item for one design (a human `exclusion` decision). */
+export interface OwnerWaiver {
+	readonly kind: LibraryItemKind;
+	readonly name: string;
+	readonly contentHash: Sha256;
+	readonly reason: string;
+	/** `D-nnnn` in the project's decision log. */
+	readonly decisionId: string;
+	readonly decidedBy?: string;
+	readonly decidedAt: IsoTime;
 }
 
 /** One line of `library/changelog.jsonl`. */

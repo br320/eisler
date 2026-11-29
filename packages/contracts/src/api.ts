@@ -51,6 +51,8 @@ export const API_ROUTES = {
 	analyses: "GET /api/projects/:project/analyses",
 	analysisRuns: "GET /api/projects/:project/analyses/:analysis/runs",
 	statusReport: "GET /api/projects/:project/status-report",
+	/** {@link WaiveItemRequest} → 201 {@link DecisionEntry}: the owner accepts a below-minimum library item for this design. */
+	waiveItem: "POST /api/projects/:project/waivers",
 	transcript: "GET /api/projects/:project/conversations/:conversation",
 	stages: "GET /api/stages",
 	listParts: "GET /api/library/parts",
@@ -177,6 +179,15 @@ export interface AttestItemRequest {
 	readonly project?: string;
 	readonly boardRevision?: string;
 	readonly attestedBy: string;
+}
+export interface WaiveItemRequest {
+	readonly kind: LibraryItemKind;
+	readonly name: string;
+	/** The content the owner looked at; refused (409) when the item has changed since. Default: its current content. */
+	readonly contentHash?: string;
+	/** Why the design may use it, e.g. "XT30 pin polarity to be settled from a sample". Required. */
+	readonly reason: string;
+	readonly decidedBy?: string;
 }
 export interface AttestItemParams {
 	readonly kind: LibraryItemKind;

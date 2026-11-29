@@ -5,5 +5,6 @@ export { deriveStatus } from "./records.js";
 export type { StoredRecord, StoredVerificationRecord } from "./records.js";
 export { sameReport, statusReportFile } from "./report.js";
 export { createToolPackage, describeDossier, verifierBrief } from "./tools.js";
-export { NO_DATASHEET, createVerification } from "./verification.js";
+export { KNOWLEDGE_REF_PREFIX, NO_DATASHEET, createVerification } from "./verification.js";
+export { readWaivers, waiverFor } from "./waivers.js";
 export type { Dossier, SubmitVerificationInput, SubmitVerificationResult, Verification, VerificationOptions } from "./verification.js";

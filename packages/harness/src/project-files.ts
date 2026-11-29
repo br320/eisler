@@ -171,6 +171,7 @@ export interface NewDecision {
 	readonly alternatives?: DecisionEntry["alternatives"];
 	readonly evidence?: DecisionEntry["evidence"];
 	readonly supersedes?: string;
+	readonly waives?: DecisionEntry["waives"];
 	readonly author: AgentIdentity;
 }
 

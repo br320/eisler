@@ -5,6 +5,7 @@ import { defineTool } from "@earendil-works/pi-durable";
 import type { ToolExecutionApi, ToolExecutionResult, ToolRegistration } from "@earendil-works/pi-durable";
 import { arr, int, num, obj, oneOf, opt, str, unknown } from "@earendil-works/pi-schema";
 import type { AgentRole, DecisionEntry, Finding, Review, StageId } from "@eisler/contracts";
+import { WAIVER_KEY_PREFIX } from "@eisler/contracts";
 import { resolveInside, writeFileAtomic, writeJson } from "@eisler/store";
 import { loadToolImage } from "./adapter.js";
 import { runStageChecks, stageCheckIds } from "./checks.js";
@@ -258,7 +259,7 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 		{
 			name: "log_decision",
 			description:
-				"Record a design decision in decisions/log.jsonl and get its id (D-nnnn). `key` is your own stable name for it: logging the same key again returns the first entry. Kinds: decision, assumption, exclusion (a waived check issue), deviation (a finding you do not follow).",
+				"Record a design decision in decisions/log.jsonl and get its id (D-nnnn). `key` is your own stable name for it: logging the same key again returns the first entry. Kinds: decision, assumption, exclusion (a waived check issue), deviation (a finding you do not follow). An exclusion you log does not accept a library item below the minimum release status: only the owner can, from the web UI, so write what the owner must decide in your review package instead.",
 			parameters: obj({
 				key: str({ minLength: 1 }),
 				kind: opt(oneOf(["decision", "assumption", "exclusion", "deviation"])),
@@ -273,6 +274,7 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 			write: true,
 		},
 		async (args, agent, api) => {
+			if (args.key.startsWith(WAIVER_KEY_PREFIX)) return text(`log_decision refused: keys starting "${WAIVER_KEY_PREFIX}" are the owner's library waivers, which only a person can give (web UI, Checks page). Write what the owner must decide in your review package.`, true);
 			const { entry, created } = await logDecision(
 				project.project,
 				{

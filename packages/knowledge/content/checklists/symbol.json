@@ -46,7 +46,8 @@
     "how": "List every pin the datasheet calls a supply, ground or thermal pad and confirm each is in the pin table as power_in / power_out (or passive where the datasheet says the pad is not connected).",
     "needsDatasheet": true,
     "exempt": [
-      "power-symbol"
+      "power-symbol",
+      "board-feature"
     ]
   },
   {
@@ -56,7 +57,8 @@
     "how": "Compare units with the datasheet's functional block diagram; check the pin table for duplicates across units.",
     "needsDatasheet": true,
     "exempt": [
-      "power-symbol"
+      "power-symbol",
+      "board-feature"
     ]
   },
   {
@@ -66,7 +68,8 @@
     "how": "Read the footnotes of the pin table and the device comparison table for variant-specific pins.",
     "needsDatasheet": true,
     "exempt": [
-      "power-symbol"
+      "power-symbol",
+      "board-feature"
     ]
   },
   {

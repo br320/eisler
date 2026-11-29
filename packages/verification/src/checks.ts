@@ -2,11 +2,13 @@ import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { countIssues, statusRank } from "@eisler/contracts";
-import type { CheckContext, CheckDefinition, CheckIssue, CheckResult, CheckStatus, JsonValue, LibraryItemKind, ProjectPaths, ReleaseManifest, StatusReport } from "@eisler/contracts";
+import type { CheckContext, CheckDefinition, CheckIssue, CheckResult, CheckStatus, JsonValue, LibraryItemKind, LibraryItemRef, ProjectPaths, ReleaseManifest, StatusReport } from "@eisler/contracts";
 import { pinPadAgreement, readFootprint, readSymbolFile } from "@eisler/kicad-lib";
 import type { Parts } from "@eisler/parts";
 import { readJson } from "@eisler/store";
+import { assess } from "./assess.js";
 import { reportItems, sameReport } from "./report.js";
+import { waiverFor } from "./waivers.js";
 import type { Verification } from "./verification.js";
 
 const LOCK_PATH = "kicad/lib/lock.json";
@@ -65,7 +67,7 @@ async function releaseReportIssues(project: ProjectPaths, fresh: StatusReport): 
 	return [];
 }
 
-async function statusIssues(v: Verification, context: CheckContext): Promise<{ issues: CheckIssue[]; report?: StatusReport }> {
+async function statusIssues(v: Verification, context: CheckContext): Promise<{ issues: CheckIssue[]; report?: StatusReport; belowMinimum?: BelowMinimum[] }> {
 	if (!existsSync(context.project.kicadLibLock)) return { issues: [error("missing-lock", `${LOCK_PATH} does not exist: the design has no library snapshot to report on; run library_sync`, LOCK_PATH)] };
 	const report = await v.statusReport(context.project);
 	const kinds = kindsForStage(context.stageKey);
@@ -78,15 +80,53 @@ async function statusIssues(v: Verification, context: CheckContext): Promise<{ i
 	for (const other of report.otherItems) {
 		if (other.outOfDate) issues.push(error("snapshot-out-of-date", `${other.kind} ${other.name}: the project snapshot differs from the library's current content; run library_sync`, LOCK_PATH));
 	}
+	const belowMinimum: BelowMinimum[] = [];
 	for (const entry of reportItems(report)) {
 		const { status } = entry;
 		if (!kinds.includes(status.kind) || statusRank(status.status) >= statusRank(v.minimumStatus)) continue;
 		const users = entry.ipns.length > 0 ? ` (used by ${entry.ipns.join(", ")})` : "";
-		const remedy = v.minimumStatus === "datasheet-verified" ? "have it verified with library_verify" : `it needs a person's attestation to reach ${v.minimumStatus}`;
-		issues.push(error("below-minimum-status", `${status.kind} ${status.name} is ${status.status}, below the required ${v.minimumStatus}${users}; ${remedy}`, `library:${libraryPath(status.kind, status.name)}`));
+		const path = `library:${libraryPath(status.kind, status.name)}`;
+		const below = `${status.kind} ${status.name} is ${status.status}, below the required ${v.minimumStatus}${users}`;
+		const waiver = waiverFor(report.waivers, status, status.contentHash);
+		belowMinimum.push({ kind: status.kind, name: status.name, contentHash: status.contentHash, status: status.status, ...(waiver ? { waivedBy: waiver.decisionId } : {}) });
+		if (waiver) {
+			issues.push({ code: "owner-waiver", severity: "warning", message: `${below}; accepted by the owner for this design: ${waiver.reason} (${waiver.decisionId})`, at: { path } });
+			continue;
+		}
+		issues.push(error("below-minimum-status", `${below}; ${await remedy(v, status)}`, path));
 	}
 	if (context.stageKey.split(":")[0] === "release") issues.push(...(await releaseReportIssues(context.project, report)));
-	return { issues, report };
+	return { issues, report, belowMinimum };
+}
+
+/** An item the check found below the minimum status: what the web UI needs to offer the owner's waiver. */
+interface BelowMinimum {
+	kind: LibraryItemKind;
+	name: string;
+	contentHash: string;
+	status: string;
+	/** The owner's waiver decision that accepts it, when there is one. */
+	waivedBy?: string;
+}
+
+const OWNER_PATH =
+	"If the datasheet cannot settle a checklist item (it is silent on it, e.g. assigns no pin 1 or polarity), do not call library_verify again: write in your review package what the owner must decide and why; only the owner can accept the item for this design (web UI, Checks page)";
+
+/** Which path gets an item to the minimum: verification against a datasheet or a KB rule, or the owner's waiver. */
+async function remedy(v: Verification, item: LibraryItemRef): Promise<string> {
+	if (v.minimumStatus !== "datasheet-verified") return `it needs a person's attestation to reach ${v.minimumStatus}`;
+	let assessment: Awaited<ReturnType<typeof assess>>;
+	try {
+		assessment = await assess(v.parts, item);
+	} catch {
+		return "it is missing from the library: create it, then have it verified with library_verify";
+	}
+	const failed = (await v.evidence(item)).filter((record) => record.type === "verification" && record.contentHash === assessment.contentHash && record.verdict === "fail").length;
+	const tries = failed > 0 ? ` ${failed} verification(s) of this content failed; read their refusedBecause (library_status) and fix what they found before verifying again.` : "";
+	if (assessment.classes.includes("board-feature")) {
+		return `it is a board feature (no part uses it, no manufacturer datasheet): it is verified against the knowledge-base rule it was built from (e.g. design.connectors-mounting rule 2 for a mounting hole), cited by section and rule, plus any stored fastener drawing. Name that rule in the item's description and have it verified with library_verify.${tries}`;
+	}
+	return `have it verified against its datasheet with library_verify.${tries} ${OWNER_PATH}`;
 }
 
 function libraryPath(kind: LibraryItemKind, name: string): string {
@@ -104,14 +144,15 @@ export function createChecks(v: Verification): CheckDefinition[] {
 			id,
 			title,
 			description:
-				"Every library item the stage relies on (symbols in schematic; footprints and 3D models in placement; everything otherwise) is at or above the minimum release status, the project snapshot matches the library, each part's symbol pins have pads on its footprint, and in the release stage release/<revision>/status-report.json exists and is current.",
+				"Every library item the stage relies on (symbols in schematic; footprints and 3D models in placement; everything otherwise) is at or above the minimum release status, the project snapshot matches the library, each part's symbol pins have pads on its footprint, and in the release stage release/<revision>/status-report.json exists and is current. A board feature (no part uses it) is verified against the knowledge-base rule it was built from; an item the owner accepted for this design (a waiver bound to its content) is a warning, not an error.",
 			async run(context): Promise<CheckResult> {
 				const started = Date.now();
 				let issues: CheckIssue[];
 				let report: StatusReport | undefined;
+				let belowMinimum: BelowMinimum[] = [];
 				let couldNotRun = false;
 				try {
-					({ issues, report } = await statusIssues(v, context));
+					({ issues, report, belowMinimum = [] } = await statusIssues(v, context));
 				} catch (failure) {
 					if (context.signal.aborted) throw failure;
 					issues = [error("check-could-not-run", failure instanceof Error ? failure.message : String(failure))];
@@ -120,7 +161,8 @@ export function createChecks(v: Verification): CheckDefinition[] {
 				const counts = countIssues(issues);
 				const status: CheckStatus = couldNotRun ? "error" : counts.error > 0 ? "fail" : "pass";
 				const kinds = kindsForStage(context.stageKey).join(", ");
-				const summary = status === "pass" ? `every ${kinds} item is at least ${v.minimumStatus}${report ? ` (overall ${report.overall})` : ""}` : status === "fail" ? `${counts.error} problem(s): ${issues[0]?.message ?? ""}` : "the check could not run";
+				const waived = belowMinimum.filter((item) => item.waivedBy !== undefined).length;
+				const summary = status === "pass" ? `every ${kinds} item is at least ${v.minimumStatus}${waived > 0 ? ` or accepted by the owner for this design (${waived} waiver(s))` : ""}${report ? ` (overall ${report.overall})` : ""}` : status === "fail" ? `${counts.error} problem(s): ${(issues.find((issue) => issue.severity === "error") ?? issues[0])?.message ?? ""}` : "the check could not run";
 				return {
 					checkId: id,
 					stageKey: context.stageKey,
@@ -131,7 +173,7 @@ export function createChecks(v: Verification): CheckDefinition[] {
 					counts,
 					startedAt: new Date(started).toISOString(),
 					durationMs: Date.now() - started,
-					...(report ? { data: { overall: report.overall, counts: report.counts, minimumStatus: v.minimumStatus } as JsonValue } : {}),
+					...(report ? { data: { overall: report.overall, counts: report.counts, minimumStatus: v.minimumStatus, belowMinimum } as unknown as JsonValue } : {}),
 				};
 			},
 		},

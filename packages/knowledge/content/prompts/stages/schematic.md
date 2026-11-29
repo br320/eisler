@@ -40,11 +40,17 @@ Checks that must pass: `kicad.sch-loads`, `kicad.erc`, `parts.bom-match`, `parts
      `datasheet` naming the stored drawing (`datasheet_add` stores it; give the footprint's `options.datasheet`
      the same document so the verifier finds it), have symbol and footprint verified with `library_verify`,
      name them in `library_sync` (`extraSymbols`, `extraFootprints`), and place them with `sch_add_symbol`
-     using `symbol` instead of `ipn`.
+     using `symbol` instead of `ipn`. Name the knowledge-base rule it follows in its description.
 4. Wire the power tree first, then each block's core circuit from its datasheet application circuit, then
    interfaces between blocks, then protection, test points and mounting hardware.
 5. Name every net that matters; connect or explicitly mark every pin; give every supply pin its decoupling.
 6. Run ERC as you go, not only at the end. Fix causes; do not suppress.
+
+## Library items verifying again will not fix
+
+A board feature (no part, no datasheet) cites the knowledge-base rule it was built from. When a datasheet cannot
+settle a checklist item (no pin 1 assigned), fix the real errors, then stop calling `library_verify` for it and
+write in the review package what the owner must decide: only the owner can accept it for this design.
 
 ## Read first
 

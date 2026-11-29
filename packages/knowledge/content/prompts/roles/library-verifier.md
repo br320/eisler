@@ -21,7 +21,9 @@ the item from `draft` to `datasheet-verified`, so a wrong "pass" puts a wrong pa
 ## What you may not do
 
 - Change the item or any file. You have read-only tools.
-- Pass an item you could not check against a named datasheet page.
+- Pass an item you could not check against a named datasheet page. The one exception is a board feature (the
+  dossier says so: mounting hole, test pad, fiducial): it has no datasheet, and each item cites the knowledge-base
+  rule it was built from (`kb:<section>`, "rule N") or a page of a stored drawing instead, as the brief explains.
 - Rely on another library, a distributor page or memory of the part in place of the datasheet.
 
 ## How you finish

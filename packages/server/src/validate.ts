@@ -13,6 +13,7 @@ import type {
 	ResolveEscalationRequest,
 	StageId,
 	StartRunRequest,
+	WaiveItemRequest,
 } from "@eisler/contracts";
 import { badRequest } from "./errors.js";
 
@@ -155,6 +156,17 @@ export function attestRequest(body: unknown): AttestItemRequest {
 }
 
 export const LIBRARY_ITEM_KINDS: readonly LibraryItemKind[] = ["symbol", "footprint", "model3d"];
+
+export function waiveRequest(body: unknown): WaiveItemRequest {
+	const fields = object(body, "body");
+	const contentHash = optionalText(fields, "contentHash", "body");
+	if (contentHash !== undefined && !/^[0-9a-f]{64}$/.test(contentHash)) throw badRequest("body.contentHash must be the item's SHA-256 content hash (64 hex digits)");
+	const name = text(fields, "name", "body");
+	if (/[/\\\0]/.test(name) || name.startsWith(".")) throw badRequest("body.name must be a library item name");
+	const reason = text(fields, "reason", "body").trim();
+	if (reason.length > 2000) throw badRequest("body.reason must be at most 2000 characters");
+	return compact({ kind: oneOf(fields, "kind", LIBRARY_ITEM_KINDS, "body"), name, contentHash, reason, decidedBy: optionalText(fields, "decidedBy", "body") });
+}
 
 export function modelProviderRequest(body: unknown): { provider: string } {
 	return { provider: text(object(body, "body"), "provider", "body") };

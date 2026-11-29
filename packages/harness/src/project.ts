@@ -16,17 +16,19 @@ import {
 } from "@earendil-works/pi-durable";
 import type { AgentChange, Conversation, ConversationId, EntryRecord, LiveState, Observation, Storage, TaskId, ToolRegistration } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { libraryPaths } from "@eisler/contracts";
+import { isOwnerWaiver, libraryPaths, waiverKey } from "@eisler/contracts";
 import type {
 	AgentIdentity,
 	AgentLive,
 	AgentRole,
 	AnyAgentDelegate,
 	AnyEislerTool,
+	DecisionEntry,
 	Escalation,
 	EscalationResolution,
 	Feedback,
 	GateDecision,
+	LibraryWaiverTarget,
 	NewFeedback,
 	ProjectPaths,
 	RunEvent,
@@ -640,6 +642,37 @@ export class ProjectRuntime {
 	}
 
 	// ---- feedback --------------------------------------------------------------------------------------------
+
+	/**
+	 * A person accepts one library item, at one content hash, for this design although it is below the minimum
+	 * release status. Logged as a human `exclusion` with `waives`; `verification.status` then reports the item as
+	 * a warning. Idempotent: the key names item and hash. Only this path writes such an entry (`log_decision`
+	 * refuses waiver keys and has no `waives`).
+	 */
+	async waiveLibraryItem(waiver: { readonly target: LibraryWaiverTarget; readonly reason: string; readonly decidedBy?: string }): Promise<DecisionEntry> {
+		const { target } = waiver;
+		const reason = waiver.reason.trim();
+		if (reason === "") throw new Error(`a waiver of ${target.kind} ${target.name} needs a written reason`);
+		if (!/^[0-9a-f]{64}$/.test(target.contentHash)) throw new Error(`a waiver must name the item's content hash (64 hex digits); got "${target.contentHash}"`);
+		const waives: LibraryWaiverTarget = { kind: target.kind, name: target.name, contentHash: target.contentHash };
+		const { entry, created } = await logDecision(
+			this.#context.project,
+			{
+				key: waiverKey(waives),
+				kind: "exclusion",
+				stageKey: this.#latest.currentStage ?? "run",
+				title: `Owner accepts ${target.kind} ${target.name} for this design`,
+				decision: `${target.kind} ${target.name} (content ${target.contentHash.slice(0, 12)}…) may be used in this design below the minimum release status. Accepted by the owner for this design: ${reason}`,
+				rationale: reason,
+				waives,
+				author: { role: "human", ...(waiver.decidedBy === undefined || waiver.decidedBy.trim() === "" ? {} : { name: waiver.decidedBy.trim() }) },
+			},
+			this.#context.iso(),
+		);
+		if (!isOwnerWaiver(entry)) throw new Error(`decision ${entry.id} already uses the key ${entry.key} and is not an owner's waiver; nothing was waived`);
+		if (created) this.#context.emit({ type: "decision", entry });
+		return entry;
+	}
 
 	async submitFeedback(feedback: NewFeedback): Promise<Feedback> {
 		const { project, stages } = this.#context;

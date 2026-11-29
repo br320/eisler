@@ -169,7 +169,7 @@ function LibraryStatus({ slug, from }: { slug: string; from: number }): ReactNod
 	const state = useAsync(() => api.statusReport(slug), [slug, from]);
 	if (state.data) {
 		const worst = state.data.parts.filter((part) => statusRank(part.lowest) === statusRank(state.data!.overall)).length;
-		return <StatusBadge table={RELEASE_STATUS} status={state.data.overall} prefix="Library:" title={`Lowest release status of everything the design uses (${worst} part${worst === 1 ? "" : "s"} at this level)`} />;
+		return <StatusBadge table={RELEASE_STATUS} status={state.data.overall} prefix="Library:" title={`Lowest release status of everything the design uses (${worst} part${worst === 1 ? "" : "s"} at this level)${state.data.waivers?.length ? `; ${state.data.waivers.length} item(s) accepted by the owner for this design: ${state.data.waivers.map((waiver) => `${waiver.name} (${waiver.reason})`).join("; ")}` : ""}`} />;
 	}
 	if (state.error) return <span className="ev-muted" title={state.error instanceof Error ? state.error.message : undefined}>Library status unavailable</span>;
 	return null;

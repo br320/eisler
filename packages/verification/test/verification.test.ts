@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { libraryPaths, projectPaths, workspacePaths } from "@eisler/contracts";
+import { libraryPaths, projectPaths, waiverKey, workspacePaths } from "@eisler/contracts";
 import type { AgentDelegate, AgentIdentity, CheckResult, LibraryItemKind, LibraryItemRef, LibraryItemStatus, LibraryPaths, ProjectPaths, SourceRef, StatusReport, ToolContext, ToolResult, VerificationCheck } from "@eisler/contracts";
 import { buildPackageModel, footprintClasses, readFootprint, readSymbolFile, symbolClasses, writeFootprint, writeModel, writeSymbol } from "@eisler/kicad-lib";
 import type { FootprintOptions, FootprintSpec, SymbolSpec, SymbolSpecPin } from "@eisler/kicad-lib";
@@ -9,7 +9,7 @@ import { createKicadRunner } from "@eisler/kicad-runner";
 import { checklist } from "@eisler/knowledge";
 import { libraryService, openParts, syncProjectLibrary } from "@eisler/parts";
 import type { Parts } from "@eisler/parts";
-import { initProject, initWorkspace, openVersionStore, readJson, writeJson } from "@eisler/store";
+import { appendJsonl, initProject, initWorkspace, openVersionStore, readJson, writeJson } from "@eisler/store";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createChecks, createToolPackage, createVerification, deriveStatus, modelFit, sameReport } from "../src/index.js";
 import type { StoredRecord, StoredVerificationRecord, Verification } from "../src/index.js";
@@ -368,5 +368,55 @@ describe("verification (library under packages/verification/.tmp)", () => {
 		const step = readFileSync(parts.itemFile(item("model3d", SOIC[0].name)), "utf8");
 		expect(modelFit(readFileSync(parts.itemFile(item("model3d", R_0603[0].name)), "utf8"), "R", footprint)).toEqual([]);
 		expect(modelFit(step, "SOIC", footprint).join("\n")).toMatch(/reaches outside the body and pads/);
+	});
+	it("verifies a board feature against the knowledge-base rule it was built from, and only a board feature", async () => {
+		const hole = item("footprint", "MountingHole_3.2mm_M3_NPTH");
+		await writeFootprint(library, { kind: "mounting-hole", name: hole.name, drill: 3.2, plated: false, keepout: 6.5 }, { description: "M3 mounting hole, NPTH 3.2 mm (kb design.connectors-mounting rules 2 and 3)" });
+		await parts.recordChange({ action: "create", subject: "footprint:MountingHole", summary: "mounting hole", by: { role: "harness" } }, [parts.itemFile(hole)]);
+		const dossier = await v.dossier(hole, { renders: false });
+		expect(dossier.classes).toContain("board-feature");
+		expect(dossier.checklist.some((entry) => ["footprint.pad-numbering", "footprint.thermal-pad", "footprint.pin1-marking"].includes(entry.id))).toBe(false);
+
+		const citing = (ref: LibraryItemRef, cite: SourceRef, as = dossier.checklist): VerificationCheck[] =>
+			as.map((entry) => ({ id: entry.id, description: "", expected: "per the rule", observed: "the same", source: entry.needsDatasheet ? cite : { document: "dossier" }, pass: true }));
+		const rule = (locator: string, quote?: string): SourceRef => ({ document: "kb:design.connectors-mounting", locator, ...(quote ? { quote } : {}) });
+		const submit = (ref: LibraryItemRef, checks: VerificationCheck[]) => v.submitVerification({ item: ref, checks, verifier: VERIFIER, author: AUTHOR });
+
+		const wrongRule = await submit(hole, citing(hole, rule("rule 42")));
+		expect(wrongRule.refusedBecause?.join("\n")).toMatch(/has no rule 42/);
+		expect((await submit(hole, citing(hole, rule("rule 2", "M3 3.2 mm")))).refusedBecause).toBeUndefined();
+		expect((await v.status(hole)).status).toBe("datasheet-verified");
+
+		// A footprint a part uses still needs its datasheet: the rule does not stand in for it.
+		const used = item("footprint", SOIC[0].name);
+		const refused = await submit(used, citing(used, rule("rule 2"), checklist("footprint")));
+		expect(refused.refusedBecause?.join("\n")).toMatch(/no datasheet is named[\s\S]*stands in for a datasheet only on a board feature/);
+	});
+
+	it("lets an owner's waiver, and only a person's, turn a below-minimum item into a warning for its content", async () => {
+		const waived = projectPaths(workspacePaths(path.join(here, "../.tmp/workspace")), "waived");
+		await initProject(waived, { name: "Waived", brief: "a waiver test" });
+		await syncProjectLibrary(parts, waived, { ipns: ["CAP-00001"] });
+		const run = (): Promise<CheckResult> => (createChecks(v)[0] as ReturnType<typeof createChecks>[number]).run({ project: waived, library, stageKey: "placement", signal: new AbortController().signal });
+		const before = await run();
+		expect(before.issues.filter((issue) => issue.severity === "error").map((issue) => issue.code)).toEqual(["below-minimum-status"]);
+		expect(before.issues[0]?.message).toMatch(/only the owner can accept the item for this design/);
+
+		const target = { kind: FP_C.kind, name: FP_C.name, contentHash: (await v.status(FP_C)).contentHash };
+		const entry = (id: string, author: AgentIdentity) => ({ id, key: waiverKey(target), kind: "exclusion", stageKey: "placement", title: "accept", decision: "accept", rationale: "pads to be checked on a sample", waives: target, author, createdAt: "2026-11-29T12:00:00Z" });
+		await appendJsonl(waived.decisionLog, entry("D-0001", AUTHOR));
+		expect((await run()).status).toBe("fail");
+
+		await appendJsonl(waived.decisionLog, entry("D-0002", { role: "human", name: "Owner" }));
+		const after = await run();
+		expect(after.status).toBe("pass");
+		expect(after.issues).toMatchObject([{ code: "owner-waiver", severity: "warning", message: expect.stringMatching(/accepted by the owner for this design: pads to be checked on a sample \(D-0002\)/) }]);
+		expect((await v.statusReport(waived)).waivers).toMatchObject([{ name: FP_C.name, decisionId: "D-0002", decidedBy: "Owner" }]);
+
+		const file = parts.itemFile(FP_C);
+		writeFileSync(file, readFileSync(file, "utf8").replace("reworked", "reworked again"));
+		await syncProjectLibrary(parts, waived, { ipns: ["CAP-00001"] });
+		expect((await run()).issues.map((issue) => issue.code)).toEqual(["below-minimum-status"]);
+		expect((await v.statusReport(waived)).waivers).toBeUndefined();
 	});
 });

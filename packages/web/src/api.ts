@@ -10,6 +10,7 @@ import type {
 	CreateFeedbackRequest,
 	CreateProjectRequest,
 	DecideGateRequest,
+	DecisionEntry,
 	DecisionsResponse,
 	Feedback,
 	FeedbackListResponse,
@@ -34,6 +35,7 @@ import type {
 	StatusReportResponse,
 	TranscriptResponse,
 	ViewResponse,
+	WaiveItemRequest,
 } from "@eisler/contracts";
 
 /** The server's stable error codes, plus `network` for a request that never got an answer. */
@@ -180,6 +182,8 @@ export const api = {
 	/** `path` is library-relative (`symbols/R.kicad_sym`). */
 	libraryView: (path: string) => call<ViewResponse>("libraryView", { path }),
 	attestItem: (kind: LibraryItemKind, name: string, body: AttestItemRequest) => call<LibraryItemStatus>("attestItem", { kind, name }, { body }),
+	/** The owner accepts a below-minimum library item for this design (a human `exclusion` decision). */
+	waiveItem: (project: string, body: WaiveItemRequest) => call<DecisionEntry>("waiveItem", { project }, { body }),
 	models: () => call<ModelsStatus>("getModels"),
 	startModelLogin: (provider: string) => call<ModelLogin>("startModelLogin", {}, { body: { provider } }),
 	/** `code` is a secret: it is sent once and kept nowhere. */

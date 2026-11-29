@@ -36,9 +36,13 @@ export const RULE_SCOPES: readonly RuleScope[] = ["library-item", "placed-symbol
  * - `power-symbol`          a symbol with the `(power)` flag (reference `#PWR` / `#FLG`).
  * - `non-bom-symbol`        a symbol excluded from the BOM (`in_bom no`).
  * - `mechanical-footprint`  a footprint with `exclude_from_bom` or `board_only` (mounting hole, fiducial, logo).
+ * - `board-feature`         a footprint or non-BOM symbol that no part uses and that has at most one pad or pin
+ *                           number: mounting hole, test pad, fiducial, tooling hole. No manufacturer datasheet stands
+ *                           behind it, so it is verified against the knowledge-base rule it was built from. Assigned by
+ *                           verification (it depends on the parts database), never by lint.
  */
-export type ItemClass = "power-symbol" | "non-bom-symbol" | "mechanical-footprint";
-export const ITEM_CLASSES: readonly ItemClass[] = ["power-symbol", "non-bom-symbol", "mechanical-footprint"];
+export type ItemClass = "power-symbol" | "non-bom-symbol" | "mechanical-footprint" | "board-feature";
+export const ITEM_CLASSES: readonly ItemClass[] = ["power-symbol", "non-bom-symbol", "mechanical-footprint", "board-feature"];
 
 export interface StyleRule {
 	/** Stable id: `sym.pin-grid`, `fp.courtyard-line-width`. */

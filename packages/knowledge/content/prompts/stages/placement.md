@@ -32,6 +32,20 @@ only when the call passes `lock`. Net names on the board are KiCad's escaped for
 Look at a render after each group. Check courtyard and clearance feedback as you place. If the parts do not fit,
 revisit the plan (and log the decision) rather than squeezing clearances.
 
+## Library items that cannot reach the minimum by verifying again
+
+- An item a part uses is verified against that part's datasheet. A **board feature** (mounting hole, test pad,
+  fiducial, tooling hole: no part record, no manufacturer datasheet) is verified against the knowledge-base rule
+  it was built from instead: name the rule in the item's description (for example "`design.connectors-mounting`
+  rule 2"); the verifier cites it by section and rule, plus any stored fastener drawing. Pin-1 marking, pad
+  numbering and thermal pad do not apply to it.
+- When a verification fails because the **datasheet cannot settle a checklist item** (it assigns no pin 1 or
+  polarity, it gives no land pattern), verifying again will not change the result. Fix every real error the
+  verifier found, then stop calling `library_verify` for that item and write in the review package what the owner
+  must decide and why. Only the owner can accept the item for this design (web UI, Checks page); an `exclusion`
+  you log does not. `verification.status` then reports it as a warning. The acceptance binds to the item's content:
+  editing the item afterwards undoes it.
+
 ## Read first
 
 `kb_read` → `design.pcb-workflow`, `design.connectors-mounting`, `design.switching-converters`,

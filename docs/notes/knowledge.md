@@ -424,3 +424,17 @@ Text only; signatures, variables and ids unchanged; the 14 tests pass.
 
 The intake brief describes the optional `dependsOn` of `spec/features.json` (use only when one feature's concept
 cannot be chosen before another's; no unknown ids, no cycles).
+
+## Board features (added 2026-11-29, fix/library-gate)
+
+- Item class `board-feature` (types.ts, `properties.json` `$classes`): assigned by verification (no part uses the
+  item, at most one pad/pin number). Checklists exempt it from `footprint.pad-numbering`, `footprint.thermal-pad`,
+  `footprint.pin1-marking`, `symbol.power-pins`, `symbol.unit-split`, `symbol.alternate-variants`.
+- `sectionRule(id, n)`: the text of rule n of a section's `## Rules` list, or undefined — what a verifier's
+  `kb:<section>` / "rule n" citation is checked against. `sectionRule("design.connectors-mounting", 2)`.
+- `design.connectors-mounting` rule 9 now states what a test point is (bare round pad ≥ 1.0 mm, mask open, no
+  paste, pad 1) so a test pad has a rule to be verified against (internal practice, like the rest of the note).
+- Prompts: placement and schematic briefs gained a section on library items verifying again will not fix (board
+  feature → KB rule; datasheet silent → stop `library_verify`, write the owner's decision in the review package);
+  generator and library-verifier role prompts say the same. A brief already sent to a running conversation is not
+  changed; the `verification.status` remedy text carries the same guidance every iteration.

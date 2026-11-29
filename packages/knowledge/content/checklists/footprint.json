@@ -18,7 +18,8 @@
     "kind": "footprint",
     "description": "Pad numbers and their positions match the datasheet's pin numbering as seen from the top, and agree with the symbol's pin numbers.",
     "how": "Locate pin 1 on the package drawing (top view), follow the numbering direction, and compare with the pad table coordinates; read the symbol-pad agreement result in the dossier.",
-    "needsDatasheet": true
+    "needsDatasheet": true,
+    "exempt": ["board-feature"]
   },
   {
     "id": "footprint.pad-pitch",
@@ -39,7 +40,8 @@
     "kind": "footprint",
     "description": "The exposed pad's size, paste pattern and thermal vias follow the datasheet.",
     "how": "Compare exposed-pad copper with the land pattern; check paste coverage and any via pattern the datasheet recommends. Mark not applicable when the package has no exposed pad.",
-    "needsDatasheet": true
+    "needsDatasheet": true,
+    "exempt": ["board-feature"]
   },
   {
     "id": "footprint.body-courtyard",
@@ -53,7 +55,8 @@
     "kind": "footprint",
     "description": "Pin 1 or polarity is marked on silkscreen and on F.Fab at the correct corner and stays visible when the part is mounted.",
     "how": "Look at the render; compare the marked corner with pin 1 on the package drawing.",
-    "needsDatasheet": true
+    "needsDatasheet": true,
+    "exempt": ["board-feature"]
   },
   {
     "id": "footprint.hole-sizes",

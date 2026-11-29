@@ -4,7 +4,7 @@ export { allCitations, checklist, DEFAULT_FAB_PROFILE, fabProfile, fabProfileIds
 export type { Citation, StyleRuleFilter } from "./content.js";
 export { customRuleKeys, describeFabProfile, designRuleName, minDrillForThickness, projectRuleOrigins, projectRulePatch, renderDesignRules } from "./fab.js";
 export { rolePrompt, stageBrief, stageBriefVariables } from "./prompts.js";
-export { describeChecklist, describeStyleRule, describeStyleRules, search, section, sections } from "./sections.js";
+export { describeChecklist, describeStyleRule, describeStyleRules, search, section, sectionRule, sections } from "./sections.js";
 export { checkQuote, findSource, importSources, readSourceRegistry, ruleCandidates, sourceText } from "./sources.js";
 export type { ImportReport, QuoteCheck, SourceEntry, SourceStatus } from "./sources.js";
 export { toolPackage } from "./tools.js";

@@ -6,6 +6,7 @@ import type { AgentIdentity, AttestationRecord, EvidenceRecord, LibraryItemRef, 
 import { modelReference, previewBoard, readFootprint } from "@eisler/kicad-lib";
 import type { ItemFacts, LintIssue } from "@eisler/kicad-lib";
 import type { KicadRunner } from "@eisler/kicad-runner";
+import { section, sectionRule } from "@eisler/knowledge";
 import type { ChecklistItem, ItemClass } from "@eisler/knowledge";
 import { itemsOf } from "@eisler/parts";
 import type { Parts } from "@eisler/parts";
@@ -15,6 +16,7 @@ import type { Assessment, Pairing } from "./assess.js";
 import { deriveStatus, hasFinding, readRecords, recordContent, recordDir, recordFileName, recordId, statusFile } from "./records.js";
 import type { StoredRecord, StoredVerificationRecord } from "./records.js";
 import { buildStatusReport, sameReport, statusReportFile } from "./report.js";
+import { readWaivers, withWaivers } from "./waivers.js";
 
 export interface VerificationOptions {
 	library: LibraryPaths;
@@ -82,6 +84,31 @@ export interface Verification {
 	writeStatusReport(project: ProjectPaths, revision: string): Promise<StatusReport>;
 	/** Items of the given parts that are below `minimumStatus`. */
 	outstanding(ipns: readonly string[]): Promise<{ ipn: string; item: LibraryItemRef; status: ReleaseStatus }[]>;
+}
+
+/** Prefix of a source that cites a knowledge-base section instead of a datasheet: `kb:design.connectors-mounting`. */
+export const KNOWLEDGE_REF_PREFIX = "kb:";
+
+function isKnowledgeRef(ref: SourceRef): boolean {
+	return ref.document.startsWith(KNOWLEDGE_REF_PREFIX);
+}
+
+const collapse = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * Problems of a knowledge-base citation: the section must exist and, for a check, `locator` must name one of its
+ * numbered rules ("rule 2"); a quote, when given, must be in that rule.
+ */
+function knowledgeRefProblems(ref: SourceRef, needsRule: boolean): string[] {
+	const id = ref.document.slice(KNOWLEDGE_REF_PREFIX.length);
+	if (section(id) === undefined) return [`${ref.document} names no knowledge-base section (kb_search lists them, e.g. kb:design.connectors-mounting)`];
+	if (!needsRule && ref.locator === undefined) return [];
+	const number = /^rule\s+(\d+)$/i.exec(ref.locator?.trim() ?? "")?.[1];
+	if (number === undefined) return [`${ref.document}: locator must name the rule, as "rule N" (got ${ref.locator === undefined ? "none" : `"${ref.locator}"`})`];
+	const rule = sectionRule(id, Number(number));
+	if (rule === undefined) return [`${ref.document} has no rule ${number} in its Rules list`];
+	if (ref.quote !== undefined && !collapse(rule).includes(collapse(ref.quote))) return [`${ref.document} rule ${number} does not contain the quoted text "${ref.quote}"`];
+	return [];
 }
 
 /** `VerificationRecord.datasheet` of a record for an item whose checklist needs no datasheet. */
@@ -296,9 +323,15 @@ class LibraryVerification implements Verification {
 		const unknown = [...byId.keys()].filter((id) => !known.has(id));
 		if (unknown.length > 0) refusals.push(`not checklist item(s) of this ${item.kind}${assessment.classes.length > 0 ? ` (${assessment.classes.join(", ")})` : ""}: ${unknown.join(", ")}`);
 
-		// (4) datasheet items cite a page of a datasheet stored in the library
-		const needsDatasheet = checklist.some((entry) => entry.needsDatasheet);
+		// (4) datasheet items cite a page of a datasheet stored in the library; a board feature's may cite the
+		// knowledge-base rule it was built from instead (it has no manufacturer datasheet)
+		const boardFeature = assessment.classes.includes("board-feature");
+		const needsDatasheet = checklist.some((entry) => entry.needsDatasheet) && !boardFeature;
 		const datasheet = input.datasheet ?? NO_DATASHEET;
+		if (boardFeature && input.datasheet !== undefined) {
+			const problems = isKnowledgeRef(datasheet) ? knowledgeRefProblems(datasheet, false) : await this.#datasheetProblems(datasheet);
+			for (const problem of problems) refusals.push(`datasheet: ${problem}`);
+		}
 		const soundness = new Map<string, Promise<string[]>>();
 		const problemsOf = (ref: SourceRef, page?: number): Promise<string[]> => {
 			const key = `${ref.document}\n${ref.sha256 ?? ""}\n${page ?? ""}`;
@@ -319,7 +352,12 @@ class LibraryVerification implements Verification {
 			const source: SourceRef = check.source.sha256 === undefined && datasheet.sha256 !== undefined && check.source.document === datasheet.document ? { ...check.source, sha256: datasheet.sha256 } : check.source;
 			checks.push({ ...check, description: entry?.description ?? check.description, source });
 			if (!entry?.needsDatasheet) continue;
-			if (!source.document) refusals.push(`${check.id}: no datasheet document is cited`);
+			if (isKnowledgeRef(source)) {
+				if (!boardFeature) refusals.push(`${check.id}: cites ${source.document}, but a knowledge-base rule stands in for a datasheet only on a board feature (no part uses it); ${what} is used by ${assessment.usedByParts.join(", ") || "a part"} or is not one, so cite its datasheet`);
+				else for (const problem of knowledgeRefProblems(source, true)) refusals.push(`${check.id}: ${problem}`);
+			} else if (boardFeature && (source.document === "" || source.page === undefined)) {
+				refusals.push(`${check.id}: cite the knowledge-base rule the board feature was built from (document "kb:<section>", locator "rule N") or a page of a stored drawing`);
+			} else if (!source.document) refusals.push(`${check.id}: no datasheet document is cited`);
 			else if (source.page === undefined) refusals.push(`${check.id}: no datasheet page is cited`);
 			else if (datasheetUnsound && source.document === datasheet.document && source.sha256 === datasheet.sha256) continue; // said once, above
 			else for (const problem of await problemsOf(source, source.page)) refusals.push(`${check.id}: ${problem}`);
@@ -403,7 +441,11 @@ class LibraryVerification implements Verification {
 
 	// ── designs ──
 
-	statusReport = (project: ProjectPaths): Promise<StatusReport> => buildStatusReport({ parts: this.#parts, kicad: this.#kicad, status: this.status, now: this.#now }, project);
+	/** The design's status report, with the owner's waivers in effect (`waivers`). */
+	statusReport = async (project: ProjectPaths): Promise<StatusReport> => {
+		const report = await buildStatusReport({ parts: this.#parts, kicad: this.#kicad, status: this.status, now: this.#now }, project);
+		return withWaivers(report, await readWaivers(project), this.minimumStatus);
+	};
 
 	writeStatusReport = async (project: ProjectPaths, revision: string): Promise<StatusReport> => {
 		if (!REVISION_NAME.test(revision)) throw new Error(`"${revision}" is not a release revision name (letters, digits, ".", "_", "-")`);

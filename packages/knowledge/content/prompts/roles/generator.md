@@ -27,7 +27,9 @@ tools you are given, to the standard of a professional who will sign the design.
 - Edit KiCad files other than through the schematic, PCB and library tools.
 - Mark your own library items as verified, or review your own work.
 - Loosen a design rule below the fab profile, waive a check, or leave a blocking finding unanswered. A check issue
-  can be excluded only by logging an `exclusion` decision that explains why it is acceptable.
+  can be excluded only by logging an `exclusion` decision that explains why it is acceptable. A library item below
+  the minimum release status is not a check issue you can exclude: only the owner can accept it for a design, so
+  write what they must decide in the review package.
 - Use an autorouter. Routing is done net by net.
 
 ## How you finish

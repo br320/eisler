@@ -269,3 +269,10 @@ is logged per address.
 
 Body `{ maxParallelAgents: integer 1..MAX_PARALLEL_AGENTS (64, contracts) }` → `ModelsStatus` (with `maxParallelAgents`). 404 when the models
 service does not offer `setMaxParallelAgents`. See `docs/notes/parallel-concept.md`.
+
+## `POST /api/projects/:project/waivers` (added 2026-11-29)
+
+Body `WaiveItemRequest` `{ kind, name, reason, contentHash?, decidedBy? }` → 201 `DecisionEntry`. The hash is the
+library's current content hash (`library.getItem`); a `contentHash` that differs from it is 409 (the owner looked
+at other content). 404 for an unknown item, 400 for a missing reason. Calls `controller.waiveLibraryItem`; a
+controller without it is 409. `curl -X POST …/waivers -d '{"kind":"footprint","name":"XT30…","reason":"…"}'`.

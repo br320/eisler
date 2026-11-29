@@ -8,6 +8,7 @@ import { sha256File, toProjectRelative } from "@eisler/store";
 import type { StoredVerificationRecord } from "./records.js";
 import { recordDir, statusFile } from "./records.js";
 import { reportItems, statusReportFile } from "./report.js";
+import { KNOWLEDGE_REF_PREFIX } from "./verification.js";
 import type { Dossier, SubmitVerificationResult, Verification } from "./verification.js";
 
 const KINDS: readonly LibraryItemKind[] = ["symbol", "footprint", "model3d"];
@@ -79,7 +80,11 @@ export function describeDossier(dossier: Dossier, library: LibraryPaths): string
 						return `- with ${pairing.with.kind} ${pairing.with.name}${via}: ${pairing.problems.length === 0 ? "agrees." : pairing.problems.join("; ")}${pads}`;
 					})
 					.join("\n");
+	// The labels are parsed by the demo's scripted verifier; a board feature's alternative source is said once, below the list.
 	const checklist = dossier.checklist.map((entry) => `- ${entry.id}${entry.needsDatasheet ? " [needs a datasheet page]" : " [no datasheet needed]"} — ${entry.description}\n  How: ${entry.how}`).join("\n");
+	const boardFeature = dossier.classes.includes("board-feature")
+		? `\n\nThis item is a board feature: for every item marked "needs a datasheet page", a page of a stored drawing listed below or the knowledge-base rule it was built from (document "${KNOWLEDGE_REF_PREFIX}<section id>", locator "rule N") is the source.`
+		: "";
 	const datasheets = dossier.datasheets.length === 0 ? "None: no part that uses this item has a stored datasheet." : dossier.datasheets.map((ref) => `- document ${ref.document}${ref.sha256 ? ` (sha256 ${ref.sha256})` : ""}`).join("\n");
 	const renders = dossier.renders.length === 0 ? "None." : dossier.renders.map((file) => `- ${libraryRef(library, file)}`).join("\n");
 	return [
@@ -88,7 +93,7 @@ export function describeDossier(dossier: Dossier, library: LibraryPaths): string
 		`## Facts extracted from the file\n${describeTable(dossier.facts)}`,
 		`## Library lint\n${lint}`,
 		`## Agreement with the items it is used with (computed)\n${pairings}`,
-		`## Checklist\n${checklist}`,
+		`## Checklist\n${checklist}${boardFeature}`,
 		`## Datasheets of the parts that use it\n${datasheets}`,
 		`## Renders (open with view_image)\n${renders}`,
 		...(dossier.notes.length > 0 ? [`## Limits of the above\n${dossier.notes.map((note) => `- ${note}`).join("\n")}`] : []),
@@ -98,8 +103,15 @@ export function describeDossier(dossier: Dossier, library: LibraryPaths): string
 /** The verifier's whole context. Built from the dossier alone: nothing the calling agent wrote or thinks reaches it. */
 export function verifierBrief(dossier: Dossier, library: LibraryPaths): string {
 	const { item } = dossier;
-	const needsDatasheet = dossier.checklist.some((entry) => entry.needsDatasheet);
-	const method = needsDatasheet
+	const boardFeature = dossier.classes.includes("board-feature");
+	const needsDatasheet = dossier.checklist.some((entry) => entry.needsDatasheet) && !boardFeature;
+	const method = boardFeature
+		? [
+				"1. This item is a board feature (mounting hole, test pad, fiducial, tooling hole): no part uses it and it has no manufacturer datasheet. Its reference is the knowledge-base rule it was built from, read with kb_read (for holes and test points: design.connectors-mounting), plus any stored drawing listed below (a fastener datasheet) for the dimensions that drawing gives. Its description usually names the rule.",
+				`2. For every checklist item, compare the facts and the renders with the rule. Checklist items that make no sense for a board feature (pin-1 marking, pad numbering, thermal pad) are not on the list; an item that does not apply to this one (no drill on a test pad) passes with expected and observed saying so, citing the rule that defines the feature.`,
+				`3. For each item record what the rule or drawing says (expected), what the item has (observed) and the source: document "${KNOWLEDGE_REF_PREFIX}<section id>" with locator "rule N" (quote optional, copied from the rule), or a stored drawing's document and page. Fail an item the rule does not settle; do not invent a requirement or pass one without a source.`,
+			]
+		: needsDatasheet
 		? [
 				"1. Open the datasheet yourself with datasheet_read (text) and datasheet_page (page image); find the pin table, package drawing or land pattern that applies to this exact part and package.",
 				"2. For every checklist item below, compare the extracted facts with what the datasheet page says. Look at the renders with view_image where the item asks for it.",
@@ -115,7 +127,7 @@ export function verifierBrief(dossier: Dossier, library: LibraryPaths): string {
 		"## Method",
 		[
 			...method,
-			`4. Finish by calling verification_submit once with kind "${item.kind}", name "${item.name}", contentHash "${dossier.contentHash}"${needsDatasheet ? ", the datasheet you used (document and sha256 as listed below)" : ""}, and one check per checklist id — every id exactly once, no others.`,
+			`4. Finish by calling verification_submit once with kind "${item.kind}", name "${item.name}", contentHash "${dossier.contentHash}"${needsDatasheet ? ", the datasheet you used (document and sha256 as listed below)" : boardFeature ? ` (datasheet optional: "${KNOWLEDGE_REF_PREFIX}<section id>" or a stored drawing)` : ""}, and one check per checklist id — every id exactly once, no others.`,
 			"5. Mark a check pass: false whenever the item differs from the datasheet or you could not confirm it; say exactly what differs. A wrong item that is passed ends up on a manufactured board. If verification_submit reports a problem with the record itself (a missing id or page), correct the record and submit again; do not change a finding to make it pass.",
 		].join("\n"),
 		"You cannot edit the item. verification_dossier returns this dossier again; sym_inspect, fp_inspect and model_inspect show the item in other ways; kb_checklist and kb_read explain the checklist and the house style.",
@@ -148,8 +160,8 @@ const SUBMIT_SCHEMA: JsonSchema = {
 		contentHash: { type: "string", description: "The content hash shown in the dossier you verified." },
 		datasheet: {
 			type: "object",
-			description: "The stored datasheet the item was compared with. Omit only when no checklist item needs a datasheet.",
-			properties: { document: { type: "string", description: "Library path as listed in the dossier, e.g. datasheets/TI/TPS54302.pdf." }, sha256: { type: "string", description: "The document's SHA-256 as listed in the dossier." } },
+			description: "The stored datasheet the item was compared with. Omit only when no checklist item needs a datasheet, or for a board feature (then optional: its knowledge-base section, kb:<section id>).",
+			properties: { document: { type: "string", description: "Library path as listed in the dossier, e.g. datasheets/TI/TPS54302.pdf; for a board feature also kb:design.connectors-mounting." }, sha256: { type: "string", description: "The document's SHA-256 as listed in the dossier." } },
 			required: ["document"],
 			additionalProperties: false,
 		},
@@ -164,9 +176,9 @@ const SUBMIT_SCHEMA: JsonSchema = {
 					observed: { type: "string", description: "What the library item has." },
 					pass: { type: "boolean" },
 					page: { type: "number", description: "Datasheet page the comparison was made against (from 1). Required for items that need a datasheet." },
-					locator: { type: "string", description: "Figure, table or section label as printed, e.g. Table 5-1." },
+					locator: { type: "string", description: "Figure, table or section label as printed, e.g. Table 5-1; for a knowledge-base citation the rule, e.g. rule 2." },
 					quote: { type: "string", description: "Short text copied from the page." },
-					document: { type: "string", description: "Only when this check used another stored datasheet than `datasheet`: its library path, e.g. datasheets/TI/D0008A.pdf." },
+					document: { type: "string", description: "Only when this check used another source than `datasheet`: a stored datasheet's library path, e.g. datasheets/TI/D0008A.pdf, or for a board feature the knowledge-base section it was built from, e.g. kb:design.connectors-mounting (with locator \"rule N\")." },
 				},
 				required: ["id", "expected", "observed", "pass"],
 				additionalProperties: false,
@@ -204,7 +216,9 @@ async function datasheetRef(library: LibraryPaths, given: { document: string; sh
  * stored file, as the record's datasheet does: the verifier names documents by path only.
  */
 async function checkSource(library: LibraryPaths, check: SubmitArgs["checks"][number], datasheet: SourceRef | undefined): Promise<SourceRef> {
-	const cited = check.page !== undefined || check.document !== undefined || check.quote !== undefined;
+	// A rule locator under a record that cites a knowledge-base section cites that section.
+	const ruleOfRecord = datasheet?.document.startsWith(KNOWLEDGE_REF_PREFIX) === true && /^rule\s+\d+$/i.test(check.locator?.trim() ?? "");
+	const cited = check.page !== undefined || check.document !== undefined || check.quote !== undefined || ruleOfRecord;
 	// A check answered from the facts, the lint result or a render cites the dossier, not a document.
 	if (!cited) return { document: "dossier", ...(check.locator ? { locator: check.locator } : {}) };
 	const document = check.document ?? datasheet?.document ?? "";

@@ -313,3 +313,15 @@ transcript has the interrupted thinking-only item, and the run ends with an `idl
 - `harness.spec-shape` validates `dependsOn` (array of ids, known, no self-dependency, no cycle).
 - Feedback steers the working stage whose artifact root holds the commented path, also while `awaiting-human`.
 - Test: `test/parallel.test.ts` (3 tests). The test count in the header above is now 15 + the live tests.
+
+## Owner waivers of library items (added 2026-11-29, fix/library-gate)
+
+- `EislerHarness.waiveLibraryItem(slug, { target: { kind, name, contentHash }, reason, decidedBy? })` (contract
+  `RunController.waiveLibraryItem`, optional there) logs a human `exclusion` decision with `waives` and key
+  `waiver:<kind>:<name>:<hash>` and emits a `decision` event. Idempotent per item and hash; throws on an empty
+  reason, a malformed hash, or a key already taken by a non-waiver entry. It does not steer the generator: the
+  next `run_checks` / gate shows the item as a warning.
+  `await harness.waiveLibraryItem("demo", { target: { kind: "footprint", name: "XT30", contentHash }, reason: "polarity from a sample" })`
+- `log_decision` refuses keys starting `waiver:` and says only the owner can accept a library item; its
+  description says so too. No task, tool name or durable document changed, so a restarted service resumes runs
+  started by the previous build (checked on a copy of a live placement run, see verification notes / report).

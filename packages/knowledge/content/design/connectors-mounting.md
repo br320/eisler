@@ -26,7 +26,9 @@ Sources: Eisler internal practice (no external document read); hole and edge min
 7. Tall parts: check height against the enclosure or stack envelope stated in the spec, both sides.
 8. Fiducials: three on each assembled side for machine assembly when the board has fine-pitch parts and space
    allows (1 mm copper dot, 2 mm mask opening); if omitted on a small board, say so in the plan.
-9. Test points for every power rail and for programming/debug signals, reachable with the board mounted.
+9. Test points for every power rail and for programming/debug signals, reachable with the board mounted. A test
+   point is a bare round copper pad at least 1.0 mm across (a spring-probe target), solder mask open, no paste,
+   one pad numbered 1, no part placed on it.
 
 ## Placement order (PCB stages)
 
