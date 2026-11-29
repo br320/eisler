@@ -84,3 +84,35 @@ export function centreOn(view: View, point: Point, viewport: Size, mirrorAxis: n
 export function expand(box: Box, margin: number): Box {
 	return { x: box.x - margin, y: box.y - margin, width: box.width + 2 * margin, height: box.height + 2 * margin };
 }
+
+/** Two touch points. */
+export interface Pair {
+	a: Point;
+	b: Point;
+}
+
+/**
+ * One step of a two-finger gesture: zooms by the change in finger distance about the previous midpoint, then
+ * pans by the midpoint's movement, so the drawing stays under both fingers.
+ */
+export function pinchStep(view: View, previous: Pair, next: Pair, limits: { min: number; max: number }): View {
+	const before = Math.hypot(previous.a.x - previous.b.x, previous.a.y - previous.b.y);
+	const after = Math.hypot(next.a.x - next.b.x, next.a.y - next.b.y);
+	const factor = before > 0 ? after / before : 1;
+	const from = { x: (previous.a.x + previous.b.x) / 2, y: (previous.a.y + previous.b.y) / 2 };
+	const to = { x: (next.a.x + next.b.x) / 2, y: (next.a.y + next.b.y) / 2 };
+	return panBy(zoomAt(view, from, factor, limits), to.x - from.x, to.y - from.y);
+}
+
+/** A finished touch that did not move: where and when it ended. */
+export interface Tap extends Point {
+	at: number;
+}
+
+export const DOUBLE_TAP_MS = 320;
+export const DOUBLE_TAP_PX = 32;
+
+/** Whether `next` completes a double tap begun by `previous`. */
+export function isDoubleTap(previous: Tap | null, next: Tap): boolean {
+	return previous !== null && next.at - previous.at <= DOUBLE_TAP_MS && Math.hypot(next.x - previous.x, next.y - previous.y) <= DOUBLE_TAP_PX;
+}

@@ -1,10 +1,14 @@
 // Opens app routes in headless Chromium, saves a screenshot of each, and reports console errors, uncaught
 // exceptions, failed requests and any request that leaves the server's origin.
 //   node dev/check-app.mjs --url http://127.0.0.1:8090 [--theme light|dark] [--out .tmp/browser] [--size 1280x800]
-//        [--wait 2500] [--steps dev/flows.mjs] name=/path[@waitMs] ...
+//        [--wait 2500] [--steps dev/flows.mjs] [--device phone|small|landscape|tablet|keyboard|desktop] name=/path[@waitMs] ...
+// `--device` emulates a touch device (touch events, `pointer: coarse`, deviceScaleFactor 3; tablet 2) at the
+// preset's size instead of `--size`, and fails a route whose page scrolls horizontally (or whose document, rather
+// than the content area, scrolls at all).
 // `--steps` names a module whose default export maps a route name to `async ({ evaluate, sleep }) => string`:
 // it runs in the page after the wait and before the screenshot (clicks, typing), and its result is printed;
-// a result that starts with "FAIL" fails the route.
+// a result that starts with "FAIL" fails the route. Steps also get `touch` (tap, longPress, drag, pinch,
+// doubleTap in CSS pixels of the viewport, dispatched as real touch events) and `send` (raw DevTools call).
 // Exits 1 when a route logs an error or makes an off-origin request.
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -19,7 +23,19 @@ const option = (name, fallback) => {
 const baseUrl = option("url", "http://127.0.0.1:8090");
 const theme = option("theme", "light");
 const outDir = resolve(option("out", ".tmp/browser"));
-const [width, height] = option("size", "1280x800").split("x").map(Number);
+const DEVICES = {
+	phone: { width: 390, height: 844, scale: 3, touch: true },
+	small: { width: 360, height: 740, scale: 3, touch: true },
+	landscape: { width: 844, height: 390, scale: 3, touch: true },
+	tablet: { width: 820, height: 1180, scale: 2, touch: true },
+	// A 390-px phone with the on-screen keyboard open, as Chrome on Android lays it out (interactive-widget=resizes-content).
+	keyboard: { width: 390, height: 470, scale: 3, touch: true },
+	desktop: { width: 1440, height: 900, scale: 1, touch: false },
+};
+const deviceName = option("device");
+const device = deviceName ? DEVICES[deviceName] : undefined;
+if (deviceName && !device) throw new Error(`unknown --device ${deviceName}; one of ${Object.keys(DEVICES).join(", ")}`);
+const [width, height] = device ? [device.width, device.height] : option("size", "1280x800").split("x").map(Number);
 const settle = Number(option("wait", "2500"));
 const stepsFile = option("steps");
 const steps = stepsFile ? (await import(pathToFileURL(resolve(stepsFile)).href)).default : {};
@@ -71,6 +87,63 @@ const send = (method, params = {}, sessionId) =>
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const origin = new URL(baseUrl).origin;
 
+/** Empty when the page does not scroll sideways; otherwise the widest offenders. */
+const OVERFLOW_PROBE = `(() => {
+	const root = document.scrollingElement;
+	const wide = root.scrollWidth - root.clientWidth;
+	const main = document.querySelector(".content");
+	const inner = main ? main.scrollWidth - main.clientWidth : 0;
+	const tall = root.scrollHeight - root.clientHeight;
+	if (tall > 0) return "the document itself scrolls " + tall + " px (only .content should)";
+	if (wide <= 0 && inner <= 0) return "";
+	const limit = window.innerWidth;
+	const offenders = [...document.querySelectorAll("body *")].filter((el) => el.getBoundingClientRect().right > limit + 1 && getComputedStyle(el).position !== "fixed").slice(0, 4).map((el) => el.tagName.toLowerCase() + "." + [...el.classList].join(".") + " right=" + Math.round(el.getBoundingClientRect().right));
+	return "page " + wide + " px, content " + inner + " px; " + offenders.join(", ");
+})()`;
+
+/** Touch gestures as the browser's touch pipeline sees them (pointerType "touch"). */
+function touchHelpers(dispatch) {
+	const at = (points) => points.map(([x, y], id) => ({ x, y, id, radiusX: 4, radiusY: 4, force: 1 }));
+	const move = async (from, to, steps = 8) => {
+		for (let step = 1; step <= steps; step += 1) {
+			const t = step / steps;
+			await dispatch({ type: "touchMove", touchPoints: at(from.map(([x, y], index) => [x + (to[index][0] - x) * t, y + (to[index][1] - y) * t])) });
+			await sleep(16);
+		}
+	};
+	return {
+		tap: async (x, y) => {
+			await dispatch({ type: "touchStart", touchPoints: at([[x, y]]) });
+			await sleep(40);
+			await dispatch({ type: "touchEnd", touchPoints: [] });
+		},
+		doubleTap: async (x, y) => {
+			for (let i = 0; i < 2; i += 1) {
+				await dispatch({ type: "touchStart", touchPoints: at([[x, y]]) });
+				await sleep(40);
+				await dispatch({ type: "touchEnd", touchPoints: [] });
+				await sleep(90);
+			}
+		},
+		longPress: async (x, y, ms = 700) => {
+			await dispatch({ type: "touchStart", touchPoints: at([[x, y]]) });
+			await sleep(ms);
+			await dispatch({ type: "touchEnd", touchPoints: [] });
+		},
+		drag: async (from, to) => {
+			await dispatch({ type: "touchStart", touchPoints: at([from]) });
+			await move([from], [to]);
+			await dispatch({ type: "touchEnd", touchPoints: [] });
+		},
+		/** Two fingers from `a`/`b` to `a2`/`b2`. */
+		pinch: async (a, b, a2, b2) => {
+			await dispatch({ type: "touchStart", touchPoints: at([a, b]) });
+			await move([a, b], [a2, b2], 10);
+			await dispatch({ type: "touchEnd", touchPoints: [] });
+		},
+	};
+}
+
 let failures = 0;
 try {
 	for (const route of routes) {
@@ -91,7 +164,11 @@ try {
 		};
 		listeners.add(listener);
 		for (const domain of ["Runtime", "Log", "Page", "Network"]) await send(`${domain}.enable`, {}, sessionId);
-		await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
+		await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: device?.scale ?? 1, mobile: device?.touch ?? false, screenOrientation: width > height ? { type: "landscapePrimary", angle: 90 } : { type: "portraitPrimary", angle: 0 } }, sessionId);
+		if (device?.touch) {
+			await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 }, sessionId);
+			await send("Emulation.setEmitTouchEventsForMouse", { enabled: true, configuration: "mobile" }, sessionId);
+		}
 		await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, sessionId);
 		await send("Page.navigate", { url: `${baseUrl}${route.path}` }, sessionId);
 		await sleep(route.wait);
@@ -100,12 +177,17 @@ try {
 			if (answer.exceptionDetails) throw new Error(answer.exceptionDetails.exception?.description ?? answer.exceptionDetails.text);
 			return answer.result.value;
 		};
+		const touch = touchHelpers((params) => send("Input.dispatchTouchEvent", params, sessionId));
 		if (steps[route.name]) {
-			const outcome = String(await steps[route.name]({ evaluate, sleep }));
+			const outcome = String(await steps[route.name]({ evaluate, sleep, touch, send: (method, params) => send(method, params, sessionId) }));
 			console.log(`     step: ${outcome}`);
 			if (outcome.startsWith("FAIL")) problems.push(outcome);
 		}
 		const { result } = await send("Runtime.evaluate", { expression: "JSON.stringify({ title: document.title, path: location.pathname + location.search, text: document.body.innerText.slice(0, 160).replace(/\\s+/g, ' ') })", returnByValue: true }, sessionId);
+		if (device?.touch) {
+			const wide = await evaluate(OVERFLOW_PROBE);
+			if (wide) problems.push(`page scroll: ${wide}`);
+		}
 		const shot = await send("Page.captureScreenshot", { format: "png" }, sessionId);
 		const file = join(outDir, `${route.name}-${theme}.png`);
 		writeFileSync(file, Buffer.from(shot.data, "base64"));

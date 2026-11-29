@@ -217,7 +217,7 @@ function RolesSection({ status, onChanged }: { status: ModelsStatus; onChanged: 
 								: "Choose a model for every role and save."}
 					</p>
 					<div className="table-scroll">
-						<table className="ev-table">
+						<table className="ev-table table-cards">
 							<thead>
 								<tr>
 									<th>Role</th>
@@ -235,7 +235,7 @@ function RolesSection({ status, onChanged }: { status: ModelsStatus; onChanged: 
 												<strong>{ROLE_LABELS[role].name}</strong>
 												<div className="ev-muted">{ROLE_LABELS[role].does}</div>
 											</td>
-											<td>
+											<td data-label="Model">
 												<select
 													className="ev-input"
 													aria-label={`Model for ${ROLE_LABELS[role].name}`}
@@ -260,7 +260,7 @@ function RolesSection({ status, onChanged }: { status: ModelsStatus; onChanged: 
 													))}
 												</select>
 											</td>
-											<td>
+											<td data-label="Thinking">
 												<select
 													className="ev-input"
 													aria-label={`Thinking level for ${ROLE_LABELS[role].name}`}

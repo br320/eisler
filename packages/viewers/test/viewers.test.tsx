@@ -9,6 +9,7 @@ import { renderBoard } from "../src/gerber/render.js";
 import { layerRole, parseX2Attributes } from "../src/gerber/x2.js";
 import { anchorLabel, ArtifactViewer, CheckResultView, SvgLayersViewer, SvgPagesViewer } from "../src/index.js";
 import { renderMarkdown } from "../src/text/markdown.js";
+import { isDoubleTap, pinchStep, toUser } from "../src/stage/view.js";
 
 const FIXTURES = join(import.meta.dirname, "../fixtures");
 const A4_SVG = '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><path d="M10 10L20 20"/></svg>';
@@ -128,6 +129,22 @@ describe("SvgPagesViewer comment mode", () => {
 		expect(onAnchor).toHaveBeenCalledExactlyOnceWith({ kind: "region", x: 40, y: 70, width: 20, height: 10, sheet: "power" });
 	});
 
+	it("turns a touch press-and-hold into a point anchor without comment mode", async () => {
+		const onAnchor = vi.fn();
+		const view: ViewDescriptor = { kind: "svg-pages", unitsPerMm: 1, pages: [{ id: "power", title: "Power", url: "/power.svg" }] };
+		render(<SvgPagesViewer entry={entry} view={view} onAnchor={onAnchor} />);
+		const stage = await screen.findByTestId("stage");
+		await waitFor(() => expect(stage.querySelector("img")).not.toBeNull());
+		// A short touch is a tap (no comment); a finger that wobbles less than the slop and stays is a comment.
+		fireEvent.pointerDown(stage, { ...at(10, 10), pointerType: "touch" });
+		fireEvent.pointerUp(stage, { ...at(10, 10), pointerType: "touch" });
+		fireEvent.pointerDown(stage, { ...at(100, 50), pointerType: "touch", pointerId: 2 });
+		fireEvent.pointerMove(stage, { ...at(100, 50), clientX: at(100, 50).clientX + 3, pointerType: "touch", pointerId: 2 });
+		await waitFor(() => expect(onAnchor).toHaveBeenCalledExactlyOnceWith({ kind: "point", x: 100, y: 50, sheet: "power" }), { timeout: 1500 });
+		fireEvent.pointerUp(stage, { ...at(100, 50), pointerType: "touch", pointerId: 2 });
+		expect(onAnchor).toHaveBeenCalledTimes(1);
+	});
+
 	it("divides SVG user units by unitsPerMm", async () => {
 		const { stage, onAnchor } = await openInCommentMode(2);
 		fireEvent.pointerDown(stage, at(100, 50));
@@ -226,6 +243,36 @@ describe("SvgPagesViewer comment mode", () => {
 		expect(stage.className).not.toContain("ev-stage--commenting");
 		fireEvent.keyDown(stage, { key: "c" });
 		expect(stage.className).toContain("ev-stage--commenting");
+	});
+});
+
+describe("touch gesture math", () => {
+	const limits = { min: 0.01, max: 100 };
+	it("keeps the drawing under both fingers while pinching and moving", () => {
+		const view = { scale: 2, tx: 10, ty: -30 };
+		const previous = { a: { x: 100, y: 200 }, b: { x: 200, y: 200 } };
+		const next = { a: { x: 60, y: 260 }, b: { x: 260, y: 260 } };
+		const after = pinchStep(view, previous, next, limits);
+		expect(after.scale).toBeCloseTo(4);
+		// The user-space point under the old midpoint is under the new midpoint.
+		const under = toUser(view, { x: 150, y: 200 });
+		const now = toUser(after, { x: 160, y: 260 });
+		expect(now.x).toBeCloseTo(under.x);
+		expect(now.y).toBeCloseTo(under.y);
+	});
+
+	it("stops at the zoom limits instead of drifting", () => {
+		const view = { scale: 99, tx: 0, ty: 0 };
+		const after = pinchStep(view, { a: { x: 0, y: 0 }, b: { x: 10, y: 0 } }, { a: { x: 0, y: 0 }, b: { x: 100, y: 0 } }, limits);
+		expect(after.scale).toBe(100);
+	});
+
+	it("counts a double tap only when quick and close", () => {
+		const first = { x: 100, y: 100, at: 1000 };
+		expect(isDoubleTap(first, { x: 110, y: 104, at: 1250 })).toBe(true);
+		expect(isDoubleTap(first, { x: 110, y: 104, at: 1400 })).toBe(false);
+		expect(isDoubleTap(first, { x: 180, y: 100, at: 1100 })).toBe(false);
+		expect(isDoubleTap(null, first)).toBe(false);
 	});
 });
 

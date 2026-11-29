@@ -5,7 +5,7 @@ import { ArtifactPane } from "../components.js";
 import { routes } from "../links.js";
 import { Link } from "../router.js";
 import { useProjectLive } from "../store.js";
-import { Async, Badge, Empty, PageHeader, formatTime, useAsync, type IconName, type Tone } from "../ui.js";
+import { Async, Badge, Empty, Icon, PageHeader, cx, formatTime, useAsync, type IconName, type Tone } from "../ui.js";
 
 interface Verdict {
 	readonly tone: Tone;
@@ -26,7 +26,7 @@ export function analysisVerdict(summary: AnalysisSummary): Verdict {
 function AnalysisList({ slug, analyses, selected }: { slug: string; analyses: readonly AnalysisSummary[]; selected: string | undefined }): ReactNode {
 	return (
 		<div className="table-scroll">
-		<table className="ev-table">
+		<table className="ev-table table-cards">
 			<thead>
 				<tr>
 					<th>Analysis</th>
@@ -48,14 +48,16 @@ function AnalysisList({ slug, analyses, selected }: { slug: string; analyses: re
 								</Link>
 								<div className="ev-muted">{summary.loadError ?? summary.definition.purpose}</div>
 							</td>
-							<td>{summary.definition.kind ?? "—"}</td>
-							<td>
+							<td data-label="Kind">{summary.definition.kind ?? "—"}</td>
+							<td data-label="Result">
 								<Badge tone={verdict.tone} icon={verdict.icon}>
 									{verdict.label}
 								</Badge>
 							</td>
-							<td className="ev-num">{summary.runCount}</td>
-							<td>{formatTime(summary.latest?.startedAt)}</td>
+							<td className="ev-num" data-label="Runs">
+								{summary.runCount}
+							</td>
+							<td data-label="Last run">{formatTime(summary.latest?.startedAt)}</td>
 						</tr>
 					);
 				})}
@@ -83,10 +85,14 @@ export default function Analyses({ slug, id }: { slug: string; id: string | unde
 					data.analyses.length === 0 ? (
 						<Empty title="No analyses yet">The concept stage defines the first ones (ripple, losses, thermal estimates) while it selects parts.</Empty>
 					) : (
-						<div className="analyses">
+						// Below 1024 px: the list, or the open analysis with a button back to the list (as on Artifacts).
+						<div className={cx("analyses", entry !== undefined && "analyses--open")}>
 							<section className="section section--flush analyses__list">
 								<AnalysisList slug={slug} analyses={data.analyses} selected={id} />
 							</section>
+							<Link to={routes.analyses(slug)} className="ev-button artifacts__back analyses__back">
+								<Icon name="chevron" className="icon--back" /> All analyses
+							</Link>
 							{entry && view ? (
 								selected?.loadError ? (
 									<Empty title="This analysis could not be loaded">{selected.loadError}</Empty>

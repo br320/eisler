@@ -65,6 +65,14 @@ export function PdfViewer(props: ViewerProps): ReactNode {
 		<Frame kind="pdf" label={props.entry.title} toolbar={toolbar} side={listed.length > 0 ? <MarkerList items={listed} title="Comments and findings" /> : undefined}>
 			{reachable.status === "loading" ? <Loading what="document" /> : null}
 			{reachable.status === "error" ? <ErrorMessage title="The PDF could not be loaded" error={reachable.error} /> : null}
+			{reachable.status === "ready" ? (
+				<p className="ev-narrow-only ev-embed-note">
+					Phone browsers often show only the first page here, or nothing.{" "}
+					<a className="ev-link" href={`${view.url}#page=${shown.page}`} target="_blank" rel="noopener">
+						Open the PDF at page {shown.page}
+					</a>
+				</p>
+			) : null}
 			{reachable.status === "ready" ? <iframe key={shown.visit} className="ev-embed" title={props.entry.title} src={`${view.url}#page=${shown.page}`} /> : null}
 		</Frame>
 	);

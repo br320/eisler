@@ -184,7 +184,7 @@ export default function Projects(): ReactNode {
 							data.projects.length === 0 ? (
 								<Empty title="No projects yet">Write a brief on the right; the project appears here as soon as it is created.</Empty>
 							) : (
-								<table className="ev-table">
+								<table className="ev-table table-cards">
 									<thead>
 										<tr>
 											<th>Project</th>
@@ -199,16 +199,18 @@ export default function Projects(): ReactNode {
 											.map((project) => (
 												<tr key={project.slug}>
 													<td>
-														<Link className="ev-link strong" to={routes.run(project.slug)}>
+														<Link className="ev-link strong table-cards__primary" to={routes.run(project.slug)}>
 															{project.name}
 														</Link>
 														<div className="ev-muted ev-ref">{project.slug}</div>
 													</td>
-													<td>
+													<td data-label="Status">
 														<StatusBadge table={RUN_STATUS} status={project.status} />
 													</td>
-													<td>{project.currentStage ?? "—"}</td>
-													<td title={project.updatedAt}>{formatAge(project.updatedAt)}</td>
+													<td data-label="Stage">{project.currentStage ?? "—"}</td>
+													<td data-label="Updated" title={project.updatedAt}>
+														{formatAge(project.updatedAt)}
+													</td>
 												</tr>
 											))}
 									</tbody>

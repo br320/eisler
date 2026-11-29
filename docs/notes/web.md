@@ -346,3 +346,109 @@ the state was looked at in headless Chromium against the installed service.
 - Run page: the escalation banner/modal shows whenever an active run has `escalation` (other features may keep
   working, so not only in `awaiting-human`), and names the queued ones (`RunState.escalationQueue`). The limit
   poll and the activity feed treat `awaiting-human` with live agents as running.
+
+## Phones and tablets (mobile builder, 2026-11-28)
+
+Below **1024 px** the app is a responsive adaptation of the same design (same tokens, palette, both themes); at
+1024 px and wider nothing changed (checked pixel by pixel, see "Verified" below). Everything is in the last
+part of `src/app.css` ("Phones and tablets"), plus these code changes:
+
+- `App.tsx`: one `Frame` component now holds rail + main column for every layout (before, four copies). Below
+  1024 px a **menu bar** (`MobileBar`: menu button, project name, a "Gate" button while the gate is open) replaces
+  the rail; the rail becomes a **drawer** (`.rail--open`, `visibility: hidden` while closed so focus cannot land
+  in it) that closes on navigation, Escape and a tap on the scrim. Icon `menu` added to `ui.tsx`.
+- `main.tsx` `trackVisualViewport()`: publishes `--app-vv-top` / `--app-vv-height` from `window.visualViewport`;
+  below 1024 px the modal is a **bottom sheet sized to the visible viewport**, so the on-screen keyboard never
+  covers the field or the buttons, and a focused field in a modal is scrolled into view when the keyboard opens.
+- `index.html` viewport: `viewport-fit=cover` (safe-area insets are used for every edge: bars, drawer, page
+  gutters, sheet footer) and `interactive-widget=resizes-content` (Chrome on Android shrinks the layout instead of
+  covering it).
+- Tables that are the main content of a phone screen become **one card per row** (`.table-cards`, each cell
+  labelled from `data-label`): projects list, feedback, analyses list, library parts, model per role. Other
+  tables (metrics, gate BOM, viewers' tables) scroll inside their own `.table-scroll` container.
+- Artifacts screen: the list *or* the open artifact (class `artifacts--open`), with an "All" button back to the
+  list; viewers get a fixed height (`100svh − 160 px`, landscape `100svh − 84 px`) so the page can still be
+  scrolled past them from the bars and details.
+- Run: stage list and activity stack and scroll with the page; Gate: the decision panel follows the items
+  (not sticky); `.content` is `position: relative` below 1024 px (see facts). The working stage is centred only
+  inside the stage list's own scroll container (`revealInStageList`, desktop); below 1024 px the screen opens at
+  the top, with the header, run controls and the escalation / limit banners in view (it used `scrollIntoView`,
+  which scrolled the whole page 400–1000 px down on touch sizes).
+- Activity feed: text and tool rows are buttons. A tap (click, Enter) shows the row's whole text in
+  `.feed__detail` under the list ("Full text of the selected step", scrolled into view; a second tap or × closes
+  it). The tooltip stays for mouse users. Rows themselves stay one 26-px line so the list can stay virtual.
+- Analyses: like Artifacts, below 1024 px the list *or* the open analysis (`analyses--open`), with an
+  "All analyses" button (`.artifacts__back` styling) back to the list.
+- Disabled buttons whose reason was only a tooltip (Gate "Approve and continue" / "Send back with changes", Run
+  "Comment on the current stage") also write the reason in a `.touch-reason` line, shown only below 1024 px.
+- Sizes below 1024 px: `--ev-control` 44 px (every button, select, tab, rail and tree row), type one or two
+  pixels up per step (xs 12, sm 13, md 15, lg 17, xl 20), and 16 px in every input (phones zoom the page when
+  a smaller field is focused).
+
+Browser checks: `dev/check-app.mjs --device phone|small|landscape|tablet|keyboard|desktop` emulates a touch
+device (real touch events, `pointer: coarse`, DPR 3) and **fails a route whose document scrolls sideways, or
+whose document instead of `.content` scrolls at all**. `--steps dev/flows-mobile.mjs` drives the flows with
+touch: `drawer`, `nav`, `board` (pinch, pan, double-tap, Fit, a layer toggle, press-and-hold → feedback sent),
+`sch`, `model3d`, `keyboard` (feedback sheet in a 390 × 470 viewport), `gate` (approves!), `esc`, `feedback`,
+`newproject`, `report` (needs a real rendered report in the fixture, see below), `signin` (mock server only).
+
+```sh
+node packages/web/dev/serve-fixture.ts --port 8095 &
+npx vite --mode mock --port 5199 --strictPort   # in packages/web, for `signin`: the fixture has no models API
+node dev/check-app.mjs --url http://127.0.0.1:8095 --device phone --steps dev/flows-mobile.mjs board=/projects/usb-pd-source/artifacts/kicad/usb-pd-source.kicad_pcb@9000
+```
+
+### Verified (headless Chromium 158, fixture server on port 8095, mock server on 5199)
+
+- 18 routes (every screen, both viewers, PDF, library item, transcript) at 390 × 844 (light and dark),
+  360 × 740, 844 × 390 and 820 × 1180: no sideways scroll, no document scroll, no console error except the
+  fixture's own `GET /api/models` 404 on the Run screen (pre-existing: `serve-fixture.ts` passes no models
+  service).
+- Touch flows at 390 × 844: drawer → "Decision log" in two taps; board fit 48 % → pinch 145 % → double-tap
+  290 % → Fit 48 %, one-finger drag moved the drawing by exactly (60, 40); layer toggle by tap; press-and-hold
+  opened the feedback sheet with a point anchor, the comment was stored by the server (`F-0003`, `point`) and
+  pinned; schematic pinch 28 % → 56 %; 3D: one-finger orbit and a pinch each changed the picture; gate approved
+  by a tap (server stored `{ round: 1, action: "approve" }`); escalation sheet with 44-px buttons; report:
+  a swipe and the 56 × 44 px next button each moved the slide (phone and landscape); new-project field focused
+  at 16 px; Models (mock): "Sign in with Claude" → link `target=_blank`, code field focused at 16 px and in view,
+  code pasted, sign-in finished, 10 role pickers 44 px tall. Smallest control found on a screen: 44 px.
+- With the keyboard open (390 × 470): the feedback sheet's field (167–300) and Send button (414–458) on screen.
+- 1440 × 900 before/after the change, 14 routes light + 3 dark + 2 mock: identical apart from antialiasing
+  noise of a few pixels and live timers.
+- Screenshots: `docs/screenshots/mobile/` (390 wide unless named landscape).
+
+### Review fixes (fixer, 2026-11-28; `docs/reviews/mobile.md`, Resolution)
+
+Run screen scroll, feed full text, analyses list-or-item, landscape Fit, touch targets, layer names, holds beside
+a pin, disabled reasons: see the Resolution section of the review for the before/after numbers. Touch targets
+added below 1024 px: mobile-bar "Gate" 44 px, `.ev-tab` min-width 44 px, Reviews fold summaries 44 px, the
+Projects "Models: …" health link 44 px. `flows-mobile.mjs keyboard` now presses away from existing pins, so it
+passes after a `board` run without restarting the fixture.
+
+### Facts discovered
+
+- **A tap that lands while a scroll container is still scrolling only stops the scroll** (Chromium, as on a real
+  phone). Flows wait ~1 s after `scrollIntoView` before touching.
+- **`.visually-hidden` legends (absolute, no positioned ancestor) made the whole document scroll** by their
+  offset inside `.content` (2286 px on the gate page). On a phone that drags the menu bar away; below 1024 px
+  `.content` is now positioned. The same latent issue exists on desktop and was left alone there
+  (desktop had to stay unchanged); one line (`.content { position: relative }`) fixes it if wanted.
+- Phone browsers often do not render a PDF inside an `<iframe>` (Android Chrome shows nothing, iOS the first
+  page): the PDF viewer offers "Open the PDF at page n" below 1024 px.
+- `Emulation.setTouchEmulationEnabled` + `mobile: true` makes `(pointer: coarse)` match in headless Chromium.
+- A real keyboard cannot be emulated headless; the 390 × 470 `keyboard` device is the layout Chrome on Android
+  produces with `interactive-widget=resizes-content`. iOS Safari keeps the layout viewport and moves the visual
+  one, which `--app-vv-*` follows; that path is **not verified on a device**.
+
+### Not done / limits
+
+- Not tried on a physical phone or tablet (iOS Safari in particular: keyboard and `visualViewport`).
+- Activity feed rows are one 26-px line (a dense log, below the 44-px target size); a tap selects one and shows
+  its full text below the list.
+- Tooltips (`title`) elsewhere are supplementary and stay hover-only (e.g. `stage__iteration`).
+- Landscape phone: only the Artifacts viewer is sized to start with its controls on screen
+  (`100svh − 134 px`: menu bar, status bar, artifact title bar). Analyses and library viewers sit under a page
+  heading and keep `100svh − 84 px`: their controls are on screen after one scroll past the heading.
+- Metrics, gate BOM and the viewers' data tables scroll sideways inside their container instead of becoming
+  cards.
+- The flows `gate` and `board` change the fixture (approve, a new feedback item); restart the fixture to reset.

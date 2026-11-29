@@ -8,13 +8,17 @@ import {
 	boxToScreen,
 	expand,
 	fitView,
+	isDoubleTap,
 	panBy,
+	pinchStep,
 	toScreen,
 	toUser,
 	zoomAt,
 	type Box,
+	type Pair,
 	type Point,
 	type Size,
+	type Tap,
 	type View,
 } from "./view.js";
 
@@ -54,15 +58,20 @@ export interface StageProps {
 
 const CSS_PX_PER_MM = 96 / 25.4;
 const DRAG_THRESHOLD_PX = 4;
+/** A finger wobbles more than a mouse: below this a touch is still a tap or a press. */
+const TOUCH_SLOP_PX = 10;
+const TAP_MAX_MS = 300;
+const LONG_PRESS_MS = 550;
+const DOUBLE_TAP_ZOOM = 2;
 const KEY_PAN_PX = 64;
 const KEY_ZOOM = 1.25;
 const WHEEL_ZOOM_RATE = 0.0015;
 const PINCH_WHEEL_ZOOM_RATE = 0.01;
 
 type Gesture =
-	| { mode: "pan"; last: Point }
+	| { mode: "pan"; last: Point; start: Point; startedAt: number; moved: boolean; touch: boolean }
 	| { mode: "pick"; start: Point; moved: boolean }
-	| { mode: "pinch"; distance: number; centre: Point };
+	| { mode: "pinch"; pair: Pair };
 
 function isBox(target: Point | Box): target is Box {
 	return "width" in target;
@@ -70,10 +79,6 @@ function isBox(target: Point | Box): target is Box {
 
 function distance(a: Point, b: Point): number {
 	return Math.hypot(a.x - b.x, a.y - b.y);
-}
-
-function midpoint(a: Point, b: Point): Point {
-	return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
 function boxKey(box: Box): string {
@@ -133,6 +138,9 @@ export function Stage(props: StageProps): ReactNode {
 	const appliedFocus = useRef("");
 	const pointers = useRef(new Map<number, Point>());
 	const gesture = useRef<Gesture | null>(null);
+	const lastTap = useRef<Tap | null>(null);
+	const pressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const lastPointerType = useRef("mouse");
 
 	const fitKey = `${boxKey(fitBox)}|${mirrorAxis}`;
 	const limits = useMemo(() => {
@@ -212,20 +220,57 @@ export function Stage(props: StageProps): ReactNode {
 		setCommenting((on) => !on);
 	};
 
+	const cancelPress = (): void => {
+		clearTimeout(pressTimer.current);
+		pressTimer.current = undefined;
+	};
+	useEffect(() => cancelPress, []);
+
+	const pick = (chosen: Pick): void => {
+		setDraft(chosen);
+		setCommenting(false);
+		onPick?.(chosen);
+	};
+
+	/** Press and hold with one finger: a comment on that point, without entering comment mode first. */
+	const startPress = (at: Point): void => {
+		cancelPress();
+		if (!onPick) return;
+		pressTimer.current = setTimeout(() => {
+			pressTimer.current = undefined;
+			const active = gesture.current;
+			if (!view || active?.mode !== "pan" || active.moved || pointers.current.size !== 1) return;
+			gesture.current = null;
+			lastTap.current = null;
+			pick({ kind: "point", ...toUser(view, at, mirrorAxis) });
+		}, LONG_PRESS_MS);
+	};
+
 	const onPointerDown = (event: PointerEvent<HTMLDivElement>): void => {
 		if (!view || (event.button !== 0 && event.button !== 1)) return;
 		const at = local(event);
+		const touch = event.pointerType === "touch";
+		// A finger on a pin still counts for a pinch; a tap on it stays the pin's (no capture, no comment). Chromium's
+		// touch adjustment also hands the pin a press just beside its finger-sized target; that press is the drawing's,
+		// so a hold next to a pin comments there instead of opening the pin.
+		const pin = event.target instanceof Element ? event.target.closest(".ev-stage__pin") : null;
+		const onPin = pin !== null && (!touch || withinPinTarget(pin, event.clientX, event.clientY));
+		lastPointerType.current = event.pointerType;
 		pointers.current.set(event.pointerId, at);
-		event.currentTarget.setPointerCapture?.(event.pointerId);
-		event.currentTarget.focus({ preventScroll: true });
+		if (!onPin) {
+			event.currentTarget.setPointerCapture?.(event.pointerId);
+			event.currentTarget.focus({ preventScroll: true });
+		}
 		const all = [...pointers.current.values()];
+		cancelPress();
 		if (all.length === 2 && all[0] && all[1]) {
-			gesture.current = { mode: "pinch", distance: distance(all[0], all[1]), centre: midpoint(all[0], all[1]) };
-		} else if (commenting && onPick && event.button === 0) {
+			gesture.current = { mode: "pinch", pair: { a: all[0], b: all[1] } };
+		} else if (commenting && onPick && event.button === 0 && !onPin) {
 			gesture.current = { mode: "pick", start: at, moved: false };
 			setDraft(null);
 		} else {
-			gesture.current = { mode: "pan", last: at };
+			gesture.current = { mode: "pan", last: at, start: at, startedAt: event.timeStamp, moved: all.length > 1, touch };
+			if (touch && all.length === 1 && !onPin) startPress(at);
 		}
 	};
 
@@ -237,6 +282,10 @@ export function Stage(props: StageProps): ReactNode {
 		if (!active || !pointers.current.has(event.pointerId)) return;
 		pointers.current.set(event.pointerId, at);
 		if (active.mode === "pan") {
+			// A finger is still a tap until it leaves the slop circle; the view does not jitter under it.
+			if (!active.moved && distance(at, active.start) < (active.touch ? TOUCH_SLOP_PX : 0)) return;
+			if (!active.moved) cancelPress();
+			active.moved = true;
 			const dx = at.x - active.last.x;
 			const dy = at.y - active.last.y;
 			active.last = at;
@@ -244,15 +293,13 @@ export function Stage(props: StageProps): ReactNode {
 		} else if (active.mode === "pinch") {
 			const all = [...pointers.current.values()];
 			if (!all[0] || !all[1]) return;
-			const nextDistance = distance(all[0], all[1]);
-			const nextCentre = midpoint(all[0], all[1]);
-			const factor = active.distance > 0 ? nextDistance / active.distance : 1;
-			const previousCentre = active.centre;
-			active.distance = nextDistance;
-			active.centre = nextCentre;
-			change((current) => panBy(zoomAt(current, previousCentre, factor, limits), nextCentre.x - previousCentre.x, nextCentre.y - previousCentre.y));
+			const previous = active.pair;
+			const next = { a: all[0], b: all[1] };
+			active.pair = next;
+			change((current) => pinchStep(current, previous, next, limits));
 		} else {
-			if (!active.moved && distance(at, active.start) < DRAG_THRESHOLD_PX) return;
+			const slop = event.pointerType === "touch" ? TOUCH_SLOP_PX : DRAG_THRESHOLD_PX;
+			if (!active.moved && distance(at, active.start) < slop) return;
 			active.moved = true;
 			setDraft({ kind: "region", ...boxFromCorners(toUser(view, active.start, mirrorAxis), toUser(view, at, mirrorAxis)) });
 		}
@@ -263,15 +310,27 @@ export function Stage(props: StageProps): ReactNode {
 		const at = pointers.current.get(event.pointerId) ?? local(event);
 		pointers.current.delete(event.pointerId);
 		event.currentTarget.releasePointerCapture?.(event.pointerId);
+		cancelPress();
 		const remaining = [...pointers.current.values()];
-		gesture.current = remaining[0] ? { mode: "pan", last: remaining[0] } : null;
-		if (!view || !onPick || active?.mode !== "pick" || event.type === "pointercancel") return;
-		const pick: Pick = active.moved
-			? { kind: "region", ...boxFromCorners(toUser(view, active.start, mirrorAxis), toUser(view, at, mirrorAxis)) }
-			: { kind: "point", ...toUser(view, active.start, mirrorAxis) };
-		setDraft(pick);
-		setCommenting(false);
-		onPick(pick);
+		// The finger left after a pinch pans, but never counts as a tap or a press.
+		gesture.current = remaining[0] ? { mode: "pan", last: remaining[0], start: remaining[0], startedAt: event.timeStamp, moved: true, touch: true } : null;
+		if (!view || !active || event.type === "pointercancel") return;
+		if (active.mode === "pan" && active.touch && !active.moved && event.timeStamp - active.startedAt <= TAP_MAX_MS) {
+			const tap: Tap = { ...at, at: event.timeStamp };
+			if (isDoubleTap(lastTap.current, tap)) {
+				lastTap.current = null;
+				change((current) => zoomAt(current, at, DOUBLE_TAP_ZOOM, limits));
+			} else {
+				lastTap.current = tap;
+			}
+			return;
+		}
+		if (!onPick || active.mode !== "pick") return;
+		pick(
+			active.moved
+				? { kind: "region", ...boxFromCorners(toUser(view, active.start, mirrorAxis), toUser(view, at, mirrorAxis)) }
+				: { kind: "point", ...toUser(view, active.start, mirrorAxis) },
+		);
 	};
 
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -304,13 +363,17 @@ export function Stage(props: StageProps): ReactNode {
 			className={cx("ev-stage", `ev-stage--${props.surface ?? "paper"}`, commenting && "ev-stage--commenting")}
 			data-testid="stage"
 			role="group"
-			aria-label={`${props.label}. Drag to pan, scroll to zoom; plus and minus zoom, arrow keys pan, 0 fits${onPick ? ", C toggles comment mode" : ""}.`}
+			aria-label={`${props.label}. Drag to pan, scroll or pinch to zoom, double-tap to zoom in; plus and minus zoom, arrow keys pan, 0 fits${onPick ? ", C toggles comment mode; press and hold to comment on a point" : ""}.`}
 			tabIndex={0}
 			onPointerDown={onPointerDown}
 			onPointerMove={onPointerMove}
 			onPointerUp={onPointerUp}
 			onPointerCancel={onPointerUp}
 			onPointerLeave={() => setCursor(null)}
+			onContextMenu={(event) => {
+				// A long press is a comment here, not the browser's menu.
+				if (lastPointerType.current === "touch") event.preventDefault();
+			}}
 			onKeyDown={onKeyDown}
 		>
 			{view ? (
@@ -337,7 +400,7 @@ export function Stage(props: StageProps): ReactNode {
 					<Button variant="primary" pressed={commenting} onClick={toggleCommenting} title="Pick a point or a region to comment on (C)">
 						{commenting ? "Cancel" : "Comment"}
 					</Button>
-					{commenting ? <span className="ev-stage__hint">Click a point or drag a region</span> : null}
+					{commenting ? <span className="ev-stage__hint">Tap or click a point, or drag a region</span> : null}
 				</div>
 			) : null}
 
@@ -371,6 +434,14 @@ interface OverlayProps {
 	mirrorAxis: number | null;
 }
 
+/** Half the side of a pin's finger-sized target (`.ev-stage__pin::after` in `viewers.css`: the 22-px pin plus 11 px around). */
+const PIN_TARGET_RADIUS_PX = 22;
+
+function withinPinTarget(pin: Element, x: number, y: number): boolean {
+	const box = pin.getBoundingClientRect();
+	return Math.hypot(x - (box.left + box.width / 2), y - (box.top + box.height / 2)) <= PIN_TARGET_RADIUS_PX;
+}
+
 function PlacedPin({ placed, view, mirrorAxis }: OverlayProps & { placed: PlacedMarker }): ReactNode {
 	const tone = markerTone(placed.marker);
 	const region = isBox(placed.at) ? boxToScreen(view, placed.at, mirrorAxis) : null;
@@ -387,7 +458,10 @@ function PlacedPin({ placed, view, mirrorAxis }: OverlayProps & { placed: Placed
 				title={markerTitle(placed.marker)}
 				aria-label={markerTitle(placed.marker)}
 				data-marker={placed.marker.id}
-				onPointerDown={(event) => event.stopPropagation()}
+				onPointerDown={(event) => {
+					// Touch reaches the stage so that a pinch may start on a pin; a mouse press on a pin never pans.
+					if (event.pointerType !== "touch") event.stopPropagation();
+				}}
 				onClick={() => placed.marker.onOpen?.()}
 			>
 				{placed.number}

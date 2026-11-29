@@ -43,7 +43,13 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }): React
 
 const THEME_LOOK = { system: { icon: "auto", label: "Theme: system" }, light: { icon: "sun", label: "Theme: light" }, dark: { icon: "moon", label: "Theme: dark" } } as const;
 
-function Rail({ pathname, project }: { pathname: string; project?: { slug: string; name: string; gateOpen: boolean } }): ReactNode {
+interface RailProject {
+	readonly slug: string;
+	readonly name: string;
+	readonly gateOpen: boolean;
+}
+
+function Rail({ pathname, project, open }: { pathname: string; project?: RailProject | undefined; open: boolean }): ReactNode {
 	const [theme, setTheme] = useTheme();
 	const top: NavItem[] = [
 		{ to: routes.projects(), label: "Projects", icon: "projects" },
@@ -66,7 +72,7 @@ function Rail({ pathname, project }: { pathname: string; project?: { slug: strin
 					{ to: routes.report(slug), label: "Report", icon: "slides" },
 				];
 	return (
-		<nav className="rail" aria-label="Main">
+		<nav id="app-nav" className={cx("rail", open && "rail--open")} aria-label="Main">
 			<Link to={routes.projects()} className="rail__brand" title="Eisler">
 				<span className="rail__mark" aria-hidden="true">
 					E
@@ -95,6 +101,53 @@ function Rail({ pathname, project }: { pathname: string; project?: { slug: strin
 				</button>
 			</div>
 		</nav>
+	);
+}
+
+/** Narrow screens (below 1024 px) only: the bar that holds the menu button. On wider screens CSS hides it. */
+function MobileBar({ title, to, project, navOpen, onMenu }: { title: string; to: string; project?: RailProject | undefined; navOpen: boolean; onMenu: () => void }): ReactNode {
+	return (
+		<header className="mobilebar">
+			<button type="button" className="mobilebar__menu" aria-label="Menu" aria-expanded={navOpen} aria-controls="app-nav" onClick={onMenu}>
+				<Icon name="menu" />
+			</button>
+			<Link to={to} className="mobilebar__title">
+				{title}
+			</Link>
+			{project?.gateOpen ? (
+				<Link to={routes.gate(project.slug)} className="mobilebar__gate">
+					<Icon name="gate" /> Gate
+				</Link>
+			) : null}
+		</header>
+	);
+}
+
+/**
+ * Rail, main column and (narrow screens) the menu bar. Below 1024 px the rail is a drawer the menu button opens;
+ * it closes when the address changes, on Escape and on a tap outside it.
+ */
+function Frame({ pathname, project, header, children }: { pathname: string; project?: RailProject; header?: ReactNode; children: ReactNode }): ReactNode {
+	const [navOpen, setNavOpen] = useState(false);
+	useEffect(() => setNavOpen(false), [pathname]);
+	useEffect(() => {
+		if (!navOpen) return;
+		const onKey = (event: KeyboardEvent): void => {
+			if (event.key === "Escape") setNavOpen(false);
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [navOpen]);
+	return (
+		<>
+			<MobileBar title={project?.name ?? "Eisler"} to={project ? routes.run(project.slug) : routes.projects()} project={project} navOpen={navOpen} onMenu={() => setNavOpen((open) => !open)} />
+			<Rail pathname={pathname} project={project} open={navOpen} />
+			{navOpen ? <div className="nav-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} /> : null}
+			<div className="app__main">
+				{header}
+				<main className="content">{children}</main>
+			</div>
+		</>
 	);
 }
 
@@ -232,14 +285,9 @@ function ProjectLayout({ slug, rest, search, count, pathname }: { slug: string; 
 	// A project that does not exist has no screens: offering its navigation would only lead to more errors.
 	if (error instanceof ApiError && error.code === "not_found") {
 		return (
-			<>
-				<Rail pathname={pathname} />
-				<div className="app__main">
-					<main className="content">
-						<ErrorPanel title={`There is no project "${slug}"`} error={error} onRetry={() => setAttempt((value) => value + 1)} />
-					</main>
-				</div>
-			</>
+			<Frame pathname={pathname}>
+				<ErrorPanel title={`There is no project "${slug}"`} error={error} onRetry={() => setAttempt((value) => value + 1)} />
+			</Frame>
 		);
 	}
 
@@ -260,14 +308,18 @@ function ProjectFrame({ slug, pathname, children }: { slug: string; pathname: st
 	const live = useProjectLive();
 	const onGate = pathname === routes.gate(slug);
 	return (
-		<>
-			<Rail pathname={pathname} project={{ slug, name: live.project?.name ?? slug, gateOpen: live.run?.status === "awaiting-gate" }} />
-			<div className="app__main">
-				<TopBar slug={slug} />
-				{onGate ? null : <GateBanner slug={slug} />}
-				<main className="content">{children}</main>
-			</div>
-		</>
+		<Frame
+			pathname={pathname}
+			project={{ slug, name: live.project?.name ?? slug, gateOpen: live.run?.status === "awaiting-gate" }}
+			header={
+				<>
+					<TopBar slug={slug} />
+					{onGate ? null : <GateBanner slug={slug} />}
+				</>
+			}
+		>
+			{children}
+		</Frame>
 	);
 }
 
@@ -290,28 +342,18 @@ export function App(): ReactNode {
 	let body: ReactNode;
 	if (unauthorized) {
 		body = (
-			<>
-				<Rail pathname={pathname} />
-				<div className="app__main">
-					<main className="content">
-						<TokenHint />
-					</main>
-				</div>
-			</>
+			<Frame pathname={pathname}>
+				<TokenHint />
+			</Frame>
 		);
 	} else if (project?.slug !== undefined) {
 		body = <ProjectLayout key={project.slug} slug={project.slug} rest={project.rest ?? ""} search={search} count={count} pathname={pathname} />;
 	} else {
 		const library = pathname === "/library" ? { rest: "" } : matchRoute("/library/*rest", pathname);
 		body = (
-			<>
-				<Rail pathname={pathname} />
-				<div className="app__main">
-					<main className="content">
-						<Suspense fallback={<Loading what="the screen" />}>{pathname === "/" ? <Projects /> : pathname === routes.models() ? <Models /> : library ? <Library rest={library.rest ?? ""} /> : <NotFound />}</Suspense>
-					</main>
-				</div>
-			</>
+			<Frame pathname={pathname}>
+				<Suspense fallback={<Loading what="the screen" />}>{pathname === "/" ? <Projects /> : pathname === routes.models() ? <Models /> : library ? <Library rest={library.rest ?? ""} /> : <NotFound />}</Suspense>
+			</Frame>
 		);
 	}
 	return <div className={cx("ev-root", "app")}>{body}</div>;

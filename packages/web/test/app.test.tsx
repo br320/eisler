@@ -142,6 +142,9 @@ describe("run", () => {
 		const feed = await screen.findByRole("log", { name: "Agent activity" });
 		await waitFor(() => expect(within(feed).getByText(/clearance violation near U2 pad 3 — failed/)).toBeTruthy());
 		expect(within(feed).getAllByText("pcb_route_track")).toHaveLength(2);
+		// A tap on a row shows its whole text (a phone has no hover for the tooltip).
+		fireEvent.click(within(feed).getByText(/clearance violation near U2 pad 3 — failed/).closest("button") ?? expect.fail("feed row is not a button"));
+		expect((await screen.findByRole("status", { name: "Full text of the selected step" })).textContent).toMatch(/pcb_route_track — .*clearance violation near U2 pad 3 \(failed\)/);
 
 		const routing = data.runStages.find((stage) => stage.key === "routing");
 		backend.emit(data.SLUG, { type: "stage", stage: { ...routing!, status: "passed", iteration: 3 } } satisfies RunEvent);

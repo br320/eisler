@@ -42,20 +42,20 @@ function Row({ slug, item, canRerun }: { slug: string; item: Feedback; canRerun:
 				<div className="ev-muted">{formatTime(item.createdAt)}</div>
 				{item.author ? <div className="ev-muted">{item.author}</div> : null}
 			</td>
-			<td>
+			<td data-label="Status">
 				<StatusBadge table={FEEDBACK_STATUS} status={item.status} />
 			</td>
-			<td className="feedback__text">
+			<td className="feedback__text" data-label="Comment">
 				<p>{item.text}</p>
 				<RefLink slug={slug} at={item.target}>
 					{item.target.path} · {anchorLabel(item.target.anchor ?? { kind: "artifact" })}
 				</RefLink>
 			</td>
-			<td>
+			<td data-label="Stage">
 				<div>{item.routedTo ?? "—"}</div>
 				{item.deliveredTo ? <div className="ev-muted">delivered to {item.deliveredTo}</div> : <div className="ev-muted">not delivered yet</div>}
 			</td>
-			<td className="feedback__text">
+			<td className="feedback__text" data-label="Resolution">
 				{item.resolution ? (
 					<>
 						<p>{item.resolution.note}</p>
@@ -93,7 +93,7 @@ export default function FeedbackScreen({ slug }: { slug: string }): ReactNode {
 			) : (
 				<section className="section section--flush">
 					<div className="table-scroll">
-						<table className="ev-table">
+						<table className="ev-table table-cards">
 							<thead>
 								<tr>
 									<th>Item</th>

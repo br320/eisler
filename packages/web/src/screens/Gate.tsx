@@ -268,6 +268,9 @@ function GateBody({ slug, pkg, stored, onDecided, onConflict }: { slug: string; 
 	const choiceOf = (id: string): Choice => shown.get(id) ?? APPROVED;
 	const changed = pkg.items.filter((item) => choiceOf(item.id).action === "change");
 	const missingNotes = changed.filter((item) => choiceOf(item.id).note.trim() === "");
+	// Why a decision button is off: its tooltip on a desktop, a line under the buttons on a phone (no hover there).
+	const approveBlocked = changed.length > 0 ? "Some items are marked “Change”: send the round back, or set them to “Approve”" : undefined;
+	const redirectBlocked = changed.length === 0 && note.trim() === "" ? "Mark at least one item “Change”, or write a note saying what to change" : undefined;
 	const groups = useMemo(() => {
 		const byFeature = new Map<string, GateItem[]>();
 		for (const item of pkg.items) byFeature.set(item.feature ?? "", [...(byFeature.get(item.feature ?? "") ?? []), item]);
@@ -401,7 +404,7 @@ function GateBody({ slug, pkg, stored, onDecided, onConflict }: { slug: string; 
 							variant="primary"
 							busy={busy === "approve"}
 							disabled={busy !== undefined || changed.length > 0}
-							title={changed.length > 0 ? "Some items are marked “Change”: send the round back, or set them to “Approve”" : undefined}
+							title={approveBlocked}
 							onClick={() => void send("approve")}
 						>
 							Approve and continue
@@ -409,7 +412,7 @@ function GateBody({ slug, pkg, stored, onDecided, onConflict }: { slug: string; 
 						<Button
 							busy={busy === "redirect"}
 							disabled={busy !== undefined || missingNotes.length > 0 || (changed.length === 0 && note.trim() === "")}
-							title={changed.length === 0 && note.trim() === "" ? "Mark at least one item “Change”, or write a note saying what to change" : undefined}
+							title={redirectBlocked}
 							onClick={() => void send("redirect")}
 						>
 							Send back with changes
@@ -421,6 +424,7 @@ function GateBody({ slug, pkg, stored, onDecided, onConflict }: { slug: string; 
 									: "The concept is reworked for the features you changed, then comes back here."
 								: "Approving starts the schematic; the run then continues to the final report on its own."}
 						</span>
+						{approveBlocked || redirectBlocked ? <span className="ev-muted touch-reason">{[approveBlocked, redirectBlocked].filter(Boolean).join(". ")}.</span> : null}
 					</div>
 				</section>
 			)}

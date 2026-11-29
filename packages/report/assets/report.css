@@ -1220,6 +1220,34 @@ figcaption {
 	}
 }
 
+/* Touch: next / previous and the bar buttons are finger-sized (swiping the deck also moves). */
+@media screen and (max-width: 860px), screen and (pointer: coarse) {
+	:root {
+		--bar-height: 48px;
+		--foot-height: 60px;
+	}
+
+	.bar {
+		padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+	}
+
+	.bar-button {
+		min-height: 40px;
+		padding: 8px 16px;
+		font-size: 14px;
+	}
+
+	.foot {
+		padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
+	}
+
+	.nav {
+		width: 56px;
+		height: 44px;
+		font-size: 28px;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.js .slide.active,
 	.js .slide.active .bar-fill {

@@ -322,13 +322,16 @@ interface LayerRowProps {
 function LayerRow({ layer, state, active, failed, onChange, onActivate }: LayerRowProps): ReactNode {
 	return (
 		<li className={cx("ev-layer-row", active && "ev-layer-row--active", failed && "ev-layer-row--failed")}>
-			<input
-				type="checkbox"
-				className="ev-checkbox"
-				checked={state.visible}
-				aria-label={`Show ${layer.title}`}
-				onChange={(event) => onChange({ visible: event.currentTarget.checked })}
-			/>
+			{/* The label is the finger-sized target on touch screens; elsewhere it has no box of its own. */}
+			<label className="ev-layer-row__toggle">
+				<input
+					type="checkbox"
+					className="ev-checkbox"
+					checked={state.visible}
+					aria-label={`Show ${layer.title}`}
+					onChange={(event) => onChange({ visible: event.currentTarget.checked })}
+				/>
+			</label>
 			<input
 				type="color"
 				className="ev-swatch"

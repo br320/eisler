@@ -65,7 +65,7 @@ export async function createModelScene(container: HTMLElement, glb: ArrayBuffer)
 	const canvas = renderer.domElement;
 	canvas.className = "ev-model__canvas";
 	canvas.tabIndex = 0;
-	canvas.setAttribute("aria-label", "3D model. Drag to orbit, scroll to zoom, right-drag or arrow keys to pan.");
+	canvas.setAttribute("aria-label", "3D model. Drag to orbit, scroll or pinch to zoom, right-drag, two-finger drag or arrow keys to pan.");
 
 	const scene = new Scene();
 	const pmrem = new PMREMGenerator(renderer);

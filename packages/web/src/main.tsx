@@ -17,8 +17,33 @@ function stripToken(): void {
 	navigate(`${url.pathname}${url.search}${url.hash}`, { replace: true });
 }
 
+/**
+ * Publishes the visible part of the page (what the on-screen keyboard leaves) as `--app-vv-top` and
+ * `--app-vv-height`, so a dialog can sit above the keyboard, and keeps a focused field in view inside it.
+ */
+function trackVisualViewport(): void {
+	const viewport = window.visualViewport;
+	if (!viewport) return;
+	const root = document.documentElement;
+	const update = (): void => {
+		root.style.setProperty("--app-vv-top", `${viewport.offsetTop}px`);
+		root.style.setProperty("--app-vv-height", `${viewport.height}px`);
+	};
+	viewport.addEventListener("scroll", update);
+	viewport.addEventListener("resize", () => {
+		update();
+		// The keyboard opened or closed: keep the field being typed in visible in its dialog.
+		const field = document.activeElement;
+		if (field instanceof HTMLElement && field.matches("input, textarea, select") && field.closest(".modal")) {
+			void field.scrollIntoView({ block: "nearest" });
+		}
+	});
+	update();
+}
+
 async function start(): Promise<void> {
 	stripToken();
+	trackVisualViewport();
 	applyTheme(storedTheme());
 	if (import.meta.env.MODE === "mock") {
 		const { startBrowserMock } = await import("./mock/install.js");

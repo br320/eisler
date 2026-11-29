@@ -302,3 +302,12 @@ None found.
 - `postMessage` of the current slide id to the parent window, so the web app can anchor feedback without reading
   the iframe's hash.
 - Verifying table cells against their sources the way `value` blocks are.
+
+## Touch sizes (mobile builder, 2026-11-28)
+
+`assets/report.css`, block "Touch": below 860 px or with a coarse pointer the bar is 48 px, the footer 60 px,
+previous/next are 56 × 44 px and the bar buttons 40 px tall; bar and footer keep clear of the safe-area insets.
+The script was unchanged: swiping the deck (≥ 60 px, mostly horizontal) and the outer-eighth tap zones already
+existed. Verified inside the app's Report screen in headless Chromium at 390 × 844 and 844 × 390 with a report
+rendered by this package's tests: a swipe and a tap on "next" each moved the slide. `npx vitest run
+packages/report`: 14 passed.

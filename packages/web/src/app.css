@@ -842,6 +842,46 @@ a.ev-button {
 	text-overflow: ellipsis;
 }
 
+/* Text and tool rows are buttons (a tap shows the full text); zero specificity, so the row rules above still win. */
+:where(button.feed__row) {
+	width: 100%;
+	margin: 0;
+	border-width: 0 0 0 2px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+button.feed__row:hover,
+.feed__row--selected {
+	background: var(--ev-accent-soft);
+}
+
+.feed__detail {
+	display: flex;
+	flex: none;
+	align-items: flex-start;
+	gap: var(--ev-space-2);
+	margin-top: var(--ev-space-2);
+	padding: var(--ev-space-1) var(--ev-space-1) var(--ev-space-1) var(--ev-space-3);
+	border: 1px solid var(--ev-border);
+	border-radius: var(--ev-radius-sm);
+	background: var(--ev-surface);
+}
+
+.feed__detail-text {
+	flex: 1 1 0;
+	min-width: 0;
+	max-height: 9em;
+	margin: var(--ev-space-1) 0;
+	overflow-y: auto;
+	font-size: var(--ev-text-sm);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
 /* ---------- What the agents are doing now ---------- */
 
 .live {
@@ -1733,4 +1773,592 @@ ul.notice-block {
 
 .prose-note {
 	max-width: 80ch;
+}
+
+/* ---------- Phones and tablets (below 1024 px) ----------
+ * The same design adapted to touch: the rail becomes a drawer behind a menu bar, every page is one column that
+ * the content area scrolls, controls are at least 44 px, and the edges respect the safe-area insets. At 1024 px
+ * and wider none of this applies. The type scale keeps its steps, one or two pixels larger on small screens.
+ */
+
+.mobilebar,
+.nav-scrim,
+.artifacts__back,
+.touch-reason {
+	display: none;
+}
+
+.icon--back {
+	transform: rotate(180deg);
+}
+
+@media (max-width: 1023px) {
+	:root {
+		--ev-control: 44px;
+		--ev-text-xs: 12px;
+		--ev-text-sm: 13px;
+		--ev-text-md: 15px;
+		--ev-text-lg: 17px;
+		--ev-text-xl: 20px;
+		--app-gutter-left: max(var(--ev-space-3), env(safe-area-inset-left));
+		--app-gutter-right: max(var(--ev-space-3), env(safe-area-inset-right));
+	}
+
+	.app {
+		display: flex;
+		flex-direction: column;
+		/* Text the browser would otherwise enlarge on rotation. */
+		-webkit-text-size-adjust: 100%;
+		text-size-adjust: 100%;
+	}
+
+	/* 16 px is the size below which phone browsers zoom the page when a field is focused. */
+	.app .ev-input,
+	.app select,
+	.app textarea {
+		font-size: 16px;
+	}
+
+	.mobilebar {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: var(--ev-space-2);
+		min-height: 48px;
+		padding: env(safe-area-inset-top) max(var(--ev-space-2), env(safe-area-inset-right)) 0 max(var(--ev-space-1), env(safe-area-inset-left));
+		border-bottom: 1px solid var(--ev-border);
+		background: var(--ev-surface);
+	}
+
+	.mobilebar__menu {
+		position: relative;
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--ev-radius-sm);
+		background: none;
+		color: var(--ev-text);
+		cursor: pointer;
+	}
+
+	.mobilebar__menu .icon {
+		width: 22px;
+		height: 22px;
+	}
+
+	.mobilebar__title {
+		flex: 1 1 0;
+		min-width: 0;
+		overflow: hidden;
+		color: var(--ev-text);
+		font-size: var(--ev-text-lg);
+		font-weight: 600;
+		line-height: 44px;
+		text-decoration: none;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.mobilebar__gate {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		gap: var(--ev-space-1);
+		min-height: 44px;
+		padding: 0 var(--ev-space-3);
+		border: 1px solid var(--ev-warning);
+		border-radius: var(--ev-radius);
+		background: var(--ev-warning-soft);
+		color: var(--ev-text);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.mobilebar__gate .icon {
+		color: var(--ev-warning);
+	}
+
+	/* The rail as a drawer. Hidden (not only moved) while closed, so keyboard focus cannot land in it. */
+	.rail {
+		position: fixed;
+		inset: 0 auto 0 0;
+		z-index: 30;
+		box-sizing: border-box;
+		width: min(300px, 86vw);
+		padding: calc(var(--ev-space-3) + env(safe-area-inset-top)) var(--ev-space-2) calc(var(--ev-space-3) + env(safe-area-inset-bottom)) max(var(--ev-space-2), env(safe-area-inset-left));
+		box-shadow: var(--ev-shadow);
+		overscroll-behavior: contain;
+		transform: translateX(-105%);
+		visibility: hidden;
+		transition:
+			transform 180ms ease,
+			visibility 0s linear 180ms;
+	}
+
+	.rail--open {
+		transform: none;
+		visibility: visible;
+		transition: transform 180ms ease;
+	}
+
+	.rail__label {
+		display: inline;
+	}
+
+	.rail__heading {
+		display: block;
+		padding-top: var(--ev-space-2);
+	}
+
+	.rail__link,
+	.rail__brand {
+		justify-content: flex-start;
+		padding: 0 var(--ev-space-3);
+	}
+
+	.rail__brand {
+		min-height: 44px;
+	}
+
+	.rail__link {
+		height: 44px;
+		font-size: var(--ev-text-md);
+	}
+
+	.rail__attention {
+		position: static;
+		margin: 0 0 0 auto;
+	}
+
+	.nav-scrim {
+		position: fixed;
+		inset: 0;
+		z-index: 29;
+		display: block;
+		background: rgb(0 0 0 / 0.4);
+		animation: app-fade 120ms ease;
+	}
+
+	.app__main {
+		flex: 1 1 0;
+	}
+
+	.topbar {
+		flex-wrap: wrap;
+		gap: var(--ev-space-1) var(--ev-space-3);
+		min-height: 0;
+		padding: var(--ev-space-1) var(--app-gutter-right) var(--ev-space-1) var(--app-gutter-left);
+		font-size: var(--ev-text-sm);
+	}
+
+	/* The menu bar already names the project. */
+	.topbar__name,
+	.topbar > .ev-spacer {
+		display: none;
+	}
+
+	.banner {
+		flex-wrap: wrap;
+		padding: var(--ev-space-2) var(--app-gutter-right) var(--ev-space-2) var(--app-gutter-left);
+	}
+
+	.banner > span {
+		flex-basis: calc(100% - 40px);
+	}
+
+	/*
+	 * The content area is the only thing that scrolls. Positioned, it also contains the screen-reader-only
+	 * legends (.visually-hidden), which otherwise make the whole document scroll and drag the menu bar away.
+	 */
+	.content {
+		position: relative;
+		overscroll-behavior-y: contain;
+	}
+
+	.page {
+		gap: var(--ev-space-3);
+		padding: var(--ev-space-3) var(--app-gutter-right) calc(var(--ev-space-5) + env(safe-area-inset-bottom)) var(--app-gutter-left);
+	}
+
+	.page--fill {
+		min-height: 0;
+	}
+
+	.section {
+		padding: var(--ev-space-3);
+	}
+
+	.section--flush {
+		padding: 0;
+	}
+
+	.page-header__text {
+		flex-basis: 100%;
+	}
+
+	.prose,
+	.empty__text {
+		max-width: none;
+	}
+
+	.table-scroll {
+		overscroll-behavior-x: contain;
+	}
+
+	/* Tables that become one card per row: each cell is labelled from its column heading. */
+	.table-cards thead {
+		display: none;
+	}
+
+	.table-cards,
+	.table-cards tbody,
+	.table-cards tr,
+	.table-cards td {
+		display: block;
+	}
+
+	.table-cards tr {
+		padding: var(--ev-space-2) 0;
+		border-bottom: 1px solid var(--ev-border);
+	}
+
+	.section--flush .table-cards tr {
+		padding-right: var(--ev-space-3);
+		padding-left: var(--ev-space-3);
+	}
+
+	.table-cards tr:last-child {
+		border-bottom: 0;
+	}
+
+	.table-cards td {
+		display: grid;
+		grid-template-columns: 7.5em minmax(0, 1fr);
+		align-items: baseline;
+		gap: var(--ev-space-1) var(--ev-space-2);
+		min-width: 0;
+		padding: 2px 0;
+		border: 0;
+		text-align: left;
+	}
+
+	.table-cards td.ev-num {
+		text-align: left;
+	}
+
+	.table-cards td[data-label] > * {
+		grid-column: 2;
+		justify-self: start;
+	}
+
+	.table-cards td[data-label]::before {
+		content: attr(data-label);
+		grid-row: 1 / span 4;
+		font-family: var(--ev-font);
+		color: var(--ev-text-muted);
+		font-size: var(--ev-text-xs);
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	.table-cards td:not([data-label]) {
+		display: block;
+	}
+
+	.table-cards td[data-label] > .ev-input {
+		justify-self: stretch;
+		min-width: 0;
+	}
+
+	.table-cards__primary {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		font-size: var(--ev-text-lg);
+	}
+
+	.form-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.choice {
+		min-height: 44px;
+	}
+
+	.choice input {
+		width: 20px;
+		height: 20px;
+	}
+
+	/* Modal: a sheet from the bottom, sized to the visible viewport so the on-screen keyboard never covers it. */
+	.modal {
+		top: var(--app-vv-top, 0px);
+		bottom: auto;
+		height: var(--app-vv-height, 100%);
+		box-sizing: border-box;
+		align-items: flex-end;
+		padding: max(var(--ev-space-3), env(safe-area-inset-top)) 0 0;
+	}
+
+	.modal__dialog,
+	.modal__dialog--wide {
+		width: 100%;
+		max-height: 100%;
+		border-bottom: 0;
+		border-radius: var(--ev-radius) var(--ev-radius) 0 0;
+	}
+
+	.modal__header,
+	.modal__body {
+		padding-right: var(--app-gutter-right);
+		padding-left: var(--app-gutter-left);
+	}
+
+	.modal__body {
+		overscroll-behavior: contain;
+	}
+
+	.modal__footer {
+		flex-wrap: wrap;
+		padding: var(--ev-space-3) var(--app-gutter-right) calc(var(--ev-space-3) + env(safe-area-inset-bottom)) var(--app-gutter-left);
+	}
+
+	/* Run: the stage list and the activity stack and scroll with the page. */
+	.run {
+		flex: none;
+		gap: var(--ev-space-3);
+	}
+
+	.run__stages {
+		overflow: visible;
+	}
+
+	.feed__list {
+		height: min(420px, 60svh);
+	}
+
+	.feed__row {
+		font-size: var(--ev-text-sm);
+	}
+
+	.stage__agents {
+		margin-left: 0;
+	}
+
+	.stage__agent {
+		min-height: 32px;
+	}
+
+	.live__link {
+		margin-left: 0;
+	}
+
+	/* Gate: the decision panel follows the items instead of floating over them. */
+	.gate-decide {
+		position: static;
+		box-shadow: none;
+	}
+
+	.gate-item {
+		padding: var(--ev-space-3) var(--ev-space-2);
+	}
+
+	.gate-item__note {
+		flex-basis: 100%;
+	}
+
+	.budgets {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--ev-space-4);
+	}
+
+	/* Artifacts: the list, or the open artifact with its details below; "All artifacts" goes back. */
+	.artifacts {
+		display: flex;
+		flex-direction: column;
+		height: auto;
+		min-height: 0;
+	}
+
+	.artifacts--open > .artifacts__left,
+	.artifacts:not(.artifacts--open) > .artifacts__main {
+		display: none;
+	}
+
+	.artifacts__left,
+	.details {
+		border: 0;
+		border-bottom: 1px solid var(--ev-border);
+	}
+
+	.tree__scroll {
+		overflow: visible;
+	}
+
+	.tree__filter {
+		margin: var(--ev-space-3) var(--app-gutter-right) var(--ev-space-2) var(--app-gutter-left);
+	}
+
+	.tree__scroll {
+		padding: 0 var(--app-gutter-right) var(--ev-space-4) var(--app-gutter-left);
+	}
+
+	.tree__entry {
+		min-height: 44px;
+		font-size: var(--ev-text-md);
+	}
+
+	.artifacts__main {
+		padding: var(--ev-space-2) var(--app-gutter-right) var(--ev-space-3) var(--app-gutter-left);
+	}
+
+	.artifacts__back {
+		display: inline-flex;
+	}
+
+	.artifacts__title {
+		flex: 1 1 0;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.artifacts__path {
+		flex: 1 1 100%;
+		order: 5;
+	}
+
+	/* Tall enough to work in, short enough that the page can still be scrolled past it from the bar or details. */
+	.artifacts .artifact-pane,
+	.analyses .artifact-pane,
+	.library__viewer .artifact-pane {
+		flex: none;
+		height: max(320px, calc(100svh - 160px));
+	}
+
+	a.ev-marker-list__row {
+		min-height: 44px;
+	}
+
+	/* Analyses, report, transcript, library. */
+	.analyses {
+		flex: none;
+	}
+
+	.analyses__list {
+		max-height: none;
+	}
+
+	/* The list, or the open analysis with "All analyses" back to it (a tap on a row would otherwise open it off-screen). */
+	.analyses--open > .analyses__list,
+	.analyses:not(.analyses--open) > .analyses__back {
+		display: none;
+	}
+
+	.analyses__back {
+		align-self: flex-start;
+	}
+
+	.report-frame {
+		flex: none;
+		height: max(360px, calc(100svh - 200px));
+	}
+
+	.transcript__item {
+		padding: var(--ev-space-3) var(--app-gutter-right) var(--ev-space-3) var(--app-gutter-left);
+	}
+
+	.library__search {
+		width: 100%;
+	}
+
+	.feedback__text {
+		min-width: 180px;
+	}
+
+	.signin__steps {
+		padding-left: var(--ev-space-4);
+	}
+
+	.signin__steps > li > .ev-button {
+		margin: 0 var(--ev-space-2) var(--ev-space-2) 0;
+	}
+
+	.signin .field {
+		max-width: none;
+	}
+
+	/* Finger-sized targets for the small controls that are not `--ev-control` buttons. */
+	.app .ev-tab {
+		min-width: 44px;
+	}
+
+	.fold__summary,
+	.check-fold > summary {
+		box-sizing: border-box;
+		min-height: 44px;
+	}
+
+	.health__link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+	}
+
+	/* A disabled control's reason, which a desktop gives as a tooltip, written out (a finger has no hover). */
+	.touch-reason {
+		display: block;
+		flex-basis: 100%;
+	}
+}
+
+/* Phone held sideways: little height, so the bars stay slim and the viewers take what is left. */
+@media (max-width: 1023px) and (max-height: 500px) {
+	.mobilebar {
+		min-height: 44px;
+	}
+
+	.analyses .artifact-pane,
+	.library__viewer .artifact-pane,
+	.report-frame {
+		/* What the menu bar and the one-line status bar leave: all of it on screen once the heading is scrolled past. */
+		height: max(240px, calc(100svh - 84px));
+		min-height: 0;
+	}
+
+	.artifacts .artifact-pane {
+		/* Also minus the artifact's title bar above it (134 px in all), so the viewer's own controls (Fit) start on screen. */
+		height: max(220px, calc(100svh - 134px));
+		min-height: 0;
+	}
+
+	.artifact-pane .ev-viewer {
+		min-height: 0;
+	}
+
+	.artifacts__path {
+		display: none;
+	}
+
+	.modal {
+		padding-top: var(--ev-space-2);
+	}
+}
+
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+	.rail,
+	.rail--open {
+		transition: none;
+	}
+
+	.nav-scrim {
+		animation: none;
+	}
 }

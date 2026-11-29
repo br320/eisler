@@ -11,12 +11,23 @@ import { Async, Badge, Button, CHECK_STATUS, Empty, ErrorPanel, Field, Icon, Mod
 
 /* ---------- Timeline ---------- */
 
+/**
+ * Centres `row` in the stage list when the list scrolls by itself (desktop). Below 1024 px the list scrolls with the
+ * page, and `scrollIntoView` would scroll the whole page past its header, run controls and banners, so nothing moves.
+ */
+function revealInStageList(row: HTMLElement): void {
+	const list = row.closest<HTMLElement>(".run__stages");
+	if (!list || list.scrollHeight <= list.clientHeight || getComputedStyle(list).overflowY === "visible") return;
+	const offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+	list.scrollTop += offset - (list.clientHeight - row.offsetHeight) / 2;
+}
+
 function StageRow({ slug, state, nested, agents }: { slug: string; state: StageState; nested?: boolean; agents: readonly AgentLive[] }): ReactNode {
 	const working = state.status === "generating" || state.status === "checking" || state.status === "reviewing";
 	const row = useRef<HTMLLIElement>(null);
 	// The stage being worked on is what the owner came to see: bring it into view when the screen opens.
 	useEffect(() => {
-		if (working) row.current?.scrollIntoView?.({ block: "center" });
+		if (working && row.current) revealInStageList(row.current);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 	return (
@@ -159,7 +170,14 @@ function clock(iso: string): string {
 	return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
-function FeedLine({ slug, row }: { slug: string; row: FeedRow }): ReactNode {
+/** The full text of a feed row, for its tooltip and for the detail line a tap opens. */
+function feedRowText(row: Exclude<FeedRow, { kind: "head" }>): string {
+	if (row.kind === "text") return row.text;
+	const state = { running: "running…", done: "done", error: "failed" }[row.state];
+	return `${row.name}${row.summary ? ` — ${row.summary}` : ""} (${state})`;
+}
+
+function FeedLine({ slug, row, selected, onSelect }: { slug: string; row: FeedRow; selected: boolean; onSelect: (key: string) => void }): ReactNode {
 	const side = row.role === "generator" ? "generator" : "critic";
 	if (row.kind === "head") {
 		return (
@@ -172,36 +190,56 @@ function FeedLine({ slug, row }: { slug: string; row: FeedRow }): ReactNode {
 			</div>
 		);
 	}
-	if (row.kind === "tool") {
-		const state = { running: "running…", done: "done", error: "failed" }[row.state];
-		return (
-			<div className={cx("feed__row", `feed__row--${side}`, row.state === "error" && "feed__row--error")} title={`${row.name}${row.summary ? ` — ${row.summary}` : ""} (${state})`}>
-				<span className="feed__time">{clock(row.at)}</span>
-				<Icon name={row.state === "error" ? "cross" : row.state === "done" ? "check" : "wrench"} />
-				<code className="feed__tool">{row.name}</code>
-				<span className="feed__text">
-					{row.summary ?? ""}
-					{row.state === "error" ? " — failed" : row.state === "running" ? " …" : ""}
-				</span>
-			</div>
-		);
-	}
+	// A row is one line; a tap (or click, or Enter) shows its whole text below the list, so it never needs a hover.
+	const className = cx("feed__row", `feed__row--${side}`, row.kind === "tool" && row.state === "error" && "feed__row--error", selected && "feed__row--selected");
 	return (
-		<div className={cx("feed__row", `feed__row--${side}`)} title={row.text}>
+		<button type="button" className={className} title={feedRowText(row)} aria-pressed={selected} onClick={() => onSelect(row.key)}>
 			<span className="feed__time">{clock(row.at)}</span>
-			<span className="feed__text">{row.text}</span>
+			{row.kind === "tool" ? (
+				<>
+					<Icon name={row.state === "error" ? "cross" : row.state === "done" ? "check" : "wrench"} />
+					<code className="feed__tool">{row.name}</code>
+					<span className="feed__text">
+						{row.summary ?? ""}
+						{row.state === "error" ? " — failed" : row.state === "running" ? " …" : ""}
+					</span>
+				</>
+			) : (
+				<span className="feed__text">{row.text}</span>
+			)}
+		</button>
+	);
+}
+
+function FeedDetail({ row, onClose }: { row: Exclude<FeedRow, { kind: "head" }>; onClose: () => void }): ReactNode {
+	const box = useRef<HTMLDivElement>(null);
+	// On a phone the list fills the screen, so the text below it would open out of sight.
+	useEffect(() => {
+		box.current?.scrollIntoView?.({ block: "nearest" });
+	}, [row.key]);
+	return (
+		<div ref={box} className="feed__detail" role="status" aria-label="Full text of the selected step">
+			<p className="feed__detail-text">
+				<span className="feed__time">{clock(row.at)}</span> <span className="ev-muted">{ROLE_LABELS[row.role]}</span> {feedRowText(row)}
+			</p>
+			<Button variant="quiet" aria-label="Close the full text" onClick={onClose}>
+				<Icon name="cross" />
+			</Button>
 		</div>
 	);
 }
 
 function ActivityFeed({ slug, activity, running, now }: { slug: string; activity: readonly ActivityItem[]; running: boolean; now: ReactNode }): ReactNode {
 	const [conversation, setConversation] = useState<number>();
+	const [selectedKey, setSelectedKey] = useState<string>();
 	const speakers = useMemo(() => {
 		const seen = new Map<number, AgentRole>();
 		for (const item of activity) seen.set(item.conversationId, item.role);
 		return [...seen.entries()];
 	}, [activity]);
 	const rows = useMemo(() => feedRows(activity, conversation), [activity, conversation]);
+	const selected = rows.find((row): row is Exclude<FeedRow, { kind: "head" }> => row.key === selectedKey && row.kind !== "head");
+	const select = (key: string): void => setSelectedKey((current) => (current === key ? undefined : key));
 	return (
 		<section className="section feed" aria-labelledby="activity">
 			<div className="section__head">
@@ -223,8 +261,9 @@ function ActivityFeed({ slug, activity, running, now }: { slug: string; activity
 			{rows.length === 0 ? (
 				<Empty title={running ? "No finished step yet" : "Nothing yet"}>{running ? "Each answer an agent finishes and every tool it calls is listed here. What it is doing right now is shown above." : "Activity appears here while a run is working. Past conversations are linked from each stage."}</Empty>
 			) : (
-				<VirtualList className="feed__list" label="Agent activity" items={rows} rowHeight={FEED_ROW_HEIGHT} stickToEnd render={(row) => <FeedLine key={row.key} slug={slug} row={row} />} />
+				<VirtualList className="feed__list" label="Agent activity" items={rows} rowHeight={FEED_ROW_HEIGHT} stickToEnd render={(row) => <FeedLine key={row.key} slug={slug} row={row} selected={row.key === selectedKey} onSelect={select} />} />
 			)}
+			{selected ? <FeedDetail row={selected} onClose={() => setSelectedKey(undefined)} /> : null}
 		</section>
 	);
 }
@@ -439,6 +478,7 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 
 	if (!run) return null;
 	const target = stages.data ? mainArtifact(stages.data.stages, run, slug, listing ? existing.data?.entries : undefined) : undefined;
+	const commentBlocked = listing ? "Available once this stage has written its first file" : "Available while a stage with a main artifact is current";
 
 	return (
 		<div className="page page--fill">
@@ -469,14 +509,16 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 						{(data) => <Timeline slug={slug} run={run} requirements={data.stages} agents={live.agents} />}
 					</Async>
 					<div className="row run__comment">
-						<Button disabled={!target} onClick={() => target && setCommentOn(target)} title={target ? `Comment on ${target.path}` : listing ? "Available once this stage has written its first file" : "Available while a stage with a main artifact is current"}>
+						<Button disabled={!target} onClick={() => target && setCommentOn(target)} title={target ? `Comment on ${target.path}` : commentBlocked}>
 							<Icon name="comment" /> Comment on the current stage
 						</Button>
 						{target ? (
 							<span className="ev-muted">
 								goes to <span className="ev-ref">{target.path}</span>
 							</span>
-						) : null}
+						) : (
+							<span className="ev-muted touch-reason">{commentBlocked}.</span>
+						)}
 					</div>
 				</section>
 				<ActivityFeed

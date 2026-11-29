@@ -357,3 +357,34 @@ Measured on `pic_programmer.kicad_sym` symbol `R` and footprint `TO-92`:
 - **report**: see the `HtmlViewer` sandbox limit above.
 - **integrator**: the three contract requests in `docs/contract-requests/viewers.md` were granted in rev 3; add `packages/viewers` to the
   root `tsconfig.json` references if not already there (it emits declarations only).
+
+## Touch (mobile builder, 2026-11-28)
+
+- `Stage` (`src/stage/Stage.tsx`): one finger pans (after a 10-px slop, so a tap does not jitter the view), two
+  fingers pinch-zoom about their midpoint and pan with it (`pinchStep` in `view.ts`), **double-tap zooms ×2**
+  at the finger (`isDoubleTap`: ≤ 320 ms, ≤ 32 px), **press and hold (550 ms) on the drawing places a comment
+  point** without entering comment mode (the browser's long-press menu is suppressed for touch); comment mode
+  still works by tap (point) or drag (region). "Fit" is the reset control. A finger on a pin still counts for a
+  pinch; a tap on a pin opens it (touch pointer-down on a pin is no longer stopped; mouse behaviour unchanged).
+- Pure gesture maths in `view.ts`: `pinchStep(view, previous, next, limits)`, `isDoubleTap(previous, next)`,
+  types `Pair`, `Tap`. Tests: `test/viewers.test.tsx` "touch gesture math" (pinch keeps the drawing under the
+  fingers, stops at the zoom limit; double-tap window) and "turns a touch press-and-hold into a point anchor".
+- CSS (end of `viewers.css`): `(pointer: coarse)` gives pins a 44-px hit area (`::after`), layer rows a
+  44-px visibility toggle (the checkbox is now wrapped in `label.ev-layer-row__toggle`, `display: contents` on
+  desktop so nothing moved there), 22-px checkboxes, 28-px swatches, wider opacity sliders; below 1024 px
+  toolbars wrap with the title on its own row (except in landscape), the stacked side panel takes at most
+  34 % of the viewer; `.ev-narrow-only` shows the PDF viewer's "Open the PDF at page n" link.
+- Review fixes (fixer, 2026-11-28), all `(pointer: coarse)` only, desktop untouched:
+  - **A press beside a pin is the drawing's.** Chromium's touch adjustment hands a press near the pin's
+    enlarged target to the pin. `Stage` now treats a touch press as the pin's only within 22 px of its centre
+    (`withinPinTarget`, `PIN_TARGET_RADIUS_PX` = half the `::after` target); a hold 23 px away places a comment.
+    A tap on the pin still opens it.
+  - `--ev-side-width` is 320 px (was 272), so layer names fit beside 44-px controls when the panel sits next to
+    the drawing (tablet, phone sideways); names wrap instead of being cut, and the name button is the row's full
+    44-px height. Toggle 44 × 44, swatch a 44-px target around a 28-px swatch, opacity slider 80 × 44.
+  - `label.ev-hit` (`display: contents` on desktop, 44 × 44 on touch) wraps the analysis run radio and compare
+    checkbox. `.ev-details` and JSON-tree summaries are 44 px tall (with their own ▸/▾ marker, since `display:
+    flex` drops the native one). `button.ev-link.ev-ref` (inline references) gets an invisible `::after` target
+    44 px tall instead of a taller line.
+- 3D (`scene.ts`): OrbitControls already handled touch (one finger orbits, two pinch/pan); only its label says so.
+- Verified in headless Chromium with touch emulation through the app (see `web.md`, "Phones and tablets").

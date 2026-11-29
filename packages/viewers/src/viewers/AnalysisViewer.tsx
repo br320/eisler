@@ -265,17 +265,21 @@ function AnalysisBody({ bundle, onAnchor, onOpenSource }: BodyProps): ReactNode 
 										<code>{shortHash(candidate.revision.inputsHash)}</code>
 									</td>
 									<td>
-										<input type="radio" className="ev-radio" name="ev-run-shown" aria-label={`Show run ${candidate.runId}`} checked={candidate.runId === run?.runId} onChange={() => setSelectedId(candidate.runId)} />
+										<label className="ev-hit">
+											<input type="radio" className="ev-radio" name="ev-run-shown" aria-label={`Show run ${candidate.runId}`} checked={candidate.runId === run?.runId} onChange={() => setSelectedId(candidate.runId)} />
+										</label>
 									</td>
 									<td>
-										<input
-											type="checkbox"
-											className="ev-checkbox"
-											aria-label={`Compare with run ${candidate.runId}`}
-											disabled={candidate.runId === run?.runId}
-											checked={candidate.runId === comparedId}
-											onChange={(event) => setComparedId(event.currentTarget.checked ? candidate.runId : "")}
-										/>
+										<label className="ev-hit">
+											<input
+												type="checkbox"
+												className="ev-checkbox"
+												aria-label={`Compare with run ${candidate.runId}`}
+												disabled={candidate.runId === run?.runId}
+												checked={candidate.runId === comparedId}
+												onChange={(event) => setComparedId(event.currentTarget.checked ? candidate.runId : "")}
+											/>
+										</label>
 									</td>
 								</tr>
 							))}

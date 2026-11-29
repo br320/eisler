@@ -3,7 +3,7 @@ import type { Anchor, ArtifactEntry, ArtifactKind, ArtifactRef, ChecksResponse, 
 import { anchorLabel, type Marker } from "@eisler/viewers";
 import { api, urls } from "../api.js";
 import { ArtifactPane, FeedbackDialog, entryForPath } from "../components.js";
-import { anchorFromSearch, artifactLink, isLibraryPath } from "../links.js";
+import { anchorFromSearch, artifactLink, isLibraryPath, routes } from "../links.js";
 import { Link, navigate } from "../router.js";
 import { useProjectLive, useProjectStore } from "../store.js";
 import { Async, Button, Empty, FEEDBACK_STATUS, Icon, cx, formatTime, look, useAsync } from "../ui.js";
@@ -246,7 +246,7 @@ export default function Artifacts({ slug, path, search, openCount }: { slug: str
 	const isBoard = entry?.kind === "board" || path.endsWith(".kicad_pcb");
 
 	return (
-		<div className="artifacts">
+		<div className={cx("artifacts", path !== "" && "artifacts--open")}>
 			<div className="artifacts__left">
 				<Async state={manifest} what="the artifact list">
 					{(data) =>
@@ -262,6 +262,9 @@ export default function Artifacts({ slug, path, search, openCount }: { slug: str
 				{entry ? (
 					<>
 						<div className="artifacts__bar">
+							<Link to={routes.artifacts(slug)} className="ev-button artifacts__back" aria-label="All artifacts">
+								<Icon name="chevron" className="icon--back" /> All
+							</Link>
 							<h1 className="artifacts__title" title={entry.path}>
 								{entry.title}
 							</h1>

@@ -60,7 +60,7 @@ function PartsList(): ReactNode {
 					) : (
 						<section className="section section--flush">
 							<div className="table-scroll">
-								<table className="ev-table">
+								<table className="ev-table table-cards">
 									<thead>
 										<tr>
 											<th>Part</th>
@@ -80,15 +80,15 @@ function PartsList(): ReactNode {
 													</Link>
 													<div className="ev-muted">{part.description}</div>
 												</td>
-												<td>{part.value}</td>
-												<td>{PART_CLASSES[part.class] ?? part.class}</td>
-												<td className="ev-ref">
+												<td data-label="Value">{part.value}</td>
+												<td data-label="Class">{PART_CLASSES[part.class] ?? part.class}</td>
+												<td className="ev-ref" data-label="Items">
 													{part.symbol} · {part.footprint} · {part.model3d ?? "no model"}
 												</td>
-												<td>
+												<td data-label="Status">
 													<StatusBadge table={RELEASE_STATUS} status={part.status} />
 												</td>
-												<td className="ev-num">
+												<td className="ev-num" data-label="Used in">
 													{part.usageCount} design{part.usageCount === 1 ? "" : "s"}
 												</td>
 											</tr>

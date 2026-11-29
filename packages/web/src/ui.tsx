@@ -37,6 +37,7 @@ const ICON_PATHS = {
 	slides: "M2.5 3.5h11v7h-11zM6 13.5h4M8 10.5v3",
 	library: "M3 2.5v11M6 2.5v11M9 3l3.5 10.2",
 	projects: "M2.5 4.5h4l1.5 1.5h5.5v6.5h-11z",
+	menu: "M2.5 4h11M2.5 8h11M2.5 12h11",
 } as const;
 export type IconName = keyof typeof ICON_PATHS;
 

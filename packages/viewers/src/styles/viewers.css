@@ -110,6 +110,8 @@
 @media (pointer: coarse) {
 	:where(:root) {
 		--ev-control: 36px;
+		/* Beside the drawing (tablet, phone sideways) layer names need room next to 44-px controls. */
+		--ev-side-width: 320px;
 	}
 }
 
@@ -927,6 +929,11 @@ button.ev-marker-list__row:hover {
 	width: 64px;
 }
 
+.ev-layer-row__toggle,
+.ev-hit {
+	display: contents;
+}
+
 .ev-file-list {
 	display: flex;
 	flex-direction: column;
@@ -1464,5 +1471,148 @@ button.ev-marker-list__row:hover {
 		animation-duration: 1ms !important;
 		animation-iteration-count: 1 !important;
 		transition-duration: 1ms !important;
+	}
+}
+
+/* ---------- Touch and narrow screens ---------- */
+
+.ev-narrow-only {
+	display: none;
+}
+
+.ev-embed-note {
+	flex: none;
+	padding: var(--ev-space-2) var(--ev-space-3);
+	border-bottom: 1px solid var(--ev-border);
+	background: var(--ev-surface);
+	font-size: var(--ev-text-sm);
+}
+
+@media (max-width: 1023px) {
+	.ev-narrow-only {
+		display: block;
+	}
+
+	/* Toolbars wrap instead of pushing the frame wider than the screen. */
+	.ev-toolbar__title {
+		flex: 1 1 100%;
+	}
+
+	.ev-toolbar__detail {
+		white-space: normal;
+	}
+}
+
+@media (pointer: coarse) {
+	/* A finger needs a bigger target than the 22-px pin it sees. */
+	.ev-stage__pin::after {
+		content: "";
+		position: absolute;
+		inset: -11px;
+	}
+
+	.ev-stage__pin:hover {
+		transform: translate(-50%, -50%);
+	}
+
+	.ev-layer-row .ev-range {
+		flex-basis: 80px;
+		width: 80px;
+		height: 44px;
+	}
+
+	/* `.ev-hit`: a label around a small checkbox or radio that gives it a 44-px target (no box of its own elsewhere). */
+	.ev-layer-row__toggle,
+	.ev-hit {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 44px;
+		height: 44px;
+		cursor: pointer;
+	}
+
+	.ev-checkbox,
+	.ev-radio {
+		width: 22px;
+		height: 22px;
+	}
+
+	/* A 28-px swatch drawn inside a 44-px target. */
+	.ev-layer-row .ev-swatch {
+		width: 44px;
+		height: 44px;
+		padding: 8px;
+		border: 0;
+	}
+
+	.ev-layer-row .ev-swatch::-webkit-color-swatch {
+		border: 1px solid var(--ev-border-strong);
+		border-radius: 3px;
+	}
+
+	.ev-layer-row .ev-swatch::-moz-color-swatch {
+		border: 1px solid var(--ev-border-strong);
+		border-radius: 3px;
+	}
+
+	/* The name selects the active layer: the row's full height, and wrapped rather than cut off. */
+	.ev-layer-row__name {
+		align-self: stretch;
+		min-height: 44px;
+		line-height: 1.25;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	/* Disclosures stack, so they get the real height; inline references get an invisible taller target instead. */
+	.ev-details > summary,
+	.ev-json__node > summary {
+		display: flex;
+		align-items: center;
+		gap: 0.4em;
+		min-height: 44px;
+	}
+
+	.ev-details > summary::before,
+	.ev-json__node > summary::before {
+		content: "▸";
+		flex: none;
+		color: var(--ev-text-muted);
+	}
+
+	.ev-details[open] > summary::before,
+	.ev-json__node[open] > summary::before {
+		content: "▾";
+	}
+
+	.ev-details > summary::-webkit-details-marker,
+	.ev-json__node > summary::-webkit-details-marker {
+		display: none;
+	}
+
+	button.ev-link.ev-ref {
+		position: relative;
+	}
+
+	button.ev-link.ev-ref::after {
+		content: "";
+		position: absolute;
+		inset: -13px -2px;
+	}
+}
+
+@media (max-width: 760px) {
+	/* The side panel (layers, files, comments) under the drawing: the drawing keeps most of the height. */
+	.ev-side {
+		max-height: 34%;
+	}
+}
+
+@media (max-width: 1023px) and (max-height: 500px) {
+	/* Phone held sideways: one toolbar row, the drawing gets the height. */
+	.ev-toolbar__title {
+		flex: 0 1 auto;
 	}
 }
