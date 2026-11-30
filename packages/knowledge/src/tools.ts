@@ -2,6 +2,8 @@ import { defineEislerTool } from "@eisler/contracts";
 import type { JsonValue, LibraryItemKind, ToolPackage, ToolResult } from "@eisler/contracts";
 import { checklist, DEFAULT_FAB_PROFILE, fabProfile, fabProfileIds, styleRules } from "./content.js";
 import { describeFabProfile } from "./fab.js";
+import { describeReference, findReferences, referenceCategories, schematicReferences, viewReference } from "./references.js";
+import type { Polarity } from "./references.js";
 import { describeChecklist, describeStyleRules, search, section, sections } from "./sections.js";
 import { ITEM_CLASSES, LIBRARY_ITEM_KINDS } from "./types.js";
 import type { ItemClass, StyleRule } from "./types.js";
@@ -86,5 +88,47 @@ const kbStyleRules = defineEislerTool<{ kind: StyleRule["appliesTo"] }>({
 	},
 });
 
+const kbSchematicReferences = defineEislerTool<{ category?: string; polarity?: Polarity; query?: string; lessons?: boolean }>({
+	name: "kb_schematic_references",
+	description:
+		"List the reference schematics: real designs judged for drafting quality, good (positive) and bad (negative), each with the concrete lessons it teaches. Filter by category, polarity or circuit words (e.g. \"buck-boost bootstrap\", \"STM32\", \"USB-C\"). Look at one with kb_schematic_reference. Use them to judge a sheet against how good designs draw the same kind of circuit, and against the faults the bad ones show.",
+	parameters: {
+		type: "object",
+		properties: {
+			category: { type: "string", description: "converter, usb-pd, mcu-simple, mcu-complex, analog, battery, motor, hierarchy, style-guide" },
+			polarity: { type: "string", enum: ["positive", "negative"] },
+			query: { type: "string", description: "Circuit or part words to match" },
+			lessons: { type: "boolean", description: "Include each reference's lessons (default true)" },
+		},
+		additionalProperties: false,
+	},
+	effect: "read",
+	async execute(args) {
+		const categories = referenceCategories();
+		if (args.category !== undefined && !categories.includes(args.category)) return failure(`Unknown category "${args.category}". Categories: ${categories.join(", ")}.`);
+		const found = findReferences(args);
+		if (found.length === 0) return { text: `No reference matches. Categories: ${categories.join(", ")}.`, data: [] };
+		return { text: found.map((reference) => describeReference(reference, args.lessons ?? true)).join("\n"), data: asJson(found.map(({ id, title, polarity, categories: tags }) => ({ id, title, polarity, categories: tags }))) };
+	},
+});
+
+const kbSchematicReference = defineEislerTool<{ id: string; page?: number }>({
+	name: "kb_schematic_reference",
+	description: "Look at one reference schematic: its lessons and an image of the sheet (fetched on first use and cached; the listed page or the interesting crop of it). Give page to see another page of a PDF. A style guide comes back as text.",
+	parameters: { type: "object", properties: { id: { type: "string" }, page: { type: "integer", minimum: 1 } }, required: ["id"], additionalProperties: false },
+	effect: "read",
+	async execute(args, context) {
+		const reference = schematicReferences().find((entry) => entry.id === args.id);
+		if (!reference) return failure(`No reference "${args.id}". List them with kb_schematic_references.`);
+		const header = [`${reference.title} (${reference.polarity === "positive" ? "a good example" : "a bad example"}; ${reference.author}; licence ${reference.license})`, `Source: ${reference.source.page_url ?? reference.source.url}`, "Lessons:", ...reference.lessons.map((lesson) => `- ${lesson}`)].join("\n");
+		try {
+			const view = await viewReference(reference, context.library.root, { ...(args.page === undefined ? {} : { page: args.page }), signal: context.signal });
+			return { text: view.text ? `${header}\n\nText of the page:\n${view.text}` : header, images: view.images };
+		} catch (error) {
+			return { text: `${header}\n\nThe document could not be shown: ${error instanceof Error ? error.message : String(error)}`, isError: true };
+		}
+	},
+});
+
 /** The knowledge-base tools. All read-only, offered to every role. */
-export const toolPackage: ToolPackage = { name: "knowledge", tools: [kbSearch, kbRead, kbFabRules, kbChecklist, kbStyleRules] };
+export const toolPackage: ToolPackage = { name: "knowledge", tools: [kbSearch, kbRead, kbFabRules, kbChecklist, kbStyleRules, kbSchematicReferences, kbSchematicReference] };

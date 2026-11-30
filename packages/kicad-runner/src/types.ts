@@ -82,7 +82,8 @@ export interface KicadRunner {
 	boardStats(board: string): Promise<BoardStats>;
 
 	// Renders. All return absolute output paths; output directories are created first.
-	schematicSvg(schematic: string, outDir: string): Promise<{ sheet: string; file: string }[]>;
+	/** One SVG per sheet; `excludeDrawingSheet` leaves out the frame and title block (only the design is drawn). */
+	schematicSvg(schematic: string, outDir: string, options?: { excludeDrawingSheet?: boolean }): Promise<{ sheet: string; file: string }[]>;
 	schematicPdf(schematic: string, outFile: string): Promise<string>;
 	/**
 	 * `drawingSheet` (default false) plots the page frame and title block. Without `fitToBoard` the SVG keeps the

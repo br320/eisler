@@ -1,0 +1,1701 @@
+{
+  "version": 1,
+  "note": "Curated real-world schematics (positive and negative) for judging schematic drafting quality; only URLs and metadata are committed, files are fetched and rendered at runtime into the user's local data dir.",
+  "references": [
+    {
+      "id": "ti-tps62933evm",
+      "title": "TI TPS62933EVM 3-A synchronous buck converter (single sheet)",
+      "polarity": "positive",
+      "categories": [
+        "converter"
+      ],
+      "circuits": [
+        "synchronous buck",
+        "TPS62933",
+        "bootstrap",
+        "feedback divider",
+        "Bode injection resistor",
+        "EN UVLO divider"
+      ],
+      "source": {
+        "url": "https://www.ti.com/lit/pdf/sluuch1",
+        "page_url": "https://www.ti.com/tool/TPS62933EVM",
+        "format": "pdf"
+      },
+      "pages": [
+        13
+      ],
+      "crop": {
+        "page": 13,
+        "x": 0.05,
+        "y": 0.145,
+        "w": 0.94,
+        "h": 0.28
+      },
+      "license": "vendor copyright",
+      "author": "Texas Instruments",
+      "lessons": [
+        "The whole power path runs in one horizontal line: input connector J2, input caps C6-C9, VIN pin of U1, then BST/SW pins, inductor L1, output caps C2-C5, output connector J1.",
+        "The bootstrap capacitor C1 (with series R1) sits right at the BST pin and lands on the SW node, so the BST-to-SW loop can be read at a glance.",
+        "The feedback divider R4/R5 sits under the output rail and runs back to the FB pin along one horizontal wire. The loop-injection resistor R6 is in series and labelled 'Bode'.",
+        "Input and output capacitors form a regular row of parallel caps, each with its own GND symbol pointing down.",
+        "Support parts sit beside their pins: SS cap C10 under SS, RT resistor R7 under RT.",
+        "Jumpers, test points and the enable divider (R8/R9/D1) are pushed to the lower left, away from the power path. The ground test points form a neat row at the bottom.",
+        "Weakness: the drawing fills only the top third of the page, so at page scale the text is small. Crop to the drawing."
+      ],
+      "verified": "2026-11-29: fetched, page 13 rendered at 80dpi and at 200dpi (crop) and inspected"
+    },
+    {
+      "id": "ti-tps55289evm",
+      "title": "TI TPS55289EVM-093 integrated 4-switch buck-boost (single sheet)",
+      "polarity": "positive",
+      "categories": [
+        "converter",
+        "usb-pd"
+      ],
+      "circuits": [
+        "4-switch buck-boost",
+        "TPS55289",
+        "USB-PD power stage",
+        "dual bootstrap",
+        "current sense ISP/ISN",
+        "I2C programmable output"
+      ],
+      "source": {
+        "url": "https://www.ti.com/lit/pdf/slvucf2",
+        "page_url": "https://www.ti.com/tool/TPS55289EVM-093",
+        "format": "pdf"
+      },
+      "pages": [
+        10
+      ],
+      "crop": {
+        "page": 10,
+        "x": 0.09,
+        "y": 0.18,
+        "w": 0.85,
+        "h": 0.67
+      },
+      "license": "vendor copyright",
+      "author": "Texas Instruments",
+      "lessons": [
+        "Power flows from top left to right: J1/J2 and the input bank C3-C8 on the top rail into VIN, through SW1, L1 and SW2 above the IC, then VOUT, output bank C13-C18, sense resistor R4, and VOUT connectors J3/J4 on the right.",
+        "Each bootstrap cap (C9, C11) is drawn right at its BOOT1/BOOT2 pin and tied to the matching SW1/SW2 net, so both bootstrap loops are visible.",
+        "The current-sense filter (R7, R9, C21) sits between the ISP/ISN pins and the shunt R4. The COMP network R8/C25/C24 hangs directly below the COMP pin.",
+        "Support parts sit at their pins: FSW resistor R10 at FSW, DITH cap C23 at DITH, CDC resistor R11 at CDC. The VCC (C10) and EXTVCC (C12) caps sit beside their pins.",
+        "Net names are written on the wire stubs at the IC pins (BOOT1, SW1, ISP, FB, COMP) without breaking the wires, which keeps local connections as real wires.",
+        "AGND and power GND use different symbols, and every ground points down.",
+        "Weakness: long wires from SCL/SDA/EN/MODE run down to the jumper block JP2-JP4 in the lower left. Labels would have read better there."
+      ],
+      "verified": "2026-11-29: fetched, page 10 rendered at 80dpi and at 150dpi (crop) and inspected"
+    },
+    {
+      "id": "ti-lm5176evm-hp",
+      "title": "TI LM5176EVM-HP 4-switch buck-boost controller, discrete H-bridge",
+      "polarity": "positive",
+      "categories": [
+        "converter"
+      ],
+      "circuits": [
+        "4-switch buck-boost controller",
+        "LM5176",
+        "CSD18532Q5B",
+        "H-bridge power stage",
+        "bootstrap diodes",
+        "sense resistor",
+        "compensation"
+      ],
+      "source": {
+        "url": "https://www.ti.com/lit/pdf/snvu547",
+        "page_url": "https://www.ti.com/tool/LM5176EVM-HP",
+        "format": "pdf"
+      },
+      "pages": [
+        10
+      ],
+      "license": "vendor copyright",
+      "author": "Texas Instruments",
+      "lessons": [
+        "The power stage is drawn as its physical topology across the top: VIN cap bank C2-C34 on the left, then the buck half-bridge Q1-Q4, inductor L1 between the SW1 and SW2 nodes, the boost half-bridge Q5-Q8, and output bank C6-C14 with sense shunt R1 to J3/J4 on the right.",
+        "The low-side sense resistor R7 sits under the bridge, and its RC filter R6/R8/C15 leaves as CS/CSG labels.",
+        "The controller U1 sits below the power stage, and only the gate-drive nets HO1/LO1/HO2/LO2 and SW1/SW2 cross between the two blocks, as labels. This is the right place for labels: the power stage stays wired, the controller stays wired, and the handful of named nets connect them.",
+        "The bootstrap diodes D4/D5 and caps C18/C19 sit right at the BOOT1/BOOT2 pins. The VCC cap C16 is at VCC.",
+        "The compensation, soft-start, slope and RT parts (C21-C29, R20/R23) form one column under the left side of U1, each wired straight to its pin.",
+        "The FB and VOSNS dividers and the mode/dither switches S1-S3 are grouped at the lower right, and every ground points down.",
+        "Weakness: the text is small for a full page, and DNP parts are drawn in grey, which adds visual noise."
+      ],
+      "verified": "2026-11-29: fetched, page 10 rendered at 80dpi and 150dpi and inspected"
+    },
+    {
+      "id": "sparkfun-stusb4500-pd",
+      "title": "SparkFun Power Delivery Board USB-C (STUSB4500 PD sink)",
+      "polarity": "positive",
+      "categories": [
+        "usb-pd"
+      ],
+      "circuits": [
+        "USB-PD sink",
+        "STUSB4500",
+        "VBUS load switch P-FET",
+        "TVS ESD",
+        "Qwiic I2C",
+        "I2C address jumpers"
+      ],
+      "source": {
+        "url": "https://cdn.sparkfun.com/assets/9/2/6/8/6/SparkFun_PowerDeliveryBoardSchematic.pdf",
+        "page_url": "https://www.sparkfun.com/products/15801",
+        "format": "pdf"
+      },
+      "pages": [
+        1
+      ],
+      "license": "CC-BY-SA-4.0",
+      "author": "SparkFun Electronics (Alex Wende)",
+      "lessons": [
+        "The sheet is split into titled boxes by function (Connectors, STUSB4500, ESD Protection, I2C Address Jumpers, LEDs, Reset Switch, I2C Pull-Up), with a title block at the lower right.",
+        "The STUSB4500 box draws the VBUS power path along its top: the VSNK rail, the P-FET Q1 with its gate network R5/R6/R4/C3, and the discharge resistor R7 are all wired to the IC pins. Only the external signals leave as flag labels.",
+        "Decoupling caps C1/C2/C6 sit at VREG_1V2/VREG_2V7/VDD, wired directly to the pins.",
+        "An I2C address truth table and a note ('Cut both sides of JP1 to disable pull up resistors') sit on the sheet next to the parts they describe.",
+        "In the ESD and LED boxes, parts form rows with supply on top and GND below, and every GND symbol points down.",
+        "Limit: between boxes everything joins by labels (CC1/CC2, SDA/SCL). That is fine for a small breakout but would hide the power flow in a converter."
+      ],
+      "verified": "2026-11-29: fetched, page 1 rendered at 80dpi and inspected"
+    },
+    {
+      "id": "ti-tps25751evm",
+      "title": "TI TPS25751EVM USB-C PD controller sheet (sections, config table, notes)",
+      "polarity": "positive",
+      "categories": [
+        "usb-pd"
+      ],
+      "circuits": [
+        "USB-PD controller",
+        "TPS25751",
+        "PPHV power path",
+        "TVS2200",
+        "ADCIN config divider",
+        "I2C EEPROM",
+        "TPD4S201 port protection"
+      ],
+      "source": {
+        "url": "https://www.ti.com/lit/pdf/slvucp9",
+        "page_url": "https://www.ti.com/tool/TPS25751EVM",
+        "format": "pdf"
+      },
+      "pages": [
+        41,
+        42
+      ],
+      "license": "vendor copyright",
+      "author": "Texas Instruments",
+      "lessons": [
+        "Page 41: the PD controller U4 is in the centre, with its decoupling wired to the pins: LDO_3V3 and LDO_1V5 caps C24/C25 under the LDO pins, PPHV caps C28-C30 on the PPHV pins, CC caps C26/C27 on the CC1/CC2 lines.",
+        "The VBUS TVS (U3) and its bulk/HF caps C18-C22 form a separate wired cluster at the top left. I2C pull-ups R48-R53 form a regular row under the I2C pins.",
+        "Each secondary function gets a large section title (ADCIN DIVIDER SWITCHES, CONFIGURATION EEPROM, Test Points, Liquid Detection/BC1.2 Selection, Zero Ohm Name Change). The ADCIN section carries a configuration truth table beside the DIP switches it explains.",
+        "Notes sit on the sheet next to the jumpers and options they describe ('Remove jumper to disable I2C flash boot', 'Please note - 0ohm resistors can only be placed in the following configurations').",
+        "Page 42 (TPD4S201 port protection) is a cleaner, simpler example: a single IC with inputs labelled on the left, connector-side outputs on the right, a boxed note on populating the dead-battery resistors, and DNP parts struck through with a red X.",
+        "Weakness: the figure is shrunk to fit the page, so it has to be viewed zoomed. Page 40 of the same document (top half: tiny boxed Type-C blocks) is poor and should not be used."
+      ],
+      "verified": "2026-11-29: fetched, pages 39-43 rendered at 80dpi, page 41 at 160dpi (crop), and inspected"
+    },
+    {
+      "id": "wagiminator-usb-pd-adapter",
+      "title": "wagiminator ATtiny814 USB-PD Adapter (CH224K trigger, boxed blocks)",
+      "polarity": "positive",
+      "categories": [
+        "usb-pd",
+        "mcu-simple"
+      ],
+      "circuits": [
+        "USB-PD trigger",
+        "CH224K",
+        "INA219 current sense",
+        "ATtiny814",
+        "78L33 LDO",
+        "USB-C receptacle"
+      ],
+      "source": {
+        "url": "https://raw.githubusercontent.com/wagiminator/ATtiny814-USB-PD-Adapter/9414abc7c061bef7bcfab30f8c072da66f77ee95/hardware/USB_PD_Adapter_schematic.pdf",
+        "page_url": "https://github.com/wagiminator/ATtiny814-USB-PD-Adapter",
+        "format": "pdf"
+      },
+      "pages": [
+        1
+      ],
+      "license": "CC-BY-SA-3.0",
+      "author": "Stefan Wagner (wagiminator)",
+      "lessons": [
+        "Nine titled rectangles (Microcontroller, USB Power Delivery, Voltage and Current Sensor, 3V3 Voltage Regulator, USB-C Connector, ...) are laid out in a grid that fills the upper two-thirds of the sheet. Each block is small, wired internally and readable.",
+        "In every block, supply symbols (+3V3, VBUS, VOUT) point up at the top and GND symbols point down at the bottom, with decoupling caps standing vertically between them beside the IC.",
+        "In the sensor block, the shunt R2 is wired between VBUS and VOUT directly across the INA219 VIN+/VIN- pins, so the measurement path is visible without labels.",
+        "Unused pins carry explicit no-connect crosses.",
+        "Limits worth knowing: inter-block signals are all hierarchical-style flag labels. The VBUS-to-VOUT power path is spread across the connector, sensor and output-terminal boxes and cannot be followed as a line. The D+/D- pairs cross inside the USB-C box.",
+        "Lower third of the sheet is empty apart from the title block; acceptable for a 1-sheet project."
+      ],
+      "verified": "2026-11-29: fetched, page 1 rendered at 80dpi and inspected"
+    },
+    {
+      "id": "pd-brick-stusb4500-lm5176",
+      "title": "PD Brick (generated KiCad): label-soup buck-boost and PD sink",
+      "polarity": "negative",
+      "categories": [
+        "converter",
+        "usb-pd"
+      ],
+      "circuits": [
+        "4-switch buck-boost",
+        "LM5176",
+        "CSD18563Q5A",
+        "STUSB4500",
+        "ESP32-S3",
+        "AP63203",
+        "INA228"
+      ],
+      "source": {
+        "url": "https://raw.githubusercontent.com/enkhbold470/pd-brick/dcbbc27f110f9bcaaa89b05e5cfb9eebb3ab864e/fab/pd_brick_schematic.pdf",
+        "page_url": "https://github.com/enkhbold470/pd-brick",
+        "format": "pdf"
+      },
+      "pages": [
+        1
+      ],
+      "crop": {
+        "page": 1,
+        "x": 0.3,
+        "y": 0.5,
+        "w": 0.51,
+        "h": 0.27
+      },
+      "license": "CERN-OHL-S-2.0",
+      "author": "enkhbold470 (title block: 'Generated from blocks -> design.json by heypcb-kicad')",
+      "lessons": [
+        "Label soup: almost every part is an island with a net label on each pin (BB_HDRV1, BB_SW1, VIN, VOUT, BB_CS...). Nearly no wire joins two components, so no circuit can be read without searching for matching labels.",
+        "The 'Buck-boost power stage' box puts the four MOSFETs Q2-Q5 in one row, each with label stubs, alternating with rows of isolated caps. The H-bridge topology, the inductor between the switch nodes and the input-to-output flow are invisible. The inductor L2 is a lone part with BB_SW1/BB_SW2 labels at the right edge.",
+        "The bootstrap caps C15/C16 and diodes D2/D3 sit far to the right of the LM5176 in the controller box, joined to the BOOT pins only by BB_BOOT1/BB_BOOT2 labels, not drawn across BOOT/SW.",
+        "The IC pins of U5 (LM5176) and U1 (STUSB4500) are covered with labels on every pin, and many labels are rotated vertical, which makes the clusters hard to read.",
+        "Same-net pairs float as two labels joined by one resistor (VGATE-R29-OUT_G, Q6_VG_FB-R33-VGATE) and are scattered with no flow.",
+        "Everything is crammed onto one A2 sheet with about twenty dashed boxes. The text is unreadable at page scale, and the boxes are sized by part count, not by any layout plan.",
+        "Compare with ti-lm5176evm-hp: same controller, but the power stage there is drawn as a wired H-bridge."
+      ],
+      "verified": "2026-11-29: fetched, page 1 rendered at 80dpi and at 200dpi (crop of power-stage box) and inspected"
+    },
+    {
+      "id": "aiurat-breadboard-power-qcpd",
+      "title": "Breadboard QC/PD power module (GOST-style, long-wire routing)",
+      "polarity": "negative",
+      "categories": [
+        "usb-pd",
+        "converter"
+      ],
+      "circuits": [
+        "CH224K",
+        "MC34063 inverting converter",
+        "LDO",
+        "USB-C PD trigger",
+        "selector switches"
+      ],
+      "source": {
+        "url": "https://raw.githubusercontent.com/AiuRat/breadboard-power-qcpd/67581bb7b38febf9830193844ff6139f432c9b8d/production/drawings/schematic.pdf",
+        "page_url": "https://github.com/AiuRat/breadboard-power-qcpd",
+        "format": "pdf"
+      },
+      "pages": [
+        1
+      ],
+      "license": "CERN-OHL-P-2.0",
+      "author": "AiuRat",
+      "lessons": [
+        "No component values on the sheet (R1-R9, C1-C5, L1 carry only designators). The ICs are generic boxes labelled DEV, STU and DC/DC rather than part numbers, so the drawing can't be reviewed without the BOM.",
+        "There is no flow: power enters at X1 on the left, but the outputs X2/X3 are on the right, and the converter DA1 sits at the bottom left. Its input comes through a wire that runs from X2 down the right side and back left to SA1.",
+        "Long wires cross the sheet to reach the switches. The CFG pull-ups R5-R7 drop all the way down to SA2.1-SA2.3, and SA3 is reached by wires looping around the LDO block.",
+        "The MC34063 feedback divider R1/R4 is drawn as a long horizontal run along the bottom edge, far from the FB-related pins, and its wire wraps around the IC.",
+        "Output connectors X2/X3 repeat 'Выход левый/правый' and 'Земля' (ground) on five pins each, every one with its own wire and junction dot.",
+        "The A1 sheet has large empty areas (centre right, lower middle) while parts are spread thin."
+      ],
+      "verified": "2026-11-29: fetched, page 1 rendered at 80dpi and inspected"
+    },
+    {
+      "id": "rp2040-hw-design",
+      "title": "Hardware design with RP2040 - minimal design example (Figure 11, complete schematic)",
+      "polarity": "positive",
+      "categories": [
+        "mcu-simple"
+      ],
+      "circuits": [
+        "RP2040",
+        "W25Q128JVS QSPI flash",
+        "NCP1117 LDO",
+        "12 MHz crystal",
+        "micro-USB",
+        "minimal MCU board"
+      ],
+      "source": {
+        "url": "https://datasheets.raspberrypi.com/rp2040/hardware-design-with-rp2040.pdf",
+        "page_url": "https://www.raspberrypi.com/documentation/microcontrollers/silicon.html",
+        "format": "pdf"
+      },
+      "pages": [
+        14
+      ],
+      "crop": {
+        "page": 14,
+        "x": 0.13,
+        "y": 0.13,
+        "w": 0.75,
+        "h": 0.37
+      },
+      "license": "CC-BY-ND-4.0 (document licence stated on page 2; (c) Raspberry Pi Ltd)",
+      "author": "Raspberry Pi Ltd",
+      "lessons": [
+        "Single flat sheet split into titled functional groups (Power, Flash, Crystal, IOs) placed around the MCU, each a small wired circuit.",
+        "Power path reads left to right: USB connector -> VBUS -> C1 -> LDO U1 -> C4 -> +3V3, all with wires.",
+        "Crystal block is wired: load caps C2/C3 and series R5 drawn directly across X1 then labelled XIN/XOUT to the MCU.",
+        "Local nets wired, inter-block nets (QSPI_*, GPIOx, USB_D+/-) carried by labels at pin stubs - the right split for a one-sheet MCU board.",
+        "Decoupling caps are a tidy row at top right, not at each pin; the drawing compensates with on-sheet notes such as 'Make sure C8 is close to pin 45 of RP2040'.",
+        "Revision tables and notes sit in yellow boxes near the title block; sheet is sparse (lots of white space) but nothing overlaps."
+      ],
+      "verified": "2026-11-29: fetched, page 14 rendered at 110dpi and 300dpi crop (crop14.png) inspected"
+    },
+    {
+      "id": "rpi-pico",
+      "title": "Raspberry Pi Pico Rev3 board schematic (datasheet Appendix B)",
+      "polarity": "positive",
+      "categories": [
+        "mcu-simple"
+      ],
+      "circuits": [
+        "RP2040",
+        "RT6150B buck-boost",
+        "W25Q16JV flash",
+        "12 MHz crystal",
+        "VSYS/VBUS power path",
+        "Schottky OR"
+      ],
+      "source": {
+        "url": "https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf",
+        "page_url": "https://www.raspberrypi.com/documentation/microcontrollers/raspberry-pi-pico.html",
+        "format": "pdf"
+      },
+      "pages": [
+        26
+      ],
+      "crop": {
+        "page": 26,
+        "x": 0.12,
+        "y": 0.2,
+        "w": 0.78,
+        "h": 0.41
+      },
+      "license": "CC-BY-ND-4.0 (document licence stated in datasheet; (c) Raspberry Pi Ltd)",
+      "author": "Raspberry Pi Ltd (James Adams)",
+      "lessons": [
+        "Power input flows left to right along the top: micro-USB J1 -> VBUS -> Schottky D1 -> VSYS -> RT6150B U2 -> 3V3, with input/output caps beside the regulator pins.",
+        "100n decoupling caps C4/C5/C6/C7 drawn right next to the IOVDD pins on both sides of the MCU, each wired to its pin; C8/C9 at the bottom IOVDD/DVDD pins.",
+        "ADC_AVDD filter (R7 200R + R9 + C13) drawn as a wired chain into ADC_AVDD with an adjacent text note about current and external reference.",
+        "Crystal X1 with R15/R14 and C16/C17 sits in its own corner, labelled XIN/XOUT; BOOTSEL, LED, DEBUG are small titled islands.",
+        "Plain-language notes on the sheet explain design choices (PS pin PFM/PWM modes, ADC GPIO diode leakage, BOOTSEL 'Disable Flash boot').",
+        "Weaker point: GPIO nets to the 40-pin connector are all labels, so the header block is a label column - acceptable for a pinout."
+      ],
+      "verified": "2026-11-29: fetched, page 26 rendered at 110dpi and 250dpi crop (cropA.png) inspected"
+    },
+    {
+      "id": "olimex-esp32-c3-devkit-lipo",
+      "title": "Olimex ESP32-C3-DevKit-Lipo Rev D schematic",
+      "polarity": "positive",
+      "categories": [
+        "mcu-simple",
+        "battery"
+      ],
+      "circuits": [
+        "ESP32-C3-MINI-1",
+        "TP4054 Li-Po charger",
+        "SY8089 buck",
+        "USB-C",
+        "UEXT",
+        "battery voltage divider"
+      ],
+      "source": {
+        "url": "https://raw.githubusercontent.com/OLIMEX/ESP32-C3-DevKit-Lipo/5d93e79d46cf3b05782d9fe0f95a8a2e1ca6abbe/HARDWARE/ESP32-C3-DevKit-Lipo_Rev_D/ESP32-C3-DevKit-Lipo_Rev_D.pdf",
+        "page_url": "https://github.com/OLIMEX/ESP32-C3-DevKit-Lipo",
+        "format": "pdf"
+      },
+      "pages": [
+        1
+      ],
+      "license": "CERN-OHL-S-2.0 (hardware, per repo README; docs CC-BY-SA-3.0)",
+      "author": "OLIMEX Ltd",
+      "lessons": [
+        "One A3 sheet divided into framed functional blocks with large titles (Power Supply, USB-C, UEXT, ESP32-C3-MINI MODULE, Extensions, User Button, User LED, Fiducials, Mounting Holes).",
+        "Power Supply block flows left to right: +5V_USB -> D1 -> LiPo charger U1 -> battery/P-FET switch -> SY8089 buck U2 -> +3.3V, every connection a wire.",
+        "Buck feedback divider R10/R11 drawn directly at the FB pin with the formula 'Vout=0.6*(1+Ra/Rb)' and the charge-current note 'I(Bat) = 100mA' beside the program resistor.",
+        "Battery-measurement and external-power-sense dividers drawn as vertical wired chains with solder-jumper options labelled 'Opened'.",
+        "Blocks are joined by a drawn bus ('Main-BUS') plus net labels such as GPIO1\\BAT_MEASURE; a board photo shows extension header orientation.",
+        "Weak spots: text inside the charger/buck symbols and some value text (e.g. capacitor ratings) is very small; the ESP32 module block is mostly a label column."
+      ],
+      "verified": "2026-11-29: fetched, page 1 rendered at 80dpi and 200dpi crop of power block (crop.png) inspected"
+    },
+    {
+      "id": "sparkfun-iot-redboard-rp2350",
+      "title": "SparkFun IoT RedBoard - RP2350 (KiCad, 4-sheet hierarchical)",
+      "polarity": "positive",
+      "categories": [
+        "mcu-simple",
+        "hierarchy"
+      ],
+      "circuits": [
+        "RP2350",
+        "RM2 radio module",
+        "W25Q128 flash",
+        "APS6404L PSRAM",
+        "AP63357 buck",
+        "RT9080 LDO",
+        "MCP73831 charger",
+        "MAX17048 fuel gauge",
+        "USB-C"
+      ],
+      "source": {
+        "url": "https://raw.githubusercontent.com/sparkfun/SparkFun_IoT_RedBoard-RP2350/46926c417395f6b195cc8077b2b0012884b60475/docs/assets/board_files/SparkFun_IoT_RedBoard-RP2350.pdf",
+        "page_url": "https://github.com/sparkfun/SparkFun_IoT_RedBoard-RP2350",
+        "format": "pdf"
+      },
+      "pages": [
+        1,
+        2
+      ],
+      "license": "CC-BY-SA-4.0 (repo LICENSE.md: SparkFun hardware)",
+      "author": "SparkFun Electronics (Alex Brudner)",
+      "lessons": [
+        "Root sheet combines connectors with three sheet symbols (Power, Core, Peripherals) that carry hierarchical pins; sheet pins are wired to each other and to the connectors.",
+        "Grouped signals use bus aliases on sheet pins ({I2C0}, {SPI0}, {UART0}, {HSTX}, A[0..5]) so the root stays readable; long blue bus runs cross the sheet but stay orthogonal.",
+        "Root page divided by dashed zones with titles (USB-C Input, External Power Input, LiPo Battery Input, Debug Header, HSTX Connector, Qwiic Connector) and a USB impedance calculation note.",
+        "Core sheet: bulk caps C3/C5/C6/C10 wired straight to the ADC_AVDD/VREG pins, VREG inductor L1 beside VREG_LX/VREG_FB, crystal Y1 with C7/C9 and R10 at XIN/XOUT.",
+        "GPIO groups leave the MCU through bus entries to hierarchical labels; 0.1uF decoupling caps for IOVDD are a row along the bottom, not at each pin.",
+        "Power sheet splits each regulator/charger into its own titled panel with notes; jumper notes ('Cut SHLD jumper to disconnect USB-C shield from GND') next to the part."
+      ],
+      "verified": "2026-11-29: fetched, page 1 rendered at 110dpi, page 2 at 150dpi crop, all 4 pages at 45dpi montage inspected"
+    },
+    {
+      "id": "arduino-uno-r3",
+      "title": "Arduino UNO Rev3 reference schematic",
+      "polarity": "negative",
+      "categories": [
+        "mcu-simple"
+      ],
+      "circuits": [
+        "ATmega328P",
+        "ATmega16U2 USB-serial",
+        "NCP1117 LDO",
+        "LP2985 3.3V LDO",
+        "LMV358 auto power select"
+      ],
+      "source": {
+        "url": "https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf",
+        "page_url": "https://docs.arduino.cc/hardware/uno-rev3/",
+        "format": "pdf"
+      },
+      "pages": [
+        1
+      ],
+      "crop": {
+        "page": 1,
+        "x": 0.05,
+        "y": 0.4,
+        "w": 0.75,
+        "h": 0.5
+      },
+      "license": "CC-BY-SA-4.0 (stated in the PDF)",
+      "author": "Arduino",
+      "lessons": [
+        "Famous but messy: long wires from ICSP1, JP2 and the 16U2 run in parallel bundles across the middle of the sheet and cross repeatedly (crossing-wire spaghetti).",
+        "Text collisions: '22R RN3A' and '22R RN3D' overlap each other and their wires; Y1/R1/'16MHz' text collides with the crystal and C9/C11; 'TX YELLOW' overlaps the TP_RXL label; rotated 'CD1206-S01575' sits on top of wiring.",
+        "Test-point names (TP_D-, TP_VUCAP, TP_USBVCC...) are placed on top of wires instead of clear of them.",
+        "No flow: the USB-serial chip, the 328P, the power section and the headers are scattered; the power section is in the top centre while the input connector is far left.",
+        "Large empty area top-left holds only the title text while the lower half is crowded.",
+        "Decoupling C7/C8 sit near their pins but are tied in by wires that cross the USB data lines."
+      ],
+      "verified": "2026-11-29: fetched, page 1 rendered at 80dpi and 200dpi crop (cropA.png) inspected"
+    },
+    {
+      "id": "glasgow-revc3",
+      "title": "Glasgow Interface Explorer revC3 schematics (I/O Banks and I/O Buffer sheets)",
+      "polarity": "positive",
+      "categories": [
+        "mcu-complex",
+        "hierarchy"
+      ],
+      "circuits": [
+        "iCE40HX8K FPGA",
+        "Cypress FX2",
+        "SN74LVC1T45 level shifters",
+        "INA233 current monitor",
+        "DAC081C081",
+        "TPS73101 adjustable LDO",
+        "PCA6408",
+        "multi-instance hierarchical sheet"
+      ],
+      "source": {
+        "url": "https://raw.githubusercontent.com/GlasgowEmbedded/glasgow/7b680a77cac5ce9c103c258f248d2d105b9a0aad/hardware/boards/glasgow/revC3/output/schematics.pdf",
+        "page_url": "https://github.com/GlasgowEmbedded/glasgow/tree/main/hardware/boards/glasgow/revC3",
+        "format": "pdf"
+      },
+      "pages": [
+        2,
+        3
+      ],
+      "license": "0BSD OR Apache-2.0 (repo root LICENSE-0BSD.txt and LICENSE-Apache-2.0.txt; no separate hardware licence)",
+      "author": "Glasgow Interface Explorer contributors (whitequark research)",
+      "lessons": [
+        "I/O Banks sheet places two instances of one sheet (IO_Buffer_A / IO_Buffer_B) as sheet symbols with hierarchical pins, wired by buses to the FPGA bank pins, with the I2C addresses of each instance written beside the symbol.",
+        "I/O Buffer sheet is drawn with wires, not labels: Q0..Q7 enter at the left, go through series resistor packs RN7/RN8, eight level shifters, more resistor packs and ESD arrays, out to connector J2 - clear left-to-right signal flow.",
+        "Every level shifter has its two decoupling caps drawn directly above its VCCA and VCCB pins.",
+        "Dense engineering notes on the sheet: Imax per rail, address tables for ADC/DAC/IO expander, shunt range, '-3dB @ 169 kHz', link to a GitHub issue for a design choice, PLL/GBIN pin caveats.",
+        "LDO feedback network (R49/R56/R51) sits at the TPS73101 FB pin; LED ladder at top right is a neat aligned column.",
+        "Caveat: the base board sheet (page 1) is much denser with small text; use pages 2-3 as the reference."
+      ],
+      "verified": "2026-11-29: fetched, pages 2 and 3 rendered at 110dpi and all 4 pages at 50dpi montage inspected"
+    },
+    {
+      "id": "rpi-cm4-io-board",
+      "title": "Raspberry Pi Compute Module 4 IO Board - top-level block sheet and sub-sheets (datasheet chapter 4)",
+      "polarity": "positive",
+      "categories": [
+        "mcu-complex",
+        "hierarchy"
+      ],
+      "circuits": [
+        "Raspberry Pi CM4 carrier",
+        "PCIe x1",
+        "USB2 hub",
+        "RTC wakeup",
+        "12V/5V PSU",
+        "HDMI/CSI/DSI connectors"
+      ],
+      "source": {
+        "url": "https://datasheets.raspberrypi.com/cm4io/cm4io-datasheet.pdf",
+        "page_url": "https://www.raspberrypi.com/products/compute-module-4-io-board/",
+        "format": "pdf"
+      },
+      "pages": [
+        11
+      ],
+      "crop": {
+        "page": 11,
+        "x": 0.25,
+        "y": 0.13,
+        "w": 0.72,
+        "h": 0.33
+      },
+      "license": "CC-BY-ND-4.0 (document licence stated in datasheet; (c) Raspberry Pi Ltd)",
+      "author": "Raspberry Pi Ltd",
+      "lessons": [
+        "Root sheet is a pure block diagram: six sheet symbols (USB2-HUB, CM4_HighSpeed, PCIe-connector, RTC/Wakeup/FAN, CM4_GPIO, PSUs) and nothing else.",
+        "Each sheet symbol has hierarchical pins named after the nets, and the pins are joined by straight wires (PCIE_TX_P/N, PCIE_CLK, USB2_P/N, SDA0/SCL0 bus between the two CM4 sheets).",
+        "Inside each block a short 'Connectors' list says what the sheet contains (e.g. 'HDMI 0, HDMI 1, CSI 0, CSI 1, DSI 0, DSI 1') - the root reads as a table of contents.",
+        "Signal flow is left to right: USB hub -> CM4 high-speed -> PCIe connector; power rails enter as short labelled stubs (+5v, +3.3v, +12v) on each block.",
+        "Pins on facing sheet edges are aligned so wires are straight with no crossings.",
+        "Following pages (12-14) show the sub-sheets grouped into framed, titled boxes."
+      ],
+      "verified": "2026-11-29: fetched, page 11 rendered at 80dpi and 300dpi crops (top.png, fig3.png) inspected; pages 9-15 at 40dpi montage"
+    },
+    {
+      "id": "pjrc-teensy41",
+      "title": "PJRC Teensy 4.1 schematic",
+      "polarity": "positive",
+      "categories": [
+        "mcu-complex"
+      ],
+      "circuits": [
+        "i.MX RT1062",
+        "MKL02 bootloader",
+        "TLV75733P LDO",
+        "DP83825 Ethernet PHY",
+        "W25Q64 flash",
+        "PSRAM",
+        "SD card",
+        "24 MHz and 32.768 kHz crystals"
+      ],
+      "source": {
+        "url": "https://www.pjrc.com/teensy/schematic41.png",
+        "page_url": "https://www.pjrc.com/teensy/schematic.html",
+        "format": "png"
+      },
+      "license": "vendor copyright (PJRC; no licence stated)",
+      "author": "PJRC (Paul Stoffregen)",
+      "lessons": [
+        "Entire SoC board on one compact page drawn with wires only - no net labels at all; every connection can be traced by eye.",
+        "Decoupling caps sit in rows directly beside the supply-pin groups they serve (VDD_HIGH/NVCC block, DCDC_IN, VDD_SOC_IN block), each row wired to its pins.",
+        "Crystals Y1 (24 MHz) and Y2 (32.768 kHz) with their load caps drawn right at the XTALI/XTALO and RTC_XTAL pins on the MCU's lower right.",
+        "Peripherals (SD socket, PSRAM, flash, W25Q64, bootloader MCU) are stacked on the left in pin order so their buses run straight into the MCU; Ethernet PHY on the right next to its pins.",
+        "Board pin numbers ('23 / A9', '13 (LED)') are drawn as wire ends on the right edge, so the schematic doubles as a pinout.",
+        "Caveat: the long vertical GND/power spine on the left and many parallel wires make it dense; small fixed-resolution image."
+      ],
+      "verified": "2026-11-29: fetched, PNG (736x1260) viewed at full size"
+    },
+    {
+      "id": "mnt-reform2-motherboard30",
+      "title": "MNT Reform 2 motherboard 3.0 - root sheet and power sheet (KiCad export)",
+      "polarity": "negative",
+      "categories": [
+        "mcu-complex",
+        "hierarchy",
+        "battery"
+      ],
+      "circuits": [
+        "SoM carrier (i.MX8M / RK3588 modules)",
+        "LTC4020 buck-boost charger",
+        "LTC6803 battery balancer",
+        "LiFePO4 8-cell pack"
+      ],
+      "source": {
+        "url": "https://source.mnt.re/reform/reform/-/raw/ebc71288366f7cd379fbb7cdf3245ca33d30e524/reform2-motherboard30-pcb/reform2-motherboard30.kicad_sch",
+        "page_url": "https://source.mnt.re/reform/reform/-/tree/main/reform2-motherboard30-pcb",
+        "format": "kicad_sch"
+      },
+      "pages": [
+        1,
+        2
+      ],
+      "license": "CERN-OHL-S-2.0 (title block and repo LICENSES/)",
+      "author": "MNT Research GmbH (Lukas F. Hartmann)",
+      "lessons": [
+        "No PDF is published; the PNGs were made with kicad-cli sch export pdf from the pinned commit (refs dir mb30.pdf).",
+        "Root sheet uses eight sheet symbols that have no hierarchical pins at all - empty boxes - so all inter-sheet connectivity is hidden in global labels; the root is not a block diagram.",
+        "Sheet filenames overflow their small boxes and overlap the neighbour ('File: reform2-usb.kicad_sch' runs into 'File: reform2-sd.kicad_sch'; same for hdmi/audio).",
+        "Root is dominated by a tall SoM connector symbol with a label on almost every pin (label soup), plus a column of crossed-out mounting holes and logos.",
+        "Power sheet: wiring around the LTC4020 charger crosses repeatedly; value text collides ('0.33uFR176'), rotated formula text sits in the wiring, and the 'Ilimit settings' note is placed outside the sheet border.",
+        "Instructive contrast with rpi-cm4-io-board: same kind of carrier board, but no pins on sheet symbols and no flow."
+      ],
+      "verified": "2026-11-29: fetched 13 .kicad_sch at pinned commit, exported PDF with bin/kicad-cli, pages 1-2 rendered at 80dpi and 200dpi crops (crop1.png, crop2.png) inspected; all 13 pages at 40dpi montage"
+    },
+    {
+      "id": "beaglebone-black",
+      "title": "BeagleBone Black Rev D schematic (AM335x processor sheets)",
+      "polarity": "negative",
+      "categories": [
+        "mcu-complex"
+      ],
+      "circuits": [
+        "AM3358 / AM335x",
+        "TPS65217 PMIC",
+        "DDR3L",
+        "eMMC",
+        "boot configuration straps"
+      ],
+      "source": {
+        "url": "https://raw.githubusercontent.com/beagleboard/beaglebone-black/c7bbdb9676c0cacc8dd9a2f656ee2dab34d98fca/BBB-SCH.pdf",
+        "page_url": "https://github.com/beagleboard/beaglebone-black",
+        "format": "pdf"
+      },
+      "pages": [
+        4,
+        3
+      ],
+      "license": "unknown (no LICENSE file in repo; OSHW certified US000236)",
+      "author": "BeagleBoard.org Foundation",
+      "lessons": [
+        "Processor symbol shows the full pin-mux name on every pin (e.g. 'GMII1_TXCLK/UART2_RXD/RGMII1_TCLK/MMC1_DAT7/...'), making the symbol span most of the page width; at page size the text is unreadable.",
+        "Pages 3 and 4 are label soup: the AM335x pins end in short stubs with net labels, external circuits are small islands at the edges joined only by names.",
+        "Tiny text throughout the processor pages relative to a B-size sheet; large blank interior of the symbol wastes the space the text needs.",
+        "Contrast inside the same set: the power-management page (2) and LED/boot-config page (6, with a strap table) are much more readable.",
+        "Lesson for a critic: a pin-mux-name symbol on a large SoC should be split into functional units with short pin names, otherwise the sheet fails at normal zoom."
+      ],
+      "verified": "2026-11-29: fetched, all 11 pages at 60dpi montage, page 4 rendered at 110dpi and 220dpi crop (crop4.png) inspected"
+    },
+    {
+      "id": "ti-ads8681-evm",
+      "title": "TI ADS8681EVM-PDK schematic (SAR ADC with op-amp/reference front end)",
+      "polarity": "positive",
+      "categories": [
+        "analog"
+      ],
+      "circuits": [
+        "ADS8681",
+        "OPA320",
+        "REF5040",
+        "16-bit SAR ADC",
+        "ADC input RC filter",
+        "reference buffer"
+      ],
+      "source": {
+        "url": "https://www.ti.com/lit/pdf/sbau252",
+        "page_url": "https://www.ti.com/tool/ADS8681EVM-PDK",
+        "format": "pdf"
+      },
+      "pages": [
+        22
+      ],
+      "crop": {
+        "page": 22,
+        "x": 0.1,
+        "y": 0.25,
+        "w": 0.6,
+        "h": 0.42
+      },
+      "license": "vendor copyright",
+      "author": "Texas Instruments",
+      "lessons": [
+        "Signal flows left to right: SMA input J1 -> series R5/protection diode D1 -> R1/R2 + C1 330pF RC filter -> AIN_P/AIN_GND on the ADC -> SPI lines leave on the right edge",
+        "Reference chain drawn as its own row under the input: REF5040 VOUT -> R34/C9 -> J3 select -> REFIO, with REFCAP caps C12/C13 hanging straight off pin 6",
+        "Each supply pin gets its decoupling cap directly above it (C3 at AVDD, C4 at DVDD) with the ground symbol under the cap",
+        "Digital outputs use a column of identical 49.9 ohm series resistors R23-R29 aligned in one vertical stack, then wires run to the header",
+        "Bias divider for the op-amp (R6-R9, C6/C7) drawn as two neat vertical ladders with GND at the bottom; VTL/VTH labels used only for the long hop to the input jumper",
+        "Fault: text is small relative to the B-size sheet, so the page needs zoom; the right half (header, EEPROM) is sparse"
+      ],
+      "verified": "2026-11-29: fetched, page 22 rendered at 80dpi and 200dpi crop of the front end inspected"
+    },
+    {
+      "id": "pjrc-teensy-audio-revd2",
+      "title": "PJRC Audio Adaptor Rev D2 for Teensy 4.x (SGTL5000 codec)",
+      "polarity": "positive",
+      "categories": [
+        "analog",
+        "mcu-simple"
+      ],
+      "circuits": [
+        "SGTL5000",
+        "audio codec",
+        "I2S",
+        "headphone out",
+        "electret mic bias",
+        "W25Q128 flash",
+        "microSD"
+      ],
+      "source": {
+        "url": "https://www.pjrc.com/store/schematic_audio4b.png",
+        "page_url": "https://www.pjrc.com/store/teensy3_audio.html",
+        "format": "png"
+      },
+      "license": "unknown (PJRC copyright, no license stated on page)",
+      "author": "PJRC",
+      "lessons": [
+        "Teensy pins enter on the left edge as plain text pin names (Pin 18, Pin 19...) and wire straight into the codec, audio I/O leaves on the right: line in/out header, headphone jack, microphone",
+        "Supply rail drawn across the top: 3.3V -> 2.2uF/0.1uF pairs -> AP7313 LDO -> ferrite -> analog caps, each cap a vertical drop to its own ground symbol",
+        "AC-coupling caps for LINEIN/LINEOUT stacked in an aligned column between the codec and the header",
+        "Mic bias network (2.2K from MICBIAS, 0.1uF coupling into MIC, 2.2uF to ground) drawn beside the pins it serves",
+        "Shared SPI bus between SD card and flash drawn as vertical drop lines with junction dots, no labels needed",
+        "All text upright, no overlaps, ground symbols always point down; compact sheet with almost no dead space"
+      ],
+      "verified": "2026-11-29: fetched, 615x588 PNG inspected"
+    },
+    {
+      "id": "ti-ads1220-evm-spaghetti",
+      "title": "TI ADS1x20EVM single-sheet schematic (long wire runs across the page)",
+      "polarity": "negative",
+      "categories": [
+        "analog",
+        "mcu-complex"
+      ],
+      "circuits": [
+        "ADS1220",
+        "MSP430F5528",
+        "24-bit delta-sigma ADC",
+        "RTD/thermocouple/bridge inputs",
+        "USB"
+      ],
+      "source": {
+        "url": "https://www.ti.com/lit/pdf/sbau203",
+        "page_url": "https://www.ti.com/tool/ADS1220EVM",
+        "format": "pdf"
+      },
+      "pages": [
+        18
+      ],
+      "license": "vendor copyright",
+      "author": "Texas Instruments",
+      "lessons": [
+        "Opposite of label soup: every inter-block net is a drawn wire, so SCL/SDA/DOUT and the analog input lines run hundreds of mm across the whole sheet, around the MCU and down to the ADC",
+        "Input connectors J1-J4 at far left feed the ADC through long parallel wire bundles that cross each other and other wires; hard to follow which terminal reaches which AIN",
+        "MCU pins on the top edge fan out as a dense comb of vertical wires that bend and run to the far corners",
+        "ADC, MCU, USB, level shifters, EEPROM and power all crammed on one B-size sheet; whitespace unevenly distributed",
+        "Good parts worth keeping: section titles (POWER INDICATORS, uC Power, USB I/O, RESET) and decoupling at supply pins"
+      ],
+      "verified": "2026-11-29: fetched, page 18 rendered at 110dpi and inspected"
+    },
+    {
+      "id": "ti-bq25895-evm",
+      "title": "TI bq25895 EVM (PWR664) schematic, I2C switch-mode Li-ion charger",
+      "polarity": "positive",
+      "categories": [
+        "battery",
+        "converter"
+      ],
+      "circuits": [
+        "BQ25895",
+        "switch-mode buck charger",
+        "power path",
+        "BTST bootstrap",
+        "REGN",
+        "TS thermistor"
+      ],
+      "source": {
+        "url": "https://www.ti.com/lit/pdf/SLUUBA2",
+        "page_url": "https://www.ti.com/tool/BQ25895EVM",
+        "format": "pdf"
+      },
+      "pages": [
+        18
+      ],
+      "crop": {
+        "page": 18,
+        "x": 0.15,
+        "y": 0.1,
+        "w": 0.75,
+        "h": 0.55
+      },
+      "license": "vendor copyright",
+      "author": "Texas Instruments",
+      "lessons": [
+        "Power path reads left to right along the top: VBUS/PMID inputs at left -> IC -> SW -> L1 -> SYS caps -> SYS connector at right; battery BAT row directly below SYS with its caps and connector",
+        "Bootstrap cap C4 drawn between BTST and SW right above the IC pins; REGN cap C3 beside its pin",
+        "Input/PMID bulk caps drawn as an aligned row on the rail with GND under each; DNP parts kept in place but greyed",
+        "Control pins (D+/D-, STAT, SCL/SDA, INT, OTG, CE, ILIM, TS, QON) leave the IC on short stubs to labels, with pull-ups and jumpers drawn next to them",
+        "ILIM resistor ladder and TS divider drawn as vertical stacks below the pins they set",
+        "Test-point table boxed at lower right; PGND/AGND net-tie NT1 drawn explicitly next to the pad",
+        "Minor fault: grey DNP text occasionally sits over component values"
+      ],
+      "verified": "2026-11-29: fetched, page 18 rendered at 80dpi and 160dpi crop inspected"
+    },
+    {
+      "id": "ti-bq76952-evm",
+      "title": "TI BQ76952EVM monitor sheet, 16S battery monitor/protector",
+      "polarity": "positive",
+      "categories": [
+        "battery"
+      ],
+      "circuits": [
+        "BQ76952",
+        "16S cell monitor",
+        "cell input RC filters",
+        "sense resistor SRP/SRN",
+        "BMS"
+      ],
+      "source": {
+        "url": "https://www.ti.com/lit/pdf/sluuc33",
+        "page_url": "https://www.ti.com/tool/BQ76952EVM",
+        "format": "pdf"
+      },
+      "pages": [
+        41
+      ],
+      "crop": {
+        "page": 41,
+        "x": 0.07,
+        "y": 0.15,
+        "w": 0.59,
+        "h": 0.59
+      },
+      "license": "vendor copyright",
+      "author": "Texas Instruments",
+      "lessons": [
+        "Repetitive 16-cell input filter drawn as a regular ladder: connector pins at left, one 20 ohm resistor per cell in a vertical column, the 220nF caps between adjacent cells staggered in two offset columns so they do not collide",
+        "Each filtered cell wire turns once and runs horizontally into VC0..VC16 in pin order, with stepped bends so the 17 wires never cross each other",
+        "Supply entry BAT -> D1 -> R1 -> BAT pin with C1/C2 decoupling drawn at top right of the input, at the pin",
+        "Current-sense SRP/SRN filter (R27/R28, C27/C28) drawn as a symmetric pair under the IC",
+        "Control outputs (CHG, DSG, PCHG, PDSG, FUSE, SDA/SCL, ALERT) leave the right side on short stubs to off-sheet labels in red, so the FET page is linked by name",
+        "Cell-tap net names (16P...1P) labelled on the connector side for test access"
+      ],
+      "verified": "2026-11-29: fetched, page 41 rendered at 80dpi and 200dpi crop inspected"
+    },
+    {
+      "id": "ti-bq2407x-evm-spaghetti",
+      "title": "TI bq24072/3/4/5/9 EVM schematic (wire spaghetti around a small IC)",
+      "polarity": "negative",
+      "categories": [
+        "battery"
+      ],
+      "circuits": [
+        "BQ24074",
+        "linear Li-ion charger",
+        "power path",
+        "jumper configuration"
+      ],
+      "source": {
+        "url": "https://www.ti.com/lit/pdf/slvu274",
+        "page_url": "https://www.ti.com/tool/BQ24074EVM",
+        "format": "pdf"
+      },
+      "pages": [
+        8
+      ],
+      "crop": {
+        "page": 8,
+        "x": 0.16,
+        "y": 0.16,
+        "w": 0.71,
+        "h": 0.36
+      },
+      "license": "vendor copyright",
+      "author": "Texas Instruments",
+      "lessons": [
+        "Small charger IC sits in the middle of a web of long wires: every jumper (JMP1-JMP5) at lower left is wired back to the IC with long L-shaped runs that cross each other and pass behind resistors",
+        "Ground is drawn as long shared wire buses instead of local ground symbols, so returns snake across the sheet",
+        "Text collides with wires: 'EXT PGM', 'LDO_MODE', 'Normal_MODE' annotations sit on top of the wires they describe",
+        "Schematic occupies a small part of a portrait page with tiny text, unreadable without heavy zoom",
+        "Good parts: configuration tables at the top and numbered triangle notes cross-referenced to parts"
+      ],
+      "verified": "2026-11-29: fetched, page 8 rendered at 80dpi and 250dpi crop inspected"
+    },
+    {
+      "id": "adafruit-powerboost-1000c",
+      "title": "Adafruit PowerBoost 1000C Rev B (MCP73871 charger + TPS61090 boost)",
+      "polarity": "negative",
+      "categories": [
+        "battery",
+        "converter"
+      ],
+      "circuits": [
+        "MCP73871",
+        "TPS61090",
+        "LiPo charger",
+        "5V boost",
+        "load sharing"
+      ],
+      "source": {
+        "url": "https://cdn-learn.adafruit.com/assets/assets/000/024/638/original/adafruit_products_sch.png?1429650091",
+        "page_url": "https://learn.adafruit.com/assets/24638",
+        "format": "png"
+      },
+      "license": "CC-BY-SA-3.0",
+      "author": "Adafruit Industries",
+      "lessons": [
+        "Text collisions: transistor part name 'MMUN2133LT1G' overprints the GND label under C2; 'C6' and '100uF' sit on the electrolytic symbol; R11/R12 value text runs into the resistor body",
+        "Power-symbol labels stacked on top of each other near R10/R11 ('GND' over '5.0V') and at JP2 pins 6-7 where 'GND' and '5.0V' overlap",
+        "'ENABLE' and 'LBO' labels sit on top of wires instead of at a wire end",
+        "Charger and boost are two islands linked only by VBAT/VLIPO/VBUS names, with no visible flow from USB input to charger to boost to output",
+        "Good parts worth copying: charge-rate and thermistor notes printed next to the PROG resistors; the MCP73871 block itself is compact with resistors hanging straight off their pins"
+      ],
+      "verified": "2026-11-29: fetched, 1545x1065 PNG inspected"
+    },
+    {
+      "id": "ti-boostxl-drv8305",
+      "title": "TI BOOSTXL-DRV8305EVM schematic (3-phase gate driver BoosterPack)",
+      "polarity": "positive",
+      "categories": [
+        "motor"
+      ],
+      "circuits": [
+        "DRV8305",
+        "3-phase inverter",
+        "half-bridge",
+        "low-side shunt",
+        "back-EMF sense",
+        "BoosterPack"
+      ],
+      "source": {
+        "url": "https://www.ti.com/lit/pdf/slvuai8",
+        "page_url": "https://www.ti.com/tool/BOOSTXL-DRV8305EVM",
+        "format": "pdf"
+      },
+      "pages": [
+        11
+      ],
+      "crop": {
+        "page": 11,
+        "x": 0.1,
+        "y": 0.18,
+        "w": 0.82,
+        "h": 0.47
+      },
+      "license": "vendor copyright",
+      "author": "Texas Instruments",
+      "lessons": [
+        "One page split into titled dashed boxes: DRV8305, HALF-BRIDGES & BACK-EMF SENSE, BOOSTERPACK -> LAUNCHPAD, CONNECTORS, 3.3V REGULATOR",
+        "Three identical phase legs drawn side by side at the same height: PVDD at top with its 1uF cap, high FET, MOT_x switch node, low FET, shunt, GND at the bottom, then the VSEN divider and filter cap below",
+        "Gate-driver pins GH/SH/GL/SL go to short labelled stubs; the bridge block uses the same names, so labels carry only the inter-block nets",
+        "Charge-pump and supply caps (CP1H/CP1L, CP2H/CP2L, AVDD, DVDD, VCPH, VCP_LSD) drawn right at their pins",
+        "Shunt-amp input filter caps C13/C14/C16 drawn across each SNx/SPx pin pair at the IC",
+        "Fault: text is small at page scale; the sheet needs zoom to read values"
+      ],
+      "verified": "2026-11-29: fetched, page 11 rendered at 80dpi and 220dpi crops of driver and bridge inspected"
+    },
+    {
+      "id": "ti-drv8305-q1evm",
+      "title": "TI DRV8305-Q1EVM power and bridges schematics",
+      "polarity": "positive",
+      "categories": [
+        "motor",
+        "hierarchy"
+      ],
+      "circuits": [
+        "DRV8305-Q1",
+        "3-phase inverter",
+        "reverse polarity protection",
+        "LC input filter",
+        "shunt sense",
+        "hall interface"
+      ],
+      "source": {
+        "url": "https://www.ti.com/lit/pdf/slvuaq4",
+        "page_url": "https://www.ti.com/tool/DRV8305-Q1EVM",
+        "format": "pdf"
+      },
+      "pages": [
+        15,
+        16
+      ],
+      "license": "vendor copyright",
+      "author": "Texas Instruments",
+      "lessons": [
+        "Page 15: power entry reads left to right inside a 'MAIN SUPPLY' box: 4.4-45V input -> reverse-polarity FET -> bulk caps -> LC filter -> PVDD caps, each part annotated with its role ('-12V REVERSE POLARITY PROTECTION', 'LC FILTER')",
+        "Page 16: one column per phase (A, B, C) under a 'DRIVE STAGE & CURRENT SENSE' header, legs aligned to the same height so the three phases are visibly identical",
+        "Kelvin sense drawn with net-ties NT1-NT14 placed where the sense trace leaves the power net, with the shunt filter cap C73/C74 across SA_N/SA_P beside the shunt",
+        "Per-leg PVDD decoupling (1uF, 0.01uF, 470uF) drawn at the top of each leg's drain",
+        "Current-shunt options summarised in a small boxed table on the sheet",
+        "Fault: page 14 (MCU/driver) is dense with tiny text; prefer pages 15-16"
+      ],
+      "verified": "2026-11-29: fetched, pages 14-16 rendered at 80dpi and page 16 at 200dpi crop inspected"
+    },
+    {
+      "id": "vesc-bldc4-leaf-sheets",
+      "title": "VESC BLDC 4.12 (KiCad) leaf sheets: sparse pages and pasted datasheet clippings",
+      "polarity": "negative",
+      "categories": [
+        "motor",
+        "hierarchy"
+      ],
+      "circuits": [
+        "DRV8302",
+        "STM32F405",
+        "3-phase inverter",
+        "ESC",
+        "VESC"
+      ],
+      "source": {
+        "url": "https://raw.githubusercontent.com/vedderb/bldc-hardware/f1c65014d0caab5d99d888fc3025377861ac6ae2/design/BLDC_4.pdf",
+        "page_url": "https://github.com/vedderb/bldc-hardware",
+        "format": "pdf"
+      },
+      "pages": [
+        5,
+        7
+      ],
+      "license": "CC-BY-SA-4.0",
+      "author": "Benjamin Vedder",
+      "lessons": [
+        "Pages 3-5: a whole A4 sheet each for an NTC divider, a CAN transceiver and four RC filters; the circuit fills about 5% of the page in the middle, tiny at page scale",
+        "Page 7 (DRV8302 driver): pasted datasheet text (FEATURES list, recommended operating conditions table, package drawing) fills the sheet margins and competes with the circuit",
+        "Page 7: refdes text collides with parts and wires: R48/R49/R50 labels overprint each other at the shunt-input resistors, C34 label sits on a wire",
+        "Page 7: supply caps C9/C40/C51 and C8/C1/C37 stand as islands joined to the IC only by V_SUPPLY labels, not placed at the PVDD pins",
+        "Page 7: power-port and ground symbols in mixed orientations (sideways VCC flags, ground at wire ends in odd directions)",
+        "Contrast: the root sheet (page 1) is a reasonable block diagram with hierarchical sheets MCU -> Mosfet driver -> Power MOSFETS and sheet pins in signal order"
+      ],
+      "verified": "2026-11-29: fetched, all 7 pages rendered at 80dpi, page 7 at 200dpi crop inspected"
+    },
+    {
+      "id": "odrive-v35-root-mix",
+      "title": "ODrive v3.5 schematic: root sheet mixing hierarchy with leaf circuits",
+      "polarity": "negative",
+      "categories": [
+        "motor",
+        "hierarchy",
+        "mcu-complex"
+      ],
+      "circuits": [
+        "STM32F405",
+        "DRV8301",
+        "dual 3-phase inverter",
+        "ODrive",
+        "brake resistor driver"
+      ],
+      "source": {
+        "url": "https://raw.githubusercontent.com/odriverobotics/ODriveHardware/079f30ac58f193226fcc552e4d6ba24553027ee1/v3/v3.5docs/schematic_v3.5.pdf",
+        "page_url": "https://github.com/odriverobotics/ODriveHardware",
+        "format": "pdf"
+      },
+      "pages": [
+        1,
+        4
+      ],
+      "license": "MIT",
+      "author": "ODrive Robotics",
+      "lessons": [
+        "Page 1 is both root and leaf: two motor sub-sheets and the aux sheet sit in the middle while MCU, USB, CAN, SWD header, GPIO filters, LDOs and a row of bulk caps are scattered around them with no grouping or flow",
+        "MCU drawn with every pin going to a net label (label column on both sides); the sub-sheet symbols repeat the same names, so the reader must search by name to follow any signal",
+        "GPIO filter cells use sideways ground symbols pointing right",
+        "Page 4 (aux half-bridge): small circuit in the middle of an A3 sheet plus a duplicated NTC divider floating far top right",
+        "Moderate case: the bridge drawing on pages 2-3 is tidy; the problem is organisation, not the individual parts"
+      ],
+      "verified": "2026-11-29: fetched, all 4 pages rendered at 80dpi, page 1 at 200dpi crop inspected"
+    },
+    {
+      "id": "simplefoc-mini-text-collisions",
+      "title": "SimpleFOC Mini v2.2 (EasyEDA): pin text collisions on DRV8316",
+      "polarity": "negative",
+      "categories": [
+        "motor"
+      ],
+      "circuits": [
+        "DRV8316",
+        "integrated 3-phase driver",
+        "SimpleFOC",
+        "gimbal BLDC"
+      ],
+      "source": {
+        "url": "https://raw.githubusercontent.com/simplefoc/SimpleFOCMini/36469954fa6c82073743aabc020a3f2bc2e57a44/Schematic_SimpleFOCMini-v2_2026-08-14.pdf",
+        "page_url": "https://github.com/simplefoc/SimpleFOCMini",
+        "format": "pdf"
+      },
+      "pages": [
+        1
+      ],
+      "crop": {
+        "page": 1,
+        "x": 0.22,
+        "y": 0.02,
+        "w": 0.42,
+        "h": 0.41
+      },
+      "license": "MIT",
+      "author": "SimpleFOC",
+      "lessons": [
+        "Pin numbers overprint pin names on both sides of the DRV8316 symbol (e.g. '27 INHA', '13 OUTA', '2 AGND' fused into unreadable blobs)",
+        "Multiple pins of the same net (OUTA x2, VM x3, PGND x many) stacked on adjacent pins with wire stubs overlapping the text",
+        "Net-label flags overlap their own text and wires ('SW_BK' at SLEW); GND power symbol drawn sideways at VREF and a left-pointing ground at C_VREF",
+        "Power-port symbols in mixed directions: VDD drawn as a downward T under R_FLT and R3, so supply symbols look like grounds",
+        "Load caps and header islands joined by labels (IN1-3, M1-3, SOA-SOC) with no drawn flow; small helpful note block at top left is the best part of the sheet"
+      ],
+      "verified": "2026-11-29: fetched, page 1 rendered at 60dpi and 150dpi crop inspected"
+    },
+    {
+      "id": "simplefoc-shield-v4-sparse",
+      "title": "SimpleFOC Shield v4 (EasyEDA): giant sheet with tiny circuits in boxes",
+      "polarity": "negative",
+      "categories": [
+        "motor"
+      ],
+      "circuits": [
+        "DRV8316",
+        "INA240",
+        "L7808",
+        "Arduino shield",
+        "SimpleFOC"
+      ],
+      "source": {
+        "url": "https://raw.githubusercontent.com/simplefoc/Arduino-SimpleFOCShield/2a5743bc06b6fcdaf43618af9f81429b4e2c86b9/SCH_SimpleFOCShield%20v4_2026-11-17.pdf",
+        "page_url": "https://github.com/simplefoc/Arduino-SimpleFOCShield",
+        "format": "pdf"
+      },
+      "pages": [
+        1
+      ],
+      "license": "MIT",
+      "author": "SimpleFOC",
+      "lessons": [
+        "One oversized sheet (about A1) with eleven framed blocks; inside each frame the circuit occupies a few percent of the area, so at any zoom that fits the page the text is unreadable",
+        "Frames sized arbitrarily: 'Pin Configuration' and 'L7808 Circuit' boxes are mostly empty while the DRV8316 block is cramped in one corner of its frame",
+        "Two identical INA240 current-sense channels placed at different heights and offsets rather than aligned, so the repetition is not visible",
+        "Shunt value text overlaps the wire at RCS1; block titles are much larger than the part text inside them",
+        "Every block joined only by net labels; no flow between driver, sense and connector blocks"
+      ],
+      "verified": "2026-11-29: fetched, page rendered at 40dpi and 80dpi crop inspected"
+    },
+    {
+      "id": "se28251-olin-schematic-rules",
+      "title": "Olin Lathrop: Rules and guidelines for drawing good schematics (EE.SE 28251)",
+      "polarity": "positive",
+      "categories": [
+        "style-guide"
+      ],
+      "circuits": [
+        "general drafting rules",
+        "text placement",
+        "power up ground down",
+        "decoupling at the pin",
+        "junction dots"
+      ],
+      "source": {
+        "url": "https://electronics.stackexchange.com/a/28255",
+        "page_url": "https://electronics.stackexchange.com/questions/28251/rules-and-guidelines-for-drawing-good-schematics",
+        "format": "html"
+      },
+      "license": "CC-BY-SA-3.0",
+      "author": "Olin Lathrop (Electrical Engineering Stack Exchange)",
+      "lessons": [
+        "Canonical, most-cited style guide (452 votes). Key rules: higher voltages at the top, lower at the bottom, logical flow left to right, with feedback drawn flowing backwards",
+        "Power connections go up to positive rails and down to ground. The answer shows a GND symbol drawn pointing up as the bad example (https://i.sstatic.net/mgPnl.jpg)",
+        "Move designators and values after rotating a part so they sit next to it, do not collide and read horizontally. Good example: https://i.sstatic.net/Z3K1z.gif (D1/R1 labels above horizontal parts, R2/D2 labels to the right of vertical parts, all text horizontal)",
+        "Draw IC pins by function (power at the top, ground at the bottom, inputs left, outputs right), not in physical pin order",
+        "Draw decoupling caps beside the IC pin they serve, not grouped in a corner",
+        "Use T junctions with dots and never 4-way junctions. Crossing lines are never connected",
+        "Size each sheet to read on a normal page or screen; use more pages rather than one huge sheet. Label nets shown in visually separate segments, and keep net names short and upper case",
+        "Bad and good images in the answer: jNuIc.jpg (text collisions), mgPnl.jpg (GND pointing up), t9ppN.gif and wkhaq.gif (common-emitter amp scrambled and redrawn), uoLbA.jpg (oversize sheet). Each has its own entry in this catalog"
+      ],
+      "verified": "2026-11-29: answer body fetched via the SE API; all six images downloaded and inspected (Z3K1z.png kept in this dir)"
+    },
+    {
+      "id": "se28251-text-collision",
+      "title": "Overlapping designators and values (EE.SE 28251 bad example)",
+      "polarity": "negative",
+      "categories": [
+        "mcu-simple"
+      ],
+      "circuits": [
+        "Eagle",
+        "battery charger fragment",
+        "IRF MOSFET",
+        "BS170",
+        "1N5819"
+      ],
+      "source": {
+        "url": "https://i.sstatic.net/jNuIc.jpg",
+        "page_url": "https://electronics.stackexchange.com/a/28255",
+        "format": "jpg"
+      },
+      "license": "CC-BY-SA-3.0",
+      "author": "Unnamed poster, quoted by Olin Lathrop on EE.SE",
+      "lessons": [
+        "Designators and values are left where the library put them after rotation: 'Q5' and 'IRF..' run vertically, through the MOSFET body and the CHARGING LED",
+        "D4's '1N4004' overlaps the VCC power symbol. 'R34'/'180R' are vertical and overlap a wire. 'R21'/'10k' collide with the Q6 drain wire",
+        "Pin-name letters (A, C, G) and the 'POWER' text sit on top of wires and symbols, so you cannot tell which text belongs to which part",
+        "Junction-dot circles and the BAT-1/BAT-2 connector circles crowd the wires. Several wires pass straight through text",
+        "Critic rule: no label may touch a wire, pin, symbol body or another label. Designator and value read horizontally, next to their own part"
+      ],
+      "verified": "2026-11-29: fetched jNuIc.jpg (357x297) and viewed"
+    },
+    {
+      "id": "se28251-gnd-pointing-up",
+      "title": "Ground symbol pointing up (EE.SE 28251 bad example)",
+      "polarity": "negative",
+      "categories": [
+        "mcu-simple"
+      ],
+      "circuits": [
+        "PIC",
+        "RB port pins",
+        "GND symbol orientation"
+      ],
+      "source": {
+        "url": "https://i.sstatic.net/mgPnl.jpg",
+        "page_url": "https://electronics.stackexchange.com/a/28255",
+        "format": "jpg"
+      },
+      "license": "CC-BY-SA-3.0",
+      "author": "Unnamed poster, quoted by Olin Lathrop on EE.SE",
+      "lessons": [
+        "The GND1 symbol is a triangle pointing UP, reached by a wire that climbs from the MCU pin, because 'there was no room below'",
+        "R1's wire leaves at an angle (diagonal) towards the right and the '1k' value sits under it",
+        "Critic rule: ground symbols always point down, at the bottom of the part they serve. Move the other parts to make room; never flip the ground"
+      ],
+      "verified": "2026-11-29: fetched mgPnl.jpg (177x107) and viewed"
+    },
+    {
+      "id": "se28251-ce-amp-scrambled",
+      "title": "Common-emitter amplifier drawn every which way (EE.SE 28251 bad example)",
+      "polarity": "negative",
+      "categories": [
+        "analog"
+      ],
+      "circuits": [
+        "common-emitter amplifier",
+        "2N4401",
+        "BJT bias network"
+      ],
+      "source": {
+        "url": "https://i.sstatic.net/t9ppN.gif",
+        "page_url": "https://electronics.stackexchange.com/a/28255",
+        "format": "gif"
+      },
+      "license": "CC-BY-SA-3.0",
+      "author": "Olin Lathrop (EE.SE)",
+      "lessons": [
+        "The 9V supply enters at the BOTTOM and the ground flag sits at the TOP right, pointing left: the vertical voltage order is inverted",
+        "Q1 is drawn sideways with the emitter on the right, so the familiar CE shape is unrecognisable",
+        "The input enters mid-left via C1 but the output 'OUT' is in the middle of the sheet. There is no left-to-right flow",
+        "The emitter network (R3, R5 with C2) is drawn above the transistor and a long wire loops around the left side to reach R4. The bias divider is split across the drawing",
+        "Pair with se28251-ce-amp-redrawn: same netlist drawn conventionally. Use the pair to show that orientation alone decides readability"
+      ],
+      "verified": "2026-11-29: fetched t9ppN.gif, converted to t9ppN.png and viewed"
+    },
+    {
+      "id": "se28251-ce-amp-redrawn",
+      "title": "Common-emitter amplifier redrawn conventionally (EE.SE 28251 good example)",
+      "polarity": "positive",
+      "categories": [
+        "analog"
+      ],
+      "circuits": [
+        "common-emitter amplifier",
+        "2N4401",
+        "BJT bias network"
+      ],
+      "source": {
+        "url": "https://i.sstatic.net/wkhaq.gif",
+        "page_url": "https://electronics.stackexchange.com/a/28255",
+        "format": "gif"
+      },
+      "license": "CC-BY-SA-3.0",
+      "author": "Olin Lathrop (EE.SE)",
+      "lessons": [
+        "9V at the top, one ground symbol at the bottom pointing down. Current flows downwards through R1, Q1, R3 and R5",
+        "IN enters on the left through C1, OUT leaves to the right from the collector node. Q1 has the base on the left, collector up, emitter down",
+        "Feedback resistor R2 is drawn backwards over the top, from collector to base, as feedback should be",
+        "Emitter bypass C2 sits directly beside R5. Every label is horizontal and next to its own part",
+        "This is the redraw of se28251-ce-amp-scrambled"
+      ],
+      "verified": "2026-11-29: fetched wkhaq.gif, converted to wkhaq.png and viewed"
+    },
+    {
+      "id": "se28251-oversize-sheet",
+      "title": "Oversize sheet: unreadable at full-page zoom (EE.SE 28251 bad example)",
+      "polarity": "negative",
+      "categories": [
+        "mcu-complex"
+      ],
+      "circuits": [
+        "SN74LVC2T45 level shifters",
+        "RS-232 transceiver",
+        "TVS"
+      ],
+      "source": {
+        "url": "https://i.sstatic.net/uoLbA.jpg",
+        "page_url": "https://electronics.stackexchange.com/a/28255",
+        "format": "jpg"
+      },
+      "license": "CC-BY-SA-3.0",
+      "author": "Unnamed customer schematic, quoted by Olin Lathrop on EE.SE",
+      "lessons": [
+        "A small crop of ONE page shown maximised on a 1920x1200 screen. Pin names, values and net labels are a few pixels high and illegible",
+        "Red net labels (RS232-RXD, CTS...) overlap the pin text of U4 and the TVS labels",
+        "Three identical level-shifter blocks are stacked with tiny text. The sheet was sized for D-size paper, not for a screen",
+        "Critic rule: at fit-to-page zoom on an A4/A3 render, every designator and pin name must be readable. If it is not, split the sheet"
+      ],
+      "verified": "2026-11-29: fetched uoLbA.jpg (333x240) and viewed"
+    },
+    {
+      "id": "se772184-esp32-capstone",
+      "title": "ESP32 capstone: label soup in boxes (EE.SE 772184 'Schematic circuit diagram critique')",
+      "polarity": "negative",
+      "categories": [
+        "mcu-simple"
+      ],
+      "circuits": [
+        "ESP32 DevKit 38-pin",
+        "MFRC522 RFID",
+        "TFT OLED",
+        "fingerprint module",
+        "MB102 power supply",
+        "EasyEDA"
+      ],
+      "source": {
+        "url": "https://i.sstatic.net/wnL9r0Y8.png",
+        "page_url": "https://electronics.stackexchange.com/questions/772184/schematic-circuit-diagram-critique",
+        "format": "png"
+      },
+      "license": "CC-BY-SA-4.0",
+      "author": "Achyllisss (question poster), critiqued by jonathanjo, AnalogKid and Lundin",
+      "lessons": [
+        "Label soup: every module is an island in its own rectangle, joined only by purple net-label flags (MISO, SCK, TFT_CS...). You cannot see a single signal path without searching every label",
+        "The ESP32 symbol is a physical-pinout module with the pins in header order (3V3, EN, VP, VN, D34...) rather than grouped by function",
+        "GND symbols point sideways (left) everywhere: 'GND' next to C1, at the OLED, MFRC522, relay and buzzer blocks. +5V and 3V3 symbols also point sideways",
+        "Decoupling caps C2/C4/C7 are drawn horizontally at the GND label with polarised caps sideways. C4 is reversed (the poster admits it). The 100nF values are microscopic text",
+        "Coloured wires (yellow, red, green) carry no meaning. The two MFRC522 and two OLED blocks repeat the same label-only pattern",
+        "The power block (MB102) has crossing red wires and a GND symbol stuck on a VCC pin line",
+        "The poster's second version (https://i.sstatic.net/Z5fGFOmS.png, v2.png here) is still label soup. Its ESP32 pin text is unreadably small, regulators sit in a box joined only by labels and GND flags point left",
+        "AnalogKid's critique: 'I have to look at every pin of every component to hunt down where TFT_LED is used.' See se772184-esp32-capstone-redrawn for a KiCad redraw of fragments"
+      ],
+      "verified": "2026-11-29: fetched v1 (1389x824) and v2 (1169x828) and viewed both"
+    },
+    {
+      "id": "se772184-esp32-capstone-redrawn",
+      "title": "ESP32 capstone power and indicator fragments redrawn in KiCad (EE.SE 772184 answer)",
+      "polarity": "positive",
+      "categories": [
+        "mcu-simple"
+      ],
+      "circuits": [
+        "LM7805",
+        "AMS1117-3.3",
+        "2N2222A LED driver",
+        "buzzer driver",
+        "KiCad 9"
+      ],
+      "source": {
+        "url": "https://i.sstatic.net/KnUqWxfG.png",
+        "page_url": "https://electronics.stackexchange.com/a/772193",
+        "format": "png"
+      },
+      "license": "CC-BY-SA-4.0",
+      "author": "jonathanjo (EE.SE)",
+      "lessons": [
+        "Drawn in KiCad 9 with default symbols, so it is close to what our harness produces",
+        "Power chain reads left to right on one horizontal rail: barrel jack J1, C1, U1 7805, C2/C3, +5V arrow up, C6/C7, U2 AMS1117, C4/C5, +3.3V arrow up",
+        "Every cap hangs straight down from the rail to its own GND symbol pointing down, at the regulator pin it serves. Regulator GND pins go straight down",
+        "Indicators block: inputs RELAY/BUZZER/RLED/GLED enter as labels at the LEFT EDGE of the dashed block, then run by wire to each driver. Each transistor stage is identical (base resistor left, LED and resistor above to +3.3V, emitter to GND below)",
+        "Dashed boxes with plain titles (POWER SUPPLY, INDICATORS) group functions without hiding connections. Text never touches wires",
+        "This is the redraw of se772184-esp32-capstone"
+      ],
+      "verified": "2026-11-29: fetched KnUqWxfG.png (1235x819) and viewed"
+    },
+    {
+      "id": "se701486-esp32-hotplate-blocky",
+      "title": "ESP32 hotplate: blocky netlist-in-boxes schematic (EE.SE 701486)",
+      "polarity": "negative",
+      "categories": [
+        "mcu-simple",
+        "converter"
+      ],
+      "circuits": [
+        "ESP32-WROVER-B",
+        "LM7805",
+        "AMS1117-3.3",
+        "CP2102N",
+        "USB-C",
+        "AO4406 MOSFET",
+        "NeoPixel",
+        "EasyEDA"
+      ],
+      "source": {
+        "url": "https://i.sstatic.net/clrbQ.png",
+        "page_url": "https://electronics.stackexchange.com/questions/701486/is-my-pcb-design-good-or-really-bad",
+        "format": "png"
+      },
+      "license": "CC-BY-SA-4.0",
+      "author": "Loic Daigle (question poster). Critique and redraw by Kuba hasn't forgotten Monica",
+      "lessons": [
+        "Kuba's verdict: 'a combined net list and parts list with blocks'. The sheet is tiled into boxes, and every inter-block connection is a net-label flag (HeatingElement+, Thermistorpin, TFT_SDA...)",
+        "Power path invisible: the 12V input, the 7805 box and the 3.3V box are joined only by labels. The +12V/+5V/3V3 flags point sideways or down, and +12V hangs below the DC jack",
+        "The 7805 is placed twice (U2 and U12 symbols stacked and overlapping), with GND symbols pointing up and sideways. The 100nF U4 cap is drawn under it",
+        "The NeoPixel column repeats GND flags pointing left on every LED. The decoupling caps C9-C12 are separate islands with 3V3 labels pointing down and GND below",
+        "Text overlaps throughout the USB-C block: R-designators sit on pin names and wires. The ESP32's NC pins and labels are crammed. The CP2102 power pins are labelled in red",
+        "Front-connector pads H3-H13 are drawn as a grid of circles with rotated labels, showing nothing about function",
+        "See se701486-esp32-hotplate-redrawn for the same circuit redrawn"
+      ],
+      "verified": "2026-11-29: fetched clrbQ.png (1169x827) and viewed"
+    },
+    {
+      "id": "se701486-esp32-hotplate-redrawn",
+      "title": "ESP32 hotplate redrawn with visible connections (EE.SE 701486 answer)",
+      "polarity": "positive",
+      "categories": [
+        "mcu-simple",
+        "converter"
+      ],
+      "circuits": [
+        "ESP32-WROVER-B",
+        "7805",
+        "AMS1117-3.3",
+        "CP2102N",
+        "USB-C",
+        "AO4406",
+        "NeoPixel chain",
+        "74HCT1G125"
+      ],
+      "source": {
+        "url": "https://i.sstatic.net/07fTW.png",
+        "page_url": "https://electronics.stackexchange.com/a/701574",
+        "format": "png"
+      },
+      "license": "CC-BY-SA-4.0",
+      "author": "Kuba hasn't forgotten Monica (EE.SE)",
+      "lessons": [
+        "Top row is a left-to-right power chain under plain titles: 12-35V INPUT, then 5V REGULATOR, then 3.3V REGULATOR. VEXT runs by wire into U1, each regulator's caps hang down to GND, and the 5V and 3V3 rails leave as flags pointing up",
+        "VBUS feeding +5V through D2 is drawn as a visible wire from the USB-C connector, so the backfeed path is obvious (the author's stated aim)",
+        "The NeoPixels LD1-LD6 sit in a horizontal daisy chain with each 1u cap beside its LED. The 74HCT1G125 level shifter is at the chain input",
+        "Caveat, do not copy: the right half uses long parallel green wire runs and a big wire loop to the front-panel connector. It is close to bus spaghetti, and labels would have been cleaner there",
+        "Still shows small faults: some ground symbols are short bars without the standard symbol, and text is tight around the CP2102 pins",
+        "Use as a 'better, not perfect' redraw paired with se701486-esp32-hotplate-blocky"
+      ],
+      "verified": "2026-11-29: fetched 07fTW.png (2338x1655) and viewed"
+    },
+    {
+      "id": "se580318-pico-motor-driver",
+      "title": "Raspberry Pi Pico motor driver: overlaps, sideways grounds, caps in a corner (EE.SE 580318)",
+      "polarity": "negative",
+      "categories": [
+        "motor",
+        "mcu-simple"
+      ],
+      "circuits": [
+        "Raspberry Pi Pico",
+        "TC4426 gate driver",
+        "IRFZ44N",
+        "LM78L05",
+        "TPS76333",
+        "KXTJ3 accelerometer",
+        "EasyEDA"
+      ],
+      "source": {
+        "url": "https://i.sstatic.net/r75EO.png",
+        "page_url": "https://electronics.stackexchange.com/questions/580318/have-to-drive-4-motors-with-a-raspberry-pi-pico-is-my-schematic-correct",
+        "format": "png"
+      },
+      "license": "CC-BY-SA-4.0",
+      "author": "lasb3tas (question poster)",
+      "lessons": [
+        "Overlapping text: gate resistor labels R1/R2 and R3/R4 sit on top of each other with their part numbers 'AS0707J0470T5E'. In the bottom-left, the cap designators C4/C6 and C5/C3 overlap the LED part numbers. 'H1' overlaps a GND label",
+        "Ground and power symbols point sideways: GND flags point right at U2, the Pico GND pins and the MOSFET sources; +3.3V points left. A reviewer notes 'GND arrows should point downwards'",
+        "Decoupling caps C1-C7 are lined up in the bottom-left corner beside the LEDs instead of at the ICs they serve. Regulators U7/U9 float bottom-right with no input or output caps drawn nearby",
+        "Motor connector U10 floats alone in empty space. The top third of the sheet is empty while parts crowd the middle",
+        "Gate-driver VDD pin text is unreadable (reviewer: 'VDD pins of U1 and U8 are unreadable'). Long wires from the Pico to the drivers cross the I2C pull-up area",
+        "The poster's revised version (https://i.sstatic.net/0hP4h.png, 0hP4h.png here) still puts 'the bypass capacitors all in the right corner'"
+      ],
+      "verified": "2026-11-29: fetched r75EO.png (1169x828) and viewed; 0hP4h.png downloaded"
+    },
+    {
+      "id": "se22898-mic2253-boost",
+      "title": "MIC2253 boost converter: grounds up, vertical text, huge sparse sheet (EE.SE 22898)",
+      "polarity": "negative",
+      "categories": [
+        "converter"
+      ],
+      "circuits": [
+        "MIC2253",
+        "boost converter",
+        "SI3477DV reverse-polarity PMOS",
+        "selectable feedback divider",
+        "Eagle"
+      ],
+      "source": {
+        "url": "https://i.sstatic.net/qfK2m.png",
+        "page_url": "https://electronics.stackexchange.com/questions/22898/what-is-causing-large-oscillations-in-my-dc-dc-boost-converter-is-this-ground-b",
+        "format": "png"
+      },
+      "license": "CC-BY-SA-3.0",
+      "author": "Dave.Mech.Eng (question poster). Critique by Olin Lathrop",
+      "lessons": [
+        "Olin's critique: 'excessively large and laid out in a confusing way... Don't draw grounds going upwards... Don't make us tilt our heads... make sure text doesn't overlap'",
+        "Ground symbols point UP above C1, at the OFF/16V/8V OVP jumper rails and above R5. The battery and diode text is rotated vertical",
+        "Values and designators are vertical everywhere (2.2uF 16V, 1.07K, 4.53K, 3.01K..., NR6028T2R2N). Labels like '1+7.2V' at JP2 overlap",
+        "The FB divider (R6-R9, R5, C3) sits far right, joined to the FB pin only by a 'FB' text stub. It is not drawn at the U1 FB pin, so the loop cannot be followed",
+        "The MIC2253 sits bottom-left with SW on the right edge, but the inductor runs vertically up the middle. The power path from the battery through U2 and SJ4 snakes over the top and back down",
+        "Large empty areas (rows A-B right half, row E) and six unexplained mounting-hole circles float mid-sheet. The default net name 'N$13' is shown",
+        "An answer posts the datasheet reference layout to show the converter should be drawn tight around the IC"
+      ],
+      "verified": "2026-11-29: fetched qfK2m.png (5057x3257), downscaled to view.png and viewed"
+    },
+    {
+      "id": "se26240-avr-blinker",
+      "title": "First AVR schematic: decoupling in a corner, vertical text, earth symbols (EE.SE 26240)",
+      "polarity": "negative",
+      "categories": [
+        "mcu-simple"
+      ],
+      "circuits": [
+        "ATmega48/88/168",
+        "16 MHz crystal",
+        "battery",
+        "LED blinker",
+        "Eagle"
+      ],
+      "source": {
+        "url": "https://i.sstatic.net/jOa23.png",
+        "page_url": "https://electronics.stackexchange.com/questions/26240/critique-on-my-first-schematic",
+        "format": "png"
+      },
+      "license": "CC-BY-SA-3.0",
+      "author": "Transient (question poster). Critique by Olin Lathrop and others",
+      "lessons": [
+        "Decoupling cap C1 (100nF) is alone in the top-left corner joined by a VCC label, nowhere near the VCC/AVCC pins. Olin: 'I don't like it over in the corner at all'",
+        "Every ground is a 'PE' protective-earth symbol with 'PE' text: ten earth symbols along the bottom edge",
+        "Vertical text on vertical parts: RESET/S2, R2 '470', R1 '1k', BAT CHK/S1 and BATT1/BATT2 all read sideways. Olin: 'Vertical text on vertical parts looks stupid'",
+        "Text is 'all over the place': labels are not clearly next to their part, e.g. '16MHz' under Q1 and '3mm red' for both LEDs",
+        "The MCU symbol is in pin-number order on the right side (PC0-PC5, PD0-PD7, PB0-PB5). The crystal wires run in long verticals from XTAL pins far up the IC",
+        "Long horizontal VCC wire crosses the drawing at pin-7 height. The batteries are drawn as a vertical stack on the far left joined by wire to it"
+      ],
+      "verified": "2026-11-29: fetched jOa23.png (699x372) and viewed"
+    },
+    {
+      "id": "xcircuit-badschem",
+      "title": "Horowitz & Hill 'An awful schematic' (Art of Electronics 2e, Appendix E, Fig E3A)",
+      "polarity": "negative",
+      "categories": [
+        "converter",
+        "analog"
+      ],
+      "circuits": [
+        "linear regulator",
+        "748 op-amp",
+        "2N3055 pass transistor",
+        "2N3725",
+        "2N3904 current limit",
+        "1N4734 zener",
+        "+15V regulator"
+      ],
+      "source": {
+        "url": "https://opencircuitdesign.com/xcircuit/goodschem/badschem.gif",
+        "page_url": "https://opencircuitdesign.com/xcircuit/goodschem/goodschem.html",
+        "format": "gif"
+      },
+      "license": "vendor copyright (Cambridge University Press; reprinted on the xcircuit site with permission)",
+      "author": "Paul Horowitz and Winfield Hill",
+      "lessons": [
+        "Deliberately 'violates nearly every rule'. Pair with the good version, Fig E3B (HandHE3.gif in xcircuit-goodschem-hh)",
+        "No flow: input on the left, but the pass transistors are top-centre, the op-amp centre-left and the output exits mid-right, with feedback looping around the edges",
+        "Diagonal and curved wires. Parts are drawn at angles (Q1 2N3725 tilted, R1 drawn diagonally)",
+        "Labels are detached from parts or overlap them: 'R2 470Ω' runs into the wire, 'R4 680Ω' sits between pins, 'C1 100 1000' crosses the op-amp, and 'R3 1.0Ω ½W' floats far from R3",
+        "Pin numbers are scattered inside and around the op-amp. 4-way wire junctions appear. The ground is a single tiny symbol bottom-right that everything wanders to",
+        "Title and date are a scrawl ('Regulator Sept '77 P.H.') with no title block"
+      ],
+      "verified": "2026-11-29: fetched badschem.gif (630x338), converted to badschem.png and viewed"
+    },
+    {
+      "id": "xcircuit-goodschem-hh",
+      "title": "Horowitz & Hill, 'How To Draw Schematic Diagrams' (Art of Electronics 2e, Appendix E)",
+      "polarity": "positive",
+      "categories": [
+        "style-guide",
+        "analog",
+        "converter"
+      ],
+      "circuits": [
+        "+15V linear regulator",
+        "748 op-amp",
+        "2N3055",
+        "differential amplifier conventions",
+        "transistor lead conventions"
+      ],
+      "source": {
+        "url": "https://opencircuitdesign.com/xcircuit/goodschem/goodschem.html",
+        "format": "html"
+      },
+      "license": "vendor copyright (Cambridge University Press; reprinted on the xcircuit site with permission)",
+      "author": "Paul Horowitz and Winfield Hill",
+      "lessons": [
+        "Fig E3B, the good schematic (https://opencircuitdesign.com/xcircuit/goodschem/HandHE3.gif): functional regions are labelled across the top with braces (reference, error amp, pass transistors, current limit, output sense). The signal and power run left to right from Vin pins 1-2 to Vout pins 7-8",
+        "In E3B all parts are aligned horizontally or vertically. Designator, value and type are stacked beside each symbol (R1 1.0k, D1 1N4734 5.1V). Grounds are short symbols pointing down at each node, not one common ground wire",
+        "E3B has a NOTES block (heatsink, adjustment, mating connector), a revisions table and a title block with drawn/checked/ASSY NO. This is how notes belong on the sheet",
+        "Fig E1 (HandHE1.gif) shows 'don't' examples: a differential pair and rails drawn every which way, with -VEE above +VCC and transistors sideways. Conventional subcircuits must keep their conventional shape",
+        "Text rules: dots for junctions, no 4-way junctions, no half-circle hops, pin numbers outside the symbol and signal names inside, positive supply at the top and negative at the bottom",
+        "Leave blank space: 'don't try to fill the page'. Keep functional areas distinct. Bring leads a short distance away from components before jogging (Fig E2)"
+      ],
+      "verified": "2026-11-29: page HTML fetched; HandHE1/2/3.gif downloaded, converted to PNG, and HandHE1 and HandHE3 viewed"
+    },
+    {
+      "id": "gsutherland-schematic-style-guide",
+      "title": "Graham Sutherland, 'Creating high quality electronics schematics' (2025)",
+      "polarity": "positive",
+      "categories": [
+        "style-guide",
+        "converter",
+        "mcu-simple"
+      ],
+      "circuits": [
+        "EasyEDA/Altium examples",
+        "74LVC1G79",
+        "OPA4197",
+        "TPS63070 buck-boost",
+        "AMS1117",
+        "SCD40",
+        "ESP8266 environmental monitor"
+      ],
+      "source": {
+        "url": "https://blog.poly.nomial.co.uk/2025-08-10-creating-high-quality-electronics-schematics.html",
+        "page_url": "https://hackaday.com/2025/08/15/suggested-schematic-standards/",
+        "format": "html"
+      },
+      "license": "CC-BY-NC-SA-4.0",
+      "author": "Graham Sutherland",
+      "lessons": [
+        "Modern, screenshot-based guide with paired example and suggested-alternative images. Image base: https://blog.poly.nomial.co.uk/media/2025/08/sNN.png",
+        "s04/s05/s06 show bad orientation: GND symbols facing up above C3/C4, a ground facing left at an LED, a power port facing down. s07 to s08: a flip-flop with inputs on the right and DAT entering from the top is redrawn with DAT/CLK entering from the left, VCC up and both grounds down",
+        "s09 to s10/s11/s12: crossing-wire spaghetti from pin-order symbols is fixed by a function-grouped symbol, by net labels or by a bus. s20 compares an auto-generated pin-order symbol with a hand-made functional one",
+        "s13 to s14: wires that hit pins at 90 degrees, and pins joined directly to ports, are fixed by routing straight out of each pin before turning",
+        "s15 (negative): the OPA4197 sheet has R4's designator overlapping the FB_OUT label, junctions crowded against pins and wires running through text",
+        "s16 shows a full A2 sheet split into titled functional blocks (VUSB to 5V buck-boost, 3V3/1V8 regulators, each sensor, I2C net ties). In the buck-boost block the input caps, FB divider and output caps are wired directly beside the TPS63070",
+        "s17: multiple decoupling caps for one IC are drawn as a small group beside it on the same power net. Proximity is enough, without a wire to each pin",
+        "Text rules: stick to the grid, no random angles, label nets, label the purpose of switches, LEDs and connectors, give yourself space, use a larger sheet or more sheets"
+      ],
+      "verified": "2026-11-29: page HTML fetched; s01-s20 downloaded; s04, s05, s07, s08, s15 and s16 viewed"
+    }
+  ]
+}

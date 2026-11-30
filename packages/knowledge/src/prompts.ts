@@ -52,3 +52,13 @@ export function stageBriefVariables(stage: StageId): string[] {
 export function stageBrief(stage: StageId, vars: Record<string, string>): string {
 	return fill(stageTemplate(stage), vars, `stage brief ${stage}`);
 }
+
+/**
+ * What the critics of a stage are told besides the generic critic brief: the stage's own review focus, or undefined
+ * when the stage has none (`prompts/critics/<stage>.md`).
+ */
+export function criticStageNotes(stage: StageId): string | undefined {
+	if (!STAGE_IDS.includes(stage)) throw new Error(`unknown stage "${String(stage)}"; known: ${STAGE_IDS.join(", ")}`);
+	const file = path.join(CONTENT_ROOT, "prompts", "critics", `${stage}.md`);
+	return existsSync(file) ? readPrompt(`critics/${stage}.md`).trim() : undefined;
+}

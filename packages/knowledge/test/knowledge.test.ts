@@ -163,7 +163,7 @@ const PLAN_TOOLS = new Set(
 	[
 		"read_file list_files view_image write_file log_decision resolve_feedback stage_status run_checks submit_review",
 		"kicad_erc kicad_drc render_schematic render_board render_board_3d release_build",
-		"kb_search kb_read kb_fab_rules kb_checklist kb_style_rules",
+		"kb_search kb_read kb_fab_rules kb_checklist kb_style_rules kb_schematic_references kb_schematic_reference",
 		"sym_create sym_inspect fp_create fp_inspect model_create model_inspect lib_list",
 		"parts_search parts_get parts_create parts_add_source parts_add_offer parts_record_release source_fetch source_text datasheet_add datasheet_read datasheet_page bom_build library_sync library_changelog",
 		"analysis_define analysis_run analysis_list analysis_get analysis_compare analysis_rerun thermal_estimate",

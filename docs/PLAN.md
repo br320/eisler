@@ -698,12 +698,12 @@ tool-policy test uses it.
 |---|---|---|
 | harness | `harness.artifacts`, `harness.spec-shape`, `harness.budgets`, `harness.gate-package`, `harness.review-package`, `harness.feedback-resolved` | `read_file`, `list_files`, `view_image`, `write_file`, `log_decision`, `resolve_feedback`, `stage_status`, `run_checks`, `submit_review` |
 | kicad-runner | `kicad.sch-loads`, `kicad.pcb-loads`, `kicad.erc`, `kicad.drc`, `kicad.drc-placement`, `kicad.parity` (unused by stages), `release.complete` | `kicad_erc`, `kicad_drc`, `render_schematic`, `render_board`, `render_board_3d`, `release_build` |
-| knowledge | — | `kb_search`, `kb_read`, `kb_fab_rules`, `kb_checklist`, `kb_style_rules` |
+| knowledge | — | `kb_search`, `kb_read`, `kb_fab_rules`, `kb_checklist`, `kb_style_rules`, `kb_schematic_references`, `kb_schematic_reference` |
 | kicad-lib | `library.lint` | `sym_create`, `sym_inspect`, `fp_create`, `fp_inspect`, `model_create`, `model_inspect`, `lib_list` |
 | parts | `parts.selection`, `parts.bom`, `parts.bom-match`, `parts.library-sync`, `parts.usage-recorded` | `parts_search`, `parts_get`, `parts_create`, `parts_add_source`, `parts_add_offer`, `parts_record_release`, `source_fetch`, `source_text`, `datasheet_add`, `datasheet_read`, `datasheet_page`, `bom_build`, `library_sync`, `library_changelog` |
 | sim | `sim.analyses` | `analysis_define`, `analysis_run`, `analysis_list`, `analysis_get`, `analysis_compare`, `analysis_rerun`, `thermal_estimate` |
 | report | `report.valid` | `report_skeleton`, `report_get`, `report_upsert_slide`, `report_remove_slide`, `report_render` |
-| kicad-sch | — | `sch_*` (list in `specs/kicad-sch.md`) |
+| kicad-sch | `sch.layout` | `sch_*` (list in `specs/kicad-sch.md`; `sch_move_field` and `sch_layout_check` added 2026-11-29, see `notes/kicad-sch.md`) |
 | kicad-pcb | `pcb.outline`, `pcb.stackup`, `pcb.fab-rules` | `pcb_*` (list in `specs/kicad-pcb.md`) |
 | verification | `verification.status` | `library_verify` (delegate), `library_status`, `library_outstanding`, `verification_dossier`, `verification_submit`, `status_report`, `status_report_write` |
 

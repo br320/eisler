@@ -15,7 +15,8 @@ import { add, boxesOverlap, GRID_MM, insideSegment, isRotation, normaliseBox, on
 import type { Box, Mirror, Point, Rotation } from "./geometry.js";
 import { LABEL_TAGS, labelNode, newSchematicRoot, noConnectNode, propertyNode, sheetNode, sheetPinNode, symbolNode, TEXT_SIZE_MM, textNode, titleBlockNode, wireNode } from "./nodes.js";
 import type { FieldSpec, Justify, LabelKind, LabelShape, TitleBlock } from "./nodes.js";
-import { checkNetNames, checkStubEnd, drawPath, orthogonalPath, pruneJunctions, settleJunction } from "./wiring.js";
+import { findRoute } from "./route.js";
+import { checkNetNames, checkStubEnd, drawPath, ObstructionError, orthogonalPath, pruneJunctions, settleJunction } from "./wiring.js";
 
 export interface PartInfo {
 	ipn: string;
@@ -57,7 +58,10 @@ export interface AddSymbolInput {
 	/** Library symbol name for things that are not parts: power symbols, mounting holes. */
 	symbol?: string;
 	sheet?: string;
-	at: Point;
+	/** Symbol origin; give this or `attach`. */
+	at?: Point;
+	/** Place the part against a pin of another part and wire it there, instead of giving `at`. */
+	attach?: AttachInput;
 	rotation?: Rotation;
 	mirror?: Mirror;
 	unit?: number;
@@ -66,12 +70,42 @@ export interface AddSymbolInput {
 	fields?: Record<string, string>;
 }
 
+export type Direction = "out" | "up" | "down" | "left" | "right";
+
+export interface AttachInput {
+	/** The pin to attach to, `U1.COMP`. */
+	to: PinRef;
+	/** Pin of the new part that faces `to` (default its first pin). */
+	pin?: string;
+	/** Length of the wire from `to` out to the new part's pin, mm (default 5.08; 0 puts the pins on each other). */
+	distance?: number;
+	/** Way the new part extends from its attached pin: "out" continues the target pin's direction (series part), or a sheet direction (a capacitor hanging "down" to ground). Default "out". */
+	direction?: Direction;
+}
+
+export type FieldSide = "left" | "right" | "above" | "below";
+
+export interface MoveFieldInput {
+	ref: string;
+	unit?: number;
+	/** Place Reference and Value together on this side of the body. */
+	side?: FieldSide;
+	/** One field to place exactly (with `at`): "Reference", "Value" or another field name. */
+	field?: string;
+	at?: Point;
+	/** Text reads vertically (bottom to top) instead of horizontally. */
+	vertical?: boolean;
+	justify?: "left" | "right" | "center";
+	hide?: boolean;
+}
+
 /** Each editing function loads the files, applies the change, writes atomically, and is idempotent. */
 export interface SchematicEditor {
 	createProject(input: { title: string; company?: string; revision?: string; paper?: "A4" | "A3" }): Promise<Changed>;
 	addSheet(input: { name: string; file?: string; parent?: string; at: Point; size?: { w: number; h: number } }): Promise<Changed>;
-	addSymbol(input: AddSymbolInput): Promise<Changed & { pins: PlacedPin[] }>;
+	addSymbol(input: AddSymbolInput): Promise<Changed & { pins: PlacedPin[]; attached?: string }>;
 	moveSymbol(input: { ref: string; unit?: number; at: Point; rotation?: Rotation; mirror?: Mirror | "none"; dragWires?: boolean }): Promise<Changed>;
+	moveField(input: MoveFieldInput): Promise<Changed>;
 	setFields(input: { ref: string; fields?: Record<string, string>; value?: string; dnp?: boolean }): Promise<Changed>;
 	removeSymbol(input: { ref: string; cascade?: boolean }): Promise<Changed>;
 	addPower(input: { net: string; at: PinRef | Point; sheet?: string; rotation?: Rotation }): Promise<Changed>;
@@ -283,6 +317,83 @@ function setField(node: List, name: string, value: string): void {
 	}
 	const last = node.children.findLastIndex((entry) => entry.kind === "list" && entry.tag === "property");
 	node.children.splice(last + 1, 0, propertyNode({ name, value, at: pointOf(child(node, "at")), angle: 0, hide: true }));
+}
+
+// ── attach placement and field placement ─────────────────────────────
+
+const DIRECTION_VECTORS: Record<Exclude<Direction, "out">, Point> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+const DEFAULT_ATTACH_MM = 5.08;
+const sameVector = (a: Point, b: Point): boolean => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6;
+
+interface AttachPlan {
+	sheet: SheetEntry;
+	at: Point;
+	rotation: Rotation;
+	/** The target pin and the point the new part's pin lands on; the wire runs between them. */
+	from: Point;
+	to: Point;
+	describe: string;
+}
+
+/**
+ * Where a part goes when it is attached to a pin: its attached pin sits `distance` out from the target pin along
+ * that pin's direction, and the part is turned so it extends in `direction` from there.
+ */
+function planAttach(context: ProjectSchematics, model: SymbolModel, unit: number, mirror: Mirror | undefined, rotation: Rotation | undefined, attach: AttachInput): AttachPlan {
+	const target = context.resolve(requireText(attach.to, "attach.to"));
+	const distance = attach.distance ?? DEFAULT_ATTACH_MM;
+	if (!Number.isFinite(distance) || distance < 0) throw new Error(`attach.distance must be 0 or more (mm), got ${JSON.stringify(attach.distance)}.`);
+	const named = attach.direction === undefined || attach.direction === "out" ? undefined : DIRECTION_VECTORS[attach.direction];
+	if (attach.direction !== undefined && attach.direction !== "out" && !named) throw new Error(`attach.direction must be "out", "up", "down", "left" or "right", got ${JSON.stringify(attach.direction)}.`);
+	const outward = target.outward ?? named;
+	if (!outward) throw new Error(`${attach.to} has no direction of its own (it is not a part pin); give attach.direction.`);
+	const extend = named ?? outward;
+	const pins = placePins(model, unit, { x: 0, y: 0 }, 0, mirror);
+	const pinName = attach.pin ?? pins[0]?.number;
+	const wanted = pins.find((pin) => pin.number === pinName) ?? pins.find((pin) => pin.name === pinName);
+	if (!wanted) throw new Error(`${model.name} has no pin "${pinName}" (pins: ${pins.map((pin) => pin.number).join(", ")}).`);
+	const anchor = add(target.at, scale(outward, distance));
+	const rotations: Rotation[] = rotation === undefined ? [0, 90, 180, 270] : [rotation];
+	for (const candidate of rotations) {
+		const placed = placePins(model, unit, { x: 0, y: 0 }, candidate, mirror).find((pin) => pin.number === wanted.number);
+		// The attached pin points back at the target: its outward direction is the reverse of the way the part extends.
+		if (!placed || !sameVector(placed.outward, scale(extend, -1))) continue;
+		const at = { x: Number((anchor.x - placed.at.x).toFixed(6)), y: Number((anchor.y - placed.at.y).toFixed(6)) };
+		return { sheet: target.sheet, at, rotation: candidate, from: target.at, to: anchor, describe: `pin ${wanted.number} ${distance > 0 ? `${distance} mm out from` : "on"} ${attach.to}, rotation ${candidate}` };
+	}
+	throw new Error(rotation === undefined ? `No rotation of ${model.name} makes pin ${wanted.number} face ${attach.to} with the part extending ${attach.direction ?? "out"}.` : `With rotation ${rotation}, pin ${wanted.number} of ${model.name} does not face ${attach.to}; leave rotation out to have it chosen.`);
+}
+
+/** Stored angle and justification so a field reads as asked after KiCad applies the symbol's rotation and mirror. */
+function fieldOrientation(rotation: Rotation, mirror: Mirror | undefined, vertical: boolean, justify: "left" | "right" | "center"): { angle: 0 | 90; justify: Justify[] } {
+	const turned = rotation === 90 || rotation === 270;
+	const angle: 0 | 90 = turned !== vertical ? 90 : 0;
+	return { angle, justify: justify === "center" ? [] : [storedJustify(justify, angle, rotation, mirror)] };
+}
+
+/** Rewrites a placed field's position, angle, justification and visibility; marks it as placed by hand. */
+function placeField(node: List, name: string, place: { at: Point; angle: 0 | 90; justify: Justify[]; hide?: boolean }): void {
+	const property = children(node, "property").find((entry) => stringValue(entry) === name);
+	if (!property) throw new Error(`The symbol has no field "${name}" (fields: ${children(node, "property").map((entry) => stringValue(entry)).join(", ")}).`);
+	const hide = place.hide ?? stringValue(child(property, "hide")) === "yes";
+	const value = stringValue(property, 1) ?? "";
+	const rebuilt = propertyNode({ name, value, at: { x: snap(place.at.x, 0.01), y: snap(place.at.y, 0.01) }, angle: place.angle, hide, justify: place.justify });
+	setChild(rebuilt, list("do_not_autoplace", yesNo(true)));
+	node.children = node.children.map((entry) => (entry === property ? rebuilt : entry));
+}
+
+/** Keeps the field layout of a symbol that only moved: each field of `next` takes the old field's placement, shifted. */
+function carryFields(previous: List, next: List, delta: Point): void {
+	for (const property of children(next, "property")) {
+		const old = children(previous, "property").find((entry) => stringValue(entry) === stringValue(property));
+		if (!old) continue;
+		const at = pointOf(child(old, "at"));
+		const angle = numberValue(child(old, "at"), 2) ?? 0;
+		const copy = structuredClone(old);
+		copy.children[1] = property.children[1] as (typeof copy.children)[number];
+		setChild(copy, list("at", Number((at.x + delta.x).toFixed(4)), Number((at.y + delta.y).toFixed(4)), angle));
+		next.children = next.children.map((entry) => (entry === property ? copy : entry));
+	}
 }
 
 /** Pins of sheet symbols and of placed symbols: every point of a sheet a wire end connects to. */
@@ -571,10 +682,13 @@ export function createSchematicEditor(project: ProjectPaths, deps: SchematicDeps
 				const model = await librarySymbol(context, symbolName, false);
 				const unit = input.unit ?? 1;
 				if (!Number.isInteger(unit) || unit < 1 || unit > model.unitCount) throw new Error(`Symbol ${symbolName} has ${model.unitCount} unit(s); unit ${unit} does not exist.`);
-				const sheet = context.sheet(input.sheet);
-				const at = snapped(input.at, "Symbol position", warnings);
-				const rotation = requireRotation(input.rotation);
 				const mirror = requireMirror(input.mirror);
+				if ((input.at === undefined) === (input.attach === undefined)) throw new Error(`Give either "at" (a position) or "attach" (a pin to place the part against), not ${input.at === undefined ? "neither" : "both"}.`);
+				const plan = input.attach ? planAttach(context, model, unit, mirror, input.rotation === undefined ? undefined : requireRotation(input.rotation), input.attach) : undefined;
+				if (plan && input.sheet !== undefined && context.sheet(input.sheet) !== plan.sheet) throw new Error(`${input.attach?.to} is on sheet ${plan.sheet.path}, not on "${input.sheet}"; an attached part goes on the sheet of its pin.`);
+				const sheet = plan?.sheet ?? context.sheet(input.sheet);
+				const at = plan ? snapped(plan.at, "Attached position", warnings) : snapped(input.at as Point, "Symbol position", warnings);
+				const rotation = plan?.rotation ?? requireRotation(input.rotation);
 				const unannotated = ref.endsWith("?");
 				if (unannotated && model.unitCount > 1) throw new Error(`${symbolName} has ${model.unitCount} units, and its units must share one reference: sch_annotate numbers every "?" symbol on its own. Give a numbered ref (for example "${ref.replace(/\?+$/, "")}1") in each unit's call.`);
 				const uuid = unannotated ? context.uuid("sch.symbol", ref, sheet.path, pointKey(at)) : context.uuid("sch.symbol", ref, String(unit));
@@ -599,8 +713,11 @@ export function createSchematicEditor(project: ProjectPaths, deps: SchematicDeps
 				};
 				if (mirror) spec.mirror = mirror;
 				const node = buildSymbolNode(context, sheet, model, spec);
+				// Re-placing in the same orientation keeps field positions set by hand (sch_move_field), shifted with the part.
+				if (existing && existing.placed.rotation === rotation && existing.placed.mirror === canonicalOrientation(rotation, mirror).mirror) carryFields(existing.node, node, { x: at.x - existing.placed.at.x, y: at.y - existing.placed.at.y });
 				if (existing) sheet.doc.replace(existing.node, node);
 				else sheet.doc.add(node);
+				if (plan && !samePoint(plan.from, plan.to)) drawPath(context, sheet, [plan.from, plan.to]);
 				const symbol = { ref: spec.values[0]?.[1] ?? ref, uuid: spec.uuid };
 				const body = placeBody(model, at, rotation, mirror);
 				const pins = placePins(model, unit, at, rotation, mirror).map((pin) => ({ number: pin.number, name: pin.name, at: pin.at }));
@@ -610,7 +727,7 @@ export function createSchematicEditor(project: ProjectPaths, deps: SchematicDeps
 				touchWarnings(context, sheet, symbol, arrived, sheet.doc.wires(), warnings);
 				offPageWarning(sheet, unionBox([...(body ? [body] : []), ...[at, ...pins.map((pin) => pin.at)].map((point) => normaliseBox(point, point))]), symbol.ref, warnings);
 				if (model.unitCount > 1) warnings.push(`${symbolName} has ${model.unitCount} units; place each with its own call (same ref, unit 1…${model.unitCount}).`);
-				return { pins, ...focusOn(context, sheet, at) };
+				return { pins, ...(plan ? { attached: plan.describe } : {}), ...focusOn(context, sheet, at) };
 			});
 		},
 
@@ -625,7 +742,9 @@ export function createSchematicEditor(project: ProjectPaths, deps: SchematicDeps
 				if (input.mirror === "none") delete spec.mirror;
 				else if (input.mirror !== undefined) spec.mirror = requireMirror(input.mirror) as Mirror;
 				const { doc } = entry.sheet;
-				doc.replace(entry.node, buildSymbolNode(context, entry.sheet, model, spec));
+				const rebuilt = buildSymbolNode(context, entry.sheet, model, spec);
+				if (spec.rotation === entry.placed.rotation && canonicalOrientation(spec.rotation, spec.mirror).mirror === entry.placed.mirror) carryFields(entry.node, rebuilt, { x: spec.at.x - entry.placed.at.x, y: spec.at.y - entry.placed.at.y });
+				doc.replace(entry.node, rebuilt);
 				const after = placePins(model, spec.unit, spec.at, spec.rotation, spec.mirror);
 				const moves = before.map((pin, index) => ({ from: pin.at, to: (after[index] as (typeof after)[number]).at, number: pin.number })).filter((move) => !samePoint(move.from, move.to));
 				const attached = moves.filter((move) => doc.wires().some((wire) => samePoint(wire.from, move.from) || samePoint(wire.to, move.from)));
@@ -636,14 +755,35 @@ export function createSchematicEditor(project: ProjectPaths, deps: SchematicDeps
 				}
 				if (input.dragWires) {
 					const target = (point: Point): Point => moves.find((move) => samePoint(move.from, point))?.to ?? point;
+					const diagonal: { pin: Point; far: Point; outward?: Point }[] = [];
 					for (const node of doc.items("wire")) {
 						const { from, to } = wirePoints(node);
 						const [newFrom, newTo] = [target(from), target(to)];
 						if (samePoint(from, newFrom) && samePoint(to, newTo)) continue;
 						doc.remove(node);
 						if (samePoint(newFrom, newTo)) continue;
+						if (Math.abs(newFrom.x - newTo.x) > 1e-4 && Math.abs(newFrom.y - newTo.y) > 1e-4) {
+							// Re-routed below, once every other wire has followed the part.
+							const pinEnd = samePoint(newFrom, target(from)) && !samePoint(from, newFrom) ? newFrom : newTo;
+							const moved = after.find((pin) => samePoint(pin.at, pinEnd));
+							diagonal.push({ pin: pinEnd, far: samePoint(pinEnd, newFrom) ? newTo : newFrom, ...(moved ? { outward: moved.outward } : {}) });
+							continue;
+						}
 						doc.add(wireNode(newFrom, newTo, context.uuid("sch.wire", entry.sheet.path, ...[pointKey(newFrom), pointKey(newTo)].sort())));
-						if (Math.abs(newFrom.x - newTo.x) > 1e-4 && Math.abs(newFrom.y - newTo.y) > 1e-4) warnings.push(`The wire ${showPoint(newFrom)} → ${showPoint(newTo)} is now diagonal; remove it (sch_remove_wire) and reconnect.`);
+					}
+					for (const wire of diagonal) {
+						let path = findRoute(context, entry.sheet, { at: wire.pin, ...(wire.outward ? { outward: wire.outward } : {}) }, { at: wire.far });
+						if (path) {
+							try {
+								drawPath(context, entry.sheet, path);
+								continue;
+							} catch (error) {
+								if (!(error instanceof ObstructionError)) throw error;
+								path = undefined;
+							}
+						}
+						doc.add(wireNode(wire.pin, wire.far, context.uuid("sch.wire", entry.sheet.path, ...[pointKey(wire.pin), pointKey(wire.far)].sort())));
+						warnings.push(`The wire ${showPoint(wire.pin)} → ${showPoint(wire.far)} could not be re-routed and is now diagonal; remove it (sch_remove_wire) and reconnect.`);
 					}
 					for (const tag of ["junction", "no_connect", ...Object.values(LABEL_TAGS)]) {
 						for (const node of doc.items(tag)) {
@@ -660,6 +800,41 @@ export function createSchematicEditor(project: ProjectPaths, deps: SchematicDeps
 				touchWarnings(context, entry.sheet, symbol, moves.map((move) => ({ number: move.number, at: move.to })), staying, warnings);
 				offPageWarning(entry.sheet, unionBox([...(body ? [body] : []), ...[spec.at, ...after.map((pin) => pin.at)].map((point) => normaliseBox(point, point))]), input.ref, warnings);
 				return focusOn(context, entry.sheet, spec.at);
+			});
+		},
+
+		moveField(input) {
+			return edit((context) => {
+				const entry = pickUnit(context, requireText(input.ref, "ref"), input.unit);
+				const model = requireModel(entry);
+				const { placed, node } = entry;
+				const justify = input.justify ?? "left";
+				if (input.side !== undefined) {
+					if (input.field !== undefined || input.at !== undefined) throw new Error(`Give "side" to place Reference and Value together, or "field" with "at" for one field, not both.`);
+					const body = placeBody(model, placed.at, placed.rotation, placed.mirror) ?? normaliseBox(placed.at, placed.at);
+					const centre = { x: (body.x1 + body.x2) / 2, y: (body.y1 + body.y2) / 2 };
+					const gap = FIELD_GAP_MM;
+					const power = model.flags.power;
+					const spots: Record<FieldSide, { reference: Point; value: Point; justify: "left" | "right" | "center" }> = {
+						right: { reference: { x: body.x2 + gap, y: centre.y - gap }, value: { x: body.x2 + gap, y: centre.y + gap }, justify: "left" },
+						left: { reference: { x: body.x1 - gap, y: centre.y - gap }, value: { x: body.x1 - gap, y: centre.y + gap }, justify: "right" },
+						above: { reference: { x: centre.x, y: body.y1 - 3 * gap }, value: { x: centre.x, y: body.y1 - gap }, justify: "center" },
+						below: { reference: { x: centre.x, y: body.y2 + gap }, value: { x: centre.x, y: body.y2 + 3 * gap }, justify: "center" },
+					};
+					const spot = spots[input.side];
+					if (!spot) throw new Error(`side must be "left", "right", "above" or "below", got ${JSON.stringify(input.side)}.`);
+					const orientation = fieldOrientation(placed.rotation, placed.mirror, false, spot.justify);
+					if (power) placeField(node, "Value", { at: input.side === "above" || input.side === "below" ? spot.value : { x: spot.value.x, y: centre.y }, ...orientation });
+					else {
+						placeField(node, "Reference", { at: spot.reference, ...orientation });
+						placeField(node, "Value", { at: spot.value, ...orientation });
+					}
+				} else {
+					if (input.field === undefined || input.at === undefined) throw new Error(`Give "side" (Reference and Value together), or "field" and "at" for one field.`);
+					const at = requirePoint(input.at, "at");
+					placeField(node, input.field, { at, ...fieldOrientation(placed.rotation, placed.mirror, input.vertical ?? false, justify), ...(input.hide === undefined ? {} : { hide: input.hide }) });
+				}
+				return focusOn(context, entry.sheet, placed.at);
 			});
 		},
 
@@ -781,9 +956,20 @@ export function createSchematicEditor(project: ProjectPaths, deps: SchematicDeps
 				if (from.sheet !== to.sheet) throw new Error(`The two ends are on different sheets (${from.sheet.path} and ${to.sheet.path}). Wires stay on one sheet; join nets across sheets with labels (sch_label, kind "global" or "hierarchical").`);
 				const tidy = (end: ResolvedPoint, what: string): ResolvedPoint => (end.pin ? end : { ...end, at: snapped(end.at, what, warnings) });
 				const via = (input.via ?? []).map((point, index) => snapped(context.resolve(point).at, `via[${index}]`, warnings));
-				const path = orthogonalPath(tidy(from, "from"), tidy(to, "to"), via);
+				const start = tidy(from, "from");
+				const end = tidy(to, "to");
+				const path = orthogonalPath(start, end, via);
 				if (path.length < 2) throw new Error(`"from" and "to" are the same point ${showPoint(from.at)}; nothing to connect.`);
-				drawPath(context, from.sheet, path);
+				try {
+					drawPath(context, from.sheet, path);
+				} catch (error) {
+					// The direct route is blocked: search for one around the obstacles, unless the caller fixed the route with via points.
+					if (!(error instanceof ObstructionError) || via.length > 0) throw error;
+					const routed = findRoute(context, from.sheet, start, end);
+					if (!routed) throw new ObstructionError(`${error.message} No route around it was found within 50 mm either.`, error.obstruction);
+					drawPath(context, from.sheet, routed);
+					warnings.push(`The direct route was blocked (${error.obstruction.kind}${error.obstruction.what ? ` ${error.obstruction.what}` : ""}); routed around it through ${routed.slice(1, -1).map(showPoint).join(", ")}.`);
+				}
 				checkNetNames(context, from.sheet, path[0] as Point, warnings);
 				return focusOn(context, from.sheet, path[0]);
 			});

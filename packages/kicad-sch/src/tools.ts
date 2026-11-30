@@ -1,20 +1,14 @@
-import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
-import { promisify } from "node:util";
 import { defineEislerTool } from "@eisler/contracts";
 import type { AnyEislerTool, ArtifactRef, JsonSchema, JsonValue, ProjectPaths, ToolContext, ToolImage, ToolPackage, ToolResult } from "@eisler/contracts";
-import { loadProject } from "./context.js";
-import { describeSchematic, findSpace, listPins, paperSize } from "./describe.js";
+import { describeSchematic, findSpace, listPins } from "./describe.js";
 import { createSchematicEditor } from "./editor.js";
 import type { Changed, SchematicDeps, SchematicEditor } from "./editor.js";
 import { showPoint } from "./geometry.js";
 import type { Point } from "./geometry.js";
+import { describeLayout, layoutReport } from "./layout.js";
+import { renderSheet } from "./render.js";
+import type { Region } from "./render.js";
 import { ObstructionError } from "./wiring.js";
-
-const run = promisify(execFile);
 
 // ── schema fragments ─────────────────────────────────────────────────
 
@@ -33,37 +27,9 @@ const object = (properties: Record<string, JsonSchema>, required: string[] = [])
 
 // ── rendering ────────────────────────────────────────────────────────
 
-interface Region {
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-}
-
 const FOCUS_REGION_MM = { width: 120, height: 90 };
-
-/** Plots the schematic and rasterises one sheet, or a region of it, to `.eisler/renders/`. */
-async function renderSheet(deps: SchematicDeps, project: ProjectPaths, input: { sheet?: string; region?: Region; dpi?: number }): Promise<string> {
-	const context = await loadProject(project);
-	const target = context.sheet(input.sheet);
-	const page = [...context.sheets].sort((a, b) => Number(a.page) - Number(b.page)).indexOf(target) + 1;
-	const dpi = input.dpi ?? (input.region ? 200 : 110);
-	const hash = createHash("sha256").update(JSON.stringify([target.path, input.region ?? null, dpi])).digest("hex").slice(0, 10);
-	await mkdir(project.renders, { recursive: true });
-	const pdf = await deps.kicad.schematicPdf(project.kicadSchematic, join(project.renders, "sch_render.pdf"));
-	const out = join(project.renders, `sch_render-${hash}.png`);
-	if (!input.region) return deps.kicad.rasterize(pdf, out, { dpi, page });
-	const paper = paperSize(context, target);
-	const x1 = Math.max(0, Math.min(input.region.x, paper.w));
-	const y1 = Math.max(0, Math.min(input.region.y, paper.h));
-	const x2 = Math.max(x1, Math.min(input.region.x + input.region.width, paper.w));
-	const y2 = Math.max(y1, Math.min(input.region.y + input.region.height, paper.h));
-	const px = (mm: number): string => String(Math.max(1, Math.round((mm / 25.4) * dpi)));
-	if (x2 - x1 < 1 || y2 - y1 < 1) throw new Error(`The region lies outside the ${paper.w} × ${paper.h} mm sheet.`);
-	await run("pdftoppm", ["-png", "-r", String(dpi), "-f", String(page), "-l", String(page), "-x", px(x1), "-y", px(y1), "-W", px(x2 - x1), "-H", px(y2 - y1), "-singlefile", pdf, out.slice(0, -".png".length)]);
-	if (!existsSync(out)) throw new Error(`pdftoppm wrote no image for the region (is poppler-utils installed?).`);
-	return out;
-}
+/** Most sheets a layout check renders in one call. */
+const MAX_OVERLAY_SHEETS = 6;
 
 // ── tool plumbing ────────────────────────────────────────────────────
 
@@ -127,6 +93,19 @@ function readTool<Args>(definition: { name: string; description: string; paramet
 	}) as AnyEislerTool;
 }
 
+/** The layout report as text with findings numbered per sheet (unwaived ones), matching the overlay labels. */
+function numbered(report: Parameters<typeof describeLayout>[0]): string {
+	const lines: string[] = [];
+	for (const stats of report.sheets) {
+		const own = report.issues.filter((issue) => issue.sheet === stats.sheet);
+		lines.push(`${stats.sheet} (${stats.file}): ${stats.symbols} parts, ${stats.wires} wires, ${stats.localLabels} local labels, ${stats.islands} label-only part(s), page fill ${(stats.fill * 100).toFixed(0)} %`);
+		own.filter((issue) => !issue.waived).forEach((issue, index) => lines.push(`  ${index + 1}. [${issue.severity}] ${issue.code}: ${issue.message} (waiver key: ${issue.key})`));
+		for (const issue of own.filter((entry) => entry.waived)) lines.push(`  - [waived] ${issue.code}: ${issue.message}`);
+	}
+	for (const key of report.staleWaivers) lines.push(`Stale waiver (matches no finding): ${key}`);
+	return lines.join("\n");
+}
+
 const pinList = (pins: readonly { number: string; name: string; at: Point }[]): string => pins.map((pin) => `${pin.number}${pin.name && pin.name !== "~" ? ` ${pin.name}` : ""} ${showPoint(pin.at)}`).join("; ");
 /** The written position (snapped, pin resolved) and sheet for the result text. */
 const placeOf = (result: Changed, fallback: unknown): string => {
@@ -174,14 +153,23 @@ export function createToolPackage(deps: SchematicDeps): ToolPackage {
 			deps,
 			{
 				name: "sch_add_symbol",
-				description: `Place a part on a sheet. Give "ipn" for a part from the parts database (its symbol, footprint, value, datasheet, IPN, MPN and manufacturer are stamped on the symbol) or "symbol" for a library symbol that is not a part (mounting hole, power symbol). The part's symbol must already be in the project library (library_sync). Returns the absolute position of every pin, so you never compute pin positions. Calling it again with the same ref moves / updates that symbol. Multi-unit parts: one call per unit with the same, numbered ref ("U3"; a "?" ref is refused for them). A ref ending in "?" ("R?") is numbered later by sch_annotate. A pin that lands on another pin or on a wire end is connected by KiCad; a pin on the middle of a wire is not — both are reported as warnings, as is a body overlap or a position off the page. Lay signal flow out left to right, power at the top, ground at the bottom. ${GRID_NOTE} ${PIN_NOTE}`,
+				description: `Place a part on a sheet. Give "ipn" for a part from the parts database (its symbol, footprint, value, datasheet, IPN, MPN and manufacturer are stamped on the symbol) or "symbol" for a library symbol that is not a part (mounting hole, power symbol). The part's symbol must already be in the project library (library_sync). Returns the absolute position of every pin, so you never compute pin positions. Calling it again with the same ref moves / updates that symbol. Multi-unit parts: one call per unit with the same, numbered ref ("U3"; a "?" ref is refused for them). A ref ending in "?" ("R?") is numbered later by sch_annotate. A pin that lands on another pin or on a wire end is connected by KiCad; a pin on the middle of a wire is not — both are reported as warnings, as is a body overlap or a position off the page. Support parts belong at the pin they serve: give "attach" instead of "at" to put the part against a pin and wire it there (a gate resistor in series "out" of a driver pin, a decoupling capacitor hanging "down" from a supply pin's wire to ground). Lay signal flow out left to right, power at the top, ground at the bottom. ${GRID_NOTE} ${PIN_NOTE}`,
 				parameters: object(
 					{
 						ref: { type: "string", description: 'Reference designator, e.g. "R1", "U3"' },
 						ipn: { type: "string", description: "Internal part number" },
 						symbol: { type: "string", description: "Library symbol name (no nickname) when there is no part" },
 						sheet,
-						at: { ...point, description: "Symbol origin, mm" },
+						at: { ...point, description: "Symbol origin, mm. Give this or attach." },
+						attach: object(
+							{
+								to: { type: "string", description: 'Pin to place the part against, e.g. "U1.COMP"' },
+								pin: { type: "string", description: "Pin of the new part that faces it (default its first pin)" },
+								distance: { type: "number", minimum: 0, description: "Wire length from that pin out to the new part, mm (default 5.08; 0 = pin on pin)" },
+								direction: { type: "string", enum: ["out", "up", "down", "left", "right"], description: '"out" (default) continues the target pin\'s direction, for a series part; a sheet direction turns the part that way, e.g. "down" for a capacitor hanging to ground' },
+							},
+							["to"],
+						),
 						rotation,
 						mirror: { type: "string", enum: ["x", "y"], description: '"x" flips top/bottom, "y" flips left/right (applied after the rotation)' },
 						unit: { type: "integer", minimum: 1, description: "Unit of a multi-unit part, default 1" },
@@ -190,19 +178,20 @@ export function createToolPackage(deps: SchematicDeps): ToolPackage {
 						fields: { ...stringMap, description: 'Extra fields, e.g. { "Sim.Device": "R" }' },
 						render,
 					},
-					["ref", "at"],
+					["ref"],
 				),
 			},
 			async (editor, args) => {
 				const result = await editor.addSymbol(args);
-				return { result, done: `${args.ref} placed at ${placeOf(result, args.at)}.`, extra: `Pins (number name (x, y) mm): ${pinList(result.pins)}`, data: { pins: result.pins as unknown as JsonValue } };
+				const attached = result.attached ? ` (${result.attached}, wired)` : "";
+				return { result, done: `${args.ref} placed at ${placeOf(result, args.at)}${attached}.`, extra: `Pins (number name (x, y) mm): ${pinList(result.pins)}`, data: { pins: result.pins as unknown as JsonValue } };
 			},
 		),
 		writeTool<R & Parameters<SchematicEditor["moveSymbol"]>[0]>(
 			deps,
 			{
 				name: "sch_move_symbol",
-				description: `Move, rotate or mirror a placed symbol. Wires stay where they are unless dragWires is true, in which case wire ends on its pins follow (a wire that becomes diagonal is reported). Pins that land on another pin or wire are reported. ${GRID_NOTE}`,
+				description: `Move, rotate or mirror a placed symbol. Wires stay where they are unless dragWires is true, in which case wire ends on its pins follow and a wire that would become diagonal is re-routed (reported if that fails). Field positions set with sch_move_field move with the part when the orientation stays the same. Pins that land on another pin or wire are reported. ${GRID_NOTE}`,
 				parameters: object({ ref: { type: "string" }, unit: { type: "integer", minimum: 1 }, at: point, rotation, mirror: { type: "string", enum: ["x", "y", "none"] }, dragWires: { type: "boolean" }, render }, ["ref", "at"]),
 			},
 			async (editor, args) => {
@@ -218,6 +207,25 @@ export function createToolPackage(deps: SchematicDeps): ToolPackage {
 				parameters: object({ ref: { type: "string" }, value: { type: "string" }, dnp: { type: "boolean" }, fields: stringMap, render }, ["ref"]),
 			},
 			async (editor, args) => ({ result: await editor.setFields(args), done: `${args.ref} updated.` }),
+		),
+		writeTool<R & Parameters<SchematicEditor["moveField"]>[0]>(
+			deps,
+			{
+				name: "sch_move_field",
+				description: `Place the visible text of a part where it reads cleanly: "side" puts Reference and Value together left, right, above or below the body; "field" with "at" places one field exactly (justify, vertical, hide optional). Use it when sch_layout_check reports text printed over text, wires or parts. Text stays readable in every rotation and mirror. ${GRID_NOTE}`,
+				parameters: object({
+					ref: { type: "string" },
+					unit: { type: "integer", minimum: 1, description: "Unit of a multi-unit part" },
+					side: { type: "string", enum: ["left", "right", "above", "below"] },
+					field: { type: "string", description: '"Reference", "Value" or another field name' },
+					at: { ...point, description: "Anchor of the text, mm (with field)" },
+					justify: { type: "string", enum: ["left", "right", "center"], description: "Which end of the text sits at the anchor (default left)" },
+					vertical: { type: "boolean", description: "Text runs bottom to top" },
+					hide: { type: "boolean" },
+					render,
+				}, ["ref"]),
+			},
+			async (editor, args) => ({ result: await editor.moveField(args), done: `${args.ref} text placed.` }),
 		),
 		writeTool<R & Parameters<SchematicEditor["removeSymbol"]>[0]>(
 			deps,
@@ -244,7 +252,7 @@ export function createToolPackage(deps: SchematicDeps): ToolPackage {
 			deps,
 			{
 				name: "sch_connect",
-				description: `Draw a wire between two ends, each a pin or a point. The wire runs horizontally and vertically: straight when the ends are aligned, otherwise with one or two corners, leaving pins along their own direction; "via" points force the route. A junction dot is added where the wire ends on another wire. The call is refused, with the obstruction named, when the route would run over a symbol body, over a pin it is not meant to connect, or over another wire's end — then choose via points around it. Wire within a functional block; join distant blocks with labels (sch_label) instead of long wires. ${GRID_NOTE} ${PIN_NOTE}`,
+				description: `Draw a wire between two ends, each a pin or a point. The wire runs horizontally and vertically: straight when the ends are aligned, otherwise with one or two corners, leaving pins along their own direction; "via" points force the route. When the direct route would run over a symbol body, a pin it is not meant to connect or another wire's end, a route around the obstacles is searched for (fewest bends, crossings avoided) and reported; with via points given, the call is refused instead, naming the obstruction. A junction dot is added where the wire ends on another wire. Wire within a functional block; join distant blocks with labels (sch_label) instead of long wires. ${GRID_NOTE} ${PIN_NOTE}`,
 				parameters: object({ from: pinOrPoint, to: pinOrPoint, via: { type: "array", items: point, description: "Points the wire passes through, in order" }, sheet: { ...sheet, description: `Sheet of point ends (default "/"); pins know their sheet. ${SHEET_NOTE}` }, render }, ["from", "to"]),
 			},
 			async (editor, args) => ({ result: await editor.connect(args), done: "Connected." }),
@@ -371,15 +379,54 @@ export function createToolPackage(deps: SchematicDeps): ToolPackage {
 				return { text: `Free: x ${box.x1}…${box.x2}, y ${box.y1}…${box.y2} mm (top-left ${showPoint({ x: box.x1, y: box.y1 })}).`, data: box as unknown as JsonValue };
 			},
 		),
-		readTool<{ sheet?: string; region?: Region; dpi?: number }>(
+		readTool<{ sheet?: string; region?: Region; dpi?: number; gridMm?: number }>(
 			{
 				name: "sch_render",
-				description: `Render a sheet, or a region of it, to a PNG so you can look at the drawing. Writes only an image under .eisler/renders/. ${SHEET_NOTE}`,
-				parameters: object({ sheet, region: object({ x: { type: "number" }, y: { type: "number" }, width: { type: "number", exclusiveMinimum: 0 }, height: { type: "number", exclusiveMinimum: 0 } }, ["x", "y", "width", "height"]), dpi: { type: "integer", minimum: 50, maximum: 600 } }),
+				description: `Render a sheet, or a region of it, to a PNG so you can look at the drawing. Look at regions at 150–200 dpi to judge text and spacing; a whole A3 sheet at the default resolution is too small to see overlaps. gridMm draws a labelled millimetre grid over the sheet so you can read positions off the image. Writes only an image under .eisler/renders/. ${SHEET_NOTE}`,
+				parameters: object({
+					sheet,
+					region: object({ x: { type: "number" }, y: { type: "number" }, width: { type: "number", exclusiveMinimum: 0 }, height: { type: "number", exclusiveMinimum: 0 } }, ["x", "y", "width", "height"]),
+					dpi: { type: "integer", minimum: 50, maximum: 600 },
+					gridMm: { type: "number", minimum: 5, description: "Grid spacing in mm, e.g. 10 or 25.4" },
+				}),
 			},
 			async (args, context) => {
-				const path = await renderSheet(deps, context.project, args);
+				const { gridMm, ...rest } = args;
+				const path = await renderSheet(deps, context.project, gridMm === undefined ? rest : { ...rest, overlay: { gridMm } });
 				return { text: `Rendered ${args.sheet ?? "/"} to ${path}.`, images: [{ path, mimeType: "image/png" }] };
+			},
+		),
+		readTool<{ sheet?: string; render?: boolean; dpi?: number }>(
+			{
+				name: "sch_layout_check",
+				description:
+					"Check the drafting of the schematic the way the sch.layout gate check does: text printed over text, wires or parts (measured on KiCad's plot), parts joined only by local labels (draw them at their pin and wire them), diagonal wires, power symbols pointing the wrong way, decoupling far from its pin, sparse sheets, block diagrams without connections. With render: true each sheet with findings comes back as an image with every finding boxed in red and numbered as in the list. The rules behind each code are in kb_read design.schematic-layout.",
+				parameters: object({ sheet: { ...sheet, description: `Only this sheet (default: all). ${SHEET_NOTE}` }, render: { type: "boolean", description: "Return marked-up images of the sheets with findings" }, dpi: { type: "integer", minimum: 60, maximum: 300 } }),
+			},
+			async (args, context) => {
+				const report = await layoutReport(context.project, deps);
+				const wanted = args.sheet === undefined ? undefined : `/${args.sheet.replace(/^\/|\/$/g, "")}/`.replace(/^\/\/$/, "/");
+				const sheets = report.sheets.filter((entry) => wanted === undefined || entry.sheet === wanted);
+				if (sheets.length === 0) return { text: `No sheet "${args.sheet}". Sheets: ${report.sheets.map((entry) => entry.sheet).join(", ")}.`, isError: true };
+				const shown = { ...report, sheets, issues: report.issues.filter((issue) => sheets.some((entry) => entry.sheet === issue.sheet)) };
+				const images: ToolImage[] = [];
+				const notes: string[] = [];
+				if (args.render) {
+					const marked = sheets.filter((entry) => shown.issues.some((issue) => issue.sheet === entry.sheet && !issue.waived && issue.box));
+					for (const entry of marked.slice(0, MAX_OVERLAY_SHEETS)) {
+						const own = shown.issues.filter((issue) => issue.sheet === entry.sheet && !issue.waived);
+						const boxes = own.flatMap((issue, index) => (issue.box ? [{ box: issue.box, label: String(index + 1) }] : []));
+						try {
+							images.push({ path: await renderSheet(deps, context.project, { sheet: entry.sheet, dpi: args.dpi ?? 130, overlay: { boxes } }), mimeType: "image/png" });
+						} catch (error) {
+							notes.push(`Render of ${entry.sheet} failed: ${message(error)}`);
+						}
+					}
+					if (marked.length > MAX_OVERLAY_SHEETS) notes.push(`Rendered the first ${MAX_OVERLAY_SHEETS} sheets with findings; ask for the others with "sheet".`);
+				}
+				const errors = shown.issues.filter((issue) => issue.severity === "error" && !issue.waived).length;
+				const text = [`${errors} unwaived error(s) on ${sheets.length} sheet(s). Findings are numbered per sheet in the order below${args.render ? " and on the images" : ""}.`, numbered(shown), ...notes].join("\n");
+				return { text, data: shown as unknown as JsonValue, images };
 			},
 		),
 	];

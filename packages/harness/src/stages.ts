@@ -68,6 +68,7 @@ export const DEFAULT_STAGES: readonly StageRequirement[] = [
 			"harness.artifacts",
 			"kicad.sch-loads",
 			"kicad.erc",
+			"sch.layout",
 			"parts.bom-match",
 			"parts.library-sync",
 			"library.lint",

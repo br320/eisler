@@ -1,4 +1,5 @@
 import type { CheckResult, CriticKind, DecisionEntry, Feedback, Finding, FindingResponse, GateDecision, StageRequirement } from "@eisler/contracts";
+import { criticStageNotes } from "@eisler/knowledge";
 import { stageCheckIds } from "./checks.js";
 import { describeFeedback } from "./project-files.js";
 import { expandPattern, iterationName, stageDirName } from "./stages.js";
@@ -115,6 +116,8 @@ function commonBrief(kind: CriticKind, input: CriticBriefInput): { lines: string
 		"- the artifacts listed above and the design files they refer to",
 		...knownFailureLines(failing, checksDir),
 	];
+	const notes = criticStageNotes(requirement.stage);
+	if (notes !== undefined) lines.push("", notes);
 	if (failing.length > 0) inputs.push("failing check results");
 	if (input.gateDecision !== undefined) {
 		lines.push("", "## Owner's gate decision", "```json", clip(JSON.stringify(input.gateDecision, null, 1), 2000), "```");

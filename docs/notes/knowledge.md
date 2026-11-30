@@ -443,3 +443,20 @@ cannot be chosen before another's; no unknown ids, no cycles).
 `blind-critic.md`, `design-review-critic.md` and `report-critic.md` each have one bullet: when the brief lists failing
 checks (owner's "review even when checks fail" override), treat them as known, find causes, propose concrete fixes.
 The blind critic's "checks already passed" line now holds only when no failing checks are listed.
+
+## Schematic drafting standard and reference schematics (added 2026-11-29)
+
+- `content/design/schematic-layout.md` (`kb:design.schematic-layout`): 13 numbered rules for drawing schematics
+  people can follow, the tools that support them, and the critics' review checklist SL-1 … SL-7. Rules name the
+  `sch.layout` finding codes that measure them (check in `kicad-sch`).
+- `content/prompts/critics/<stage>.md`: optional stage-specific text appended to both critics' briefs
+  (`criticStageNotes(stage)`, used by `harness/src/briefs.ts`). Only `schematic.md` exists.
+- `content/references/schematics.json`: 47 real schematics (25 positive, 22 negative) with pages, crops, licences
+  and concrete lessons; how they were chosen is in `content/references/README.md`. Only the catalog is committed.
+- Tools: `kb_schematic_references` (filter by category / polarity / circuit words; text with lessons, cheap) and
+  `kb_schematic_reference` (`{ id, page? }`: fetches once into `<library>/.cache/schematic-references/<id>/`, which
+  the library git-ignores, and returns the PDF page or crop as PNG, the image, or a web page's text). Stack Exchange
+  answer pages refuse scripted clients (403); those are read through `api.stackexchange.com`. GIF/SVG are converted
+  with ImageMagick `convert`. The one `kicad_sch` entry (MNT Reform) is lessons only. Needs `pdftoppm`/`pdfinfo`.
+- Limits: URLs can move (TI revises guides; several sources are unversioned); a failed fetch is an error result
+  naming the URL. Raspberry Pi documents are CC-BY-ND: never commit renders of them (nothing here commits renders).

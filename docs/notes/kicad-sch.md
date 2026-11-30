@@ -20,7 +20,11 @@ need KiCad and the stock corpus and are skipped when `kicadCorpus()` is undefine
 | `src/wiring.ts` | orthogonal routing, obstruction checks, junction rules (`drawPath`, `settleJunction`, `pruneJunctions`), `ObstructionError`; net-name guard (`netNamesAt`, `checkNetNames`) and `checkStubEnd` |
 | `src/editor.ts` | `createSchematicEditor` — the fifteen editing functions |
 | `src/describe.ts` | `describeSchematic`, `listPins`, `findSpace`, `openProjectSchematics` |
-| `src/tools.ts` | `createToolPackage` — 19 tools, region rendering |
+| `src/tools.ts` | `createToolPackage` — 21 tools |
+| `src/layout.ts` | `layoutReport`: the drafting check (text extents measured on KiCad's SVG plot, islands, flow, page use) |
+| `src/checks.ts` | `createChecks(deps)` → the `sch.layout` gate check |
+| `src/route.ts` | `findRoute`: grid search for an orthogonal wire path around obstacles |
+| `src/render.ts` | `renderSheet`: whole sheet or region to PNG, optionally with an overlay (numbered red boxes, mm grid) |
 | `test/fixture.ts` | scratch project with a library snapshot composed from stock symbols (test data only), fake `resolvePart` |
 | `test/kicad-sch.test.ts` | the acceptance list, one test of the edit / remove paths, and three for the review guards (shorts / silent connections, interrupted `addSheet`, tool anchors) |
 
@@ -250,14 +254,63 @@ createToolPackage(deps);                                     // { name: "kicad-s
   still goes through `kicad.schematicPdf`.
 - `createProject` writes `newProject(slug)` when no `.kicad_pro` exists and never touches the library tables.
 
+## Drafting: layout check and drafting tools (added 2026-11-29)
+
+The written standard is `kb:design.schematic-layout` (knowledge package); the critics answer its checklist.
+
+- **`sch.layout` check** (`createChecks(deps)`, registered in the app, on the schematic stage). Fails on any
+  unwaived error. Codes and severities: `text-overlap`, `text-over-wire`, `text-over-symbol`, `label-island`,
+  `diagonal-wire`, `wire-over-symbol`, `ground-not-down` / `supply-not-up` (error when upside down, warning when
+  sideways), `empty-sheet`, `unconnected-blocks`, `outside-frame`, `over-title-block` are errors; `label-shortcut`,
+  `decoupling-far`, `four-way-junction`, `sparse-sheet`, `sheet-pin-unwired`, `title-missing`, `title-mismatch`
+  are warnings. Report JSON: `.eisler/kicad/sch.layout.json`.
+- **Waivers**: `kicad/layout-waivers.json`, `[{ "key", "reason" }]`; the key is printed with every finding
+  (`<code>:<sheet path>:<subject>`, built from refs and texts, not coordinates, so it survives small moves). A
+  waiver that matches nothing is reported as `stale-waiver`.
+- **`sch_layout_check`** (read tool, also for critics): the same report as text, numbered per sheet; with `render`
+  each sheet with findings comes back with the findings boxed in red and numbered.
+- **`sch_render`** takes `gridMm` to overlay a labelled millimetre grid.
+- **`sch_add_symbol` `attach`** `{ to, pin?, distance?, direction? }` instead of `at`: the part's pin goes
+  `distance` (default 5.08 mm) out from the target pin along that pin's direction, the rotation is chosen so the
+  part extends in `direction` ("out" = continue the target pin, or up/down/left/right), and the wire is drawn.
+  Example: `addSymbol({ ref: "C20", ipn, attach: { to: "U1.COMP", direction: "down" } })`.
+- **`sch_connect`** falls back to `findRoute` when the direct route is obstructed and no `via` was given (warning
+  names the corners). Dijkstra on the 1.27 mm grid over (point, direction): bodies (+0.6 mm), sheet symbols,
+  foreign pins and wire ends blocked; running along a wire or turning on one blocked; crossings cost 3, bends 4;
+  search box = ends ± 50.8 mm. The result still goes through `checkPath`.
+- **`sch_move_symbol` `dragWires`** re-routes a dragged wire that would turn diagonal (falls back to the diagonal
+  plus a warning when no route exists).
+- **`sch_move_field`** (`moveField`): `side` places Reference + Value together left/right/above/below the body;
+  `field` + `at` (+ `justify`, `vertical`, `hide`) places one field. Moved fields get `do_not_autoplace yes`.
+  `moveSymbol` and an `addSymbol` upsert now keep field positions (shifted) when rotation and mirror are unchanged;
+  a change of orientation lays the fields out again.
+
+### Facts discovered (KiCad 10.0.5, drafting)
+
+- `sch export svg` writes every stroked text as `<g class="stroked-text"><desc>TEXT</desc><path d="M x y L x y"/>…</g>`
+  in mm (viewBox = paper size), so text extents can be measured exactly. `--exclude-drawing-sheet` drops frame and
+  title-block text. Some texts are plotted twice (identical desc and paths); de-duplicate.
+- Multi-unit references print with the unit letter (`U3A`); overbar pin names (`~{RST}`) need normalising before
+  matching against the file.
+- Graphic overlays for review images: `(rectangle (start) (end) (stroke (width) (type solid) (color r g b a)) (fill
+  (type none)) (uuid))`, `(polyline (pts …) (stroke …))` and `(text … (effects (font (size) (color …))))` appended
+  to a copy of the sheet file plot fine with `kicad-cli sch export pdf`; the copy needs the `.kicad_pro` and every
+  `.kicad_sch` of the project beside it.
+- On the USB-PD project (2026-11-29) the check found ~170 findings: 49 label islands, ~75 text collisions, 5
+  upside-down supply symbols, a root without connections. Spot checks against the renders found them real.
+
 ## Unfinished / known limits
 
 - A sheet file used by more than one sheet symbol can be read (`openProjectSchematics` lists it once per use) but
   not edited correctly: instance paths are written for one use only. `addSheet` refuses to create that situation.
 - `addSheet` with a `file` that already exists on disk adopts it as is; symbols already in it keep whatever
   instance paths they had.
-- Field positions are computed, not adjustable; an agent cannot move Reference / Value text. Long values can
-  overlap neighbours, and the clutter warnings do not look at part text.
+- Field positions are computed on placement; `sch_move_field` adjusts them. The editors' own clutter warnings
+  still estimate text; the measured check is `sch_layout_check`.
+- The layout check's island rule covers parts with 2–4 pins joined only by *local* labels; parts joined by global
+  or hierarchical labels are counted in the sheet stats but not flagged. `decoupling-far` needs the capacitor's
+  value to parse (`100n`, `4u7`, `1µF`) and an IC (≥ 5 pins) power pin on the rail on the same sheet.
+- `findRoute` does not avoid text, and does not know about labels sitting on its path.
 - The net-name guard and the touch warnings work per sheet on drawn geometry (wires, labels, power pins). They do
   not follow nets through labels or sheet pins: two rails shorted by giving both the same local label on different
   wires is not caught here (KiCad's `multiple_net_names` warning is the only signal).
@@ -275,7 +328,7 @@ createToolPackage(deps);                                     // { name: "kicad-s
 
 ## Ideas, not built
 
-- A `fields` placement override (`sch_move_field`), and autoplacement that avoids wires.
+- Field autoplacement that avoids wires and neighbours (today: `sch_move_field side`, judged by the check).
 - `sch_add_symbol` returning the free space around the part; `sch_find_space` near a given point.
 - Merging collinear wires after removals.
 

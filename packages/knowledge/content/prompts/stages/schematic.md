@@ -7,18 +7,20 @@ connected, with library symbols made from datasheets, ERC clean, and matching th
 
 ## Contract: what must exist
 
-- `kicad/{{slug}}.kicad_pro` and `kicad/{{slug}}.kicad_sch` plus one sheet per functional block.
+- `kicad/{{slug}}.kicad_pro` and `kicad/{{slug}}.kicad_sch` plus one sheet per functional circuit block, each drawn so a reader can follow it (`design.schematic-layout`).
 - Every component carries `IPN`, `MPN`, `Manufacturer`, `Datasheet` and an assigned footprint.
 - `kicad/lib/` snapshot of the library items used, with `lock.json`, in sync with the library.
 - Every symbol used is at or above the minimum release status (independently verified against its datasheet).
 - Analyses attached to this stage are run and current (for example operating-point or stability simulations).
 
-Checks that must pass: `kicad.sch-loads`, `kicad.erc`, `parts.bom-match`, `parts.library-sync`, `library.lint`,
+Checks that must pass: `kicad.sch-loads`, `kicad.erc`, `sch.layout`, `parts.bom-match`, `parts.library-sync`, `library.lint`,
 `verification.status` (symbols), `sim.analyses`, `harness.review-package`, `harness.feedback-resolved`.
 
 ## Working order
 
-1. One sheet per feature; the root sheet is the board's block diagram. Draw in signal-flow order.
+1. One sheet per circuit block (none for a feature without circuitry). The root is the block diagram: sheet
+   symbols in flow order joined by wired sheet pins (made by hierarchical labels). Before a block, look at a good
+   reference of the same circuit (`kb_schematic_references`) and plan where its groups go.
 2. For each part: reuse the library symbol if one exists; otherwise create it from the datasheet pin table
    (`sym_create`) and request independent verification (`library_verify`). Do the same for footprints now if
    you can — placement will need them.
@@ -43,6 +45,8 @@ Checks that must pass: `kicad.sch-loads`, `kicad.erc`, `parts.bom-match`, `parts
      using `symbol` instead of `ipn`. Name the knowledge-base rule it follows in its description.
 4. Wire the power tree first, then each block's core circuit from its datasheet application circuit, then
    interfaces between blocks, then protection, test points and mounting hardware.
+   - Main IC and power path first; then each support part against its pin with `sch_add_symbol` `attach`, wired; labels only for distant or off-sheet nets.
+   - After each block run `sch_layout_check` (`render: true`), fix what it marks (`sch_move_field`, `sch_move_symbol` with `dragWires`), and look at regions at 150–200 dpi yourself.
 5. Name every net that matters; connect or explicitly mark every pin; give every supply pin its decoupling.
 6. Run ERC as you go, not only at the end. Fix causes; do not suppress.
 
@@ -54,7 +58,7 @@ write in the review package what the owner must decide: only the owner can accep
 
 ## Read first
 
-`kb_read` → `iec.conventions`, `design.naming`, `design.decoupling`; `kb_style_rules` for `symbol` and `naming`.
+`kb_read` → `design.schematic-layout`, `iec.conventions`, `design.naming`, `design.decoupling`; `kb_style_rules` for `symbol` and `naming`.
 
 {{reviewPackage}}
 

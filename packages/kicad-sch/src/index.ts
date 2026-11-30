@@ -10,3 +10,6 @@ export { ObstructionError } from "./wiring.js";
 export type { PinReport, SchematicSummary } from "./describe.js";
 export { describeSchematic, findSpace, listPins, openProjectSchematics } from "./describe.js";
 export { createToolPackage } from "./tools.js";
+export type { LayoutIssue, LayoutReport, LayoutSeverity, SheetStats, Waiver } from "./layout.js";
+export { describeLayout, LAYOUT_WAIVERS_FILE, layoutReport } from "./layout.js";
+export { createChecks, LAYOUT_CHECK_ID } from "./checks.js";

@@ -219,6 +219,7 @@ async function build(config: EislerConfig, options: ComposeOptions, { log, works
 		...kicadRunner.createChecks(kicad),
 		...kicadLib.checks,
 		...partsPackage.createChecks(parts),
+		...kicadSch.createChecks({ kicad, resolvePart: (ipn) => resolvePart(parts, ipn) }),
 		...kicadPcb.createChecks({ kicad, fab: () => fab }),
 		...verificationPackage.createChecks(verification),
 		...sim.createChecks(analyses),
