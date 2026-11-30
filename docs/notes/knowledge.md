@@ -7,7 +7,11 @@ guide is not used and nothing in the package waits for it.
 `renderDesignRules()` (three conditional custom rules). See "Fab rules in KiCad" — getting this wrong loosens DRC.
 
 Package `@eisler/knowledge` (`packages/knowledge/`), depends on `@eisler/contracts` only, no third-party
-dependencies. Build `npx tsc -b packages/knowledge`; test `npx vitest run packages/knowledge` (14 tests, ~3 s).
+dependencies. Build `npx tsc -b packages/knowledge`; test `npx vitest run packages/knowledge` (15 tests, ~20 s with
+KiCad, ~3 s without).
+
+**The current prompt contract is "Prompts and checklists for harness v2 (revision 4)" below.** The revision 2 and 3
+sections further down are history; where they differ (paths, owner waivers), revision 4 holds.
 
 ## What exists
 
@@ -15,10 +19,11 @@ dependencies. Build `npx tsc -b packages/knowledge`; test `npx vitest run packag
 content/style/{symbols,footprints,models,naming}.json   StyleRule[]: the house style (+ properties.json: check vocabulary,
                                                          rule scopes, item classes)
 content/iec/rules.json, conventions.md                   IEC-tradition rules (internal) and their prose
-content/fab/advancedpcb-standard.json                    FabProfile: 52 rules, 15 KiCad constraints, no stackups
-content/design/*.md                                      10 guidance notes (summary + sources at the top of each)
+content/fab/advancedpcb-standard.json                    FabProfile: 54 rules, 15 KiCad constraints, no stackups
+content/design/*.md                                      11 guidance notes (summary + sources at the top of each)
 content/checklists/{symbol,footprint,model3d}.json       ChecklistItem[] (10 / 10 / 6 items; symbol: 8 ordinary + 2 power-symbol only)
-content/prompts/roles/*.md, prompts/stages/*.md          5 role prompts, 10 stage briefs (+ shared includes _*.md)
+content/prompts/roles/*.md, prompts/stages/*.md          5 role prompts, 11 stage briefs (+ shared includes _*.md)
+content/prompts/critics/<stage>.md                       10 review checklists (every stage but gate), also sections review.<stage>
 sources/sources.json                                     registry: every cited document, status, how obtained
 sources/SOURCES.md                                       generated from the registry
 sources/advancedpcb/*.html + text/*.txt                  raw fab pages as fetched + extracted text
@@ -66,15 +71,90 @@ Loaded content is deep-frozen: `fabProfile()`, `styleRules()` and `checklist()` 
 on assignment. Copy before changing (`{ ...profile, kicad: { ...profile.kicad } }`).
 
 Section ids: `design.{connectors-mounting,creepage-clearance,current-capacity,decoupling,naming,pcb-workflow,
-silkscreen-assembly,switching-converters,thermal-vias,usb-c-pd}`, `iec.conventions`, `fab.advancedpcb-standard`,
-`style.{symbol,footprint,model3d,naming}`, `checklist.{symbol,footprint,model3d}`. Prompts are not sections.
+routability,schematic-layout,silkscreen-assembly,switching-converters,thermal-vias,usb-c-pd}`, `iec.conventions`,
+`fab.advancedpcb-standard`, `style.{symbol,footprint,model3d,naming}`, `checklist.{symbol,footprint,model3d}`,
+`review.<stage>` (the critic checklists: every stage but `gate`). Role prompts and briefs are not sections.
 
 Stage brief variables: every brief needs `slug`; all but `gate` and `report` need `stageKey`; `concept` needs
-`item` (the feature). Extra variables are ignored (unchanged by revision 2). The briefs and role prompts name tools
-and checks as PLAN §3.2 / §7 name them; a test fails when a prompt names a backticked `snake_case` tool that is not
-in the PLAN §7 list (copied into `test/knowledge.test.ts` as `PLAN_TOOLS`, which includes `source_text` since
-wave 2; `sch_*` / `pcb_*` pass by prefix). If
-the harness or app renames a tool, edit the markdown and that list — no code changes.
+`item` (the feature). Extra variables are ignored. A brief may also use `{{stageDir}}`, which `stageBrief` derives
+from `stageKey` (`concept:power` → `concept_power`, the rule of contracts `iterationDir` and harness
+`stageDirName`); `stageBriefVariables` reports `stageKey` for it, so callers still supply only `slug`, `stageKey`,
+`item`. The briefs and role prompts name tools and checks as PLAN §3.2 / §7 name them; a test fails when a prompt
+names a backticked `snake_case` tool that is not in the PLAN §7 list (copied into `test/knowledge.test.ts` as
+`PLAN_TOOLS`, which includes `source_text` since wave 2 and `request_review`, `request_upstream_change`,
+`submit_arbitration` since revision 4; `sch_*` / `pcb_*` pass by prefix). A tool is "named" only when it stands
+alone in backticks (`` `fp_create` ``, not `` `fp_create { spec }` ``). If the harness or app renames a tool, edit
+the markdown and that list — no code changes.
+
+## Prompts and checklists for harness v2 (revision 4, 2026-11-30)
+
+Written for the owner's requirements of 2026-11-30: library before schematic, the owner only at the gate, no round
+limits (stalls answered with new information), human-readable files and visually checked drawings, designs that are
+good in general rather than tuned to the first project. Signatures unchanged; two small code changes (below).
+
+**Stage order** intake → concept (per feature) → concept-integration → gate → **library** → schematic → pcb-setup →
+placement → routing → release → report. New brief `stages/library.md`; the library-creation text of the old
+schematic brief (tool argument shapes, `K`/`A` and `+`/`-` pin names, board features, power symbols, `PWR_FLAG`
+creation) moved there.
+
+**Stage files** (`_review-package.md`, included in every brief but gate and report): `reviews/{{stageDir}}/`
+`progress.md`, `package.md`, `responses.json`. The report brief names `reviews/report/…` literally. The package now
+also lists the requirement rows the stage closes, with evidence.
+
+**Generator role** (stated once there, not in the briefs): files are for people (purpose first, units and sources,
+no dumps); look at every drawing it makes (`view_image` when a tool returns only a path); the progress note
+(`## Now`, `## Tried and abandoned`, `## Next`, `## For the critics`; read it first after a compaction); rounds have no
+limit; "change method" → change approach and say which; arbitration rulings bind; upstream items in a brief are that
+attempt's requirements; `request_review({ focus })` and `request_upstream_change({ stage, items, evidence })`;
+the `datasheet_*` `document` rule and `datasheet_page` `crop` / `dpi` / `image: false` (moved here from the concept
+and schematic briefs). The old "only the owner can accept a library item" text is gone: an item is verified or
+`unsettled`.
+
+**Per-brief requirements** (each brief also names its checklist `review.<stage>` under "Read first" — success
+criteria known before the review — and its `request_upstream_change` targets):
+
+| Brief | What is new |
+|---|---|
+| intake | requirements table `\| id \| requirement \| limit \| verification method \| closing stage \|` (methods analysis / inspection / test / demonstration; closing stage a stage id or `first-article`); environment and abuse at every interface; `circuit: false` features |
+| concept | active parts only (or a logged exception), errata of every IC, ceramic capacitors at DC bias, worst input transients, models valid where used, area = courtyards + escape rings + channels (`design.routability` rule 9) |
+| concept-integration | BOM names every package the circuits need (so the library can be built first); area budget per rule 9; requirement rows carried and concept rows closed |
+| gate | the only place the owner takes part; approve → library |
+| library | reuse first; build from datasheets; look at every render before verifying; `library_verify` several per turn; `unsettled` does not block, is not re-verified unless something changed, a `fail` is never accepted; `library_sync` with `extraSymbols` / `extraFootprints` for board features and power symbols; a part without a usable drawing is replaced (logged, `bom_build`) |
+| schematic | uses the library stage's items (create only for a part the BOM lacks); extras named in every `library_sync` until placed; one sheet per circuit block, none for `circuit: false`, root = block diagram; mandatory visual loop (`sch_render` + look + `sch_layout_check` render, repeat; every sheet re-checked against SL-1…SL-7 before finishing); `request_review` once the circuit is complete and ERC clean; upstream: library |
+| pcb-setup | net classes with the calculated widths enforced by a conditional `track_width` minimum rule (KiCad fact below); `pcb/plan.md` fan-out/escape per IC and the via strategy; upstream: schematic |
+| placement | `pcb_escape_check` after each group; `pcb.escape` and `kicad.silkscreen` must pass; 3D view against the envelope; optional `request_review` after the power stage; upstream: schematic, pcb-setup |
+| routing | `pcb_route { routes: [...] }` batches; `request_review` once power and critical nets are routed; widths/vias against the plan, stitching, thermal vias, fill; upstream: placement, schematic |
+| release | DFM/DFA/DFT = the items of `review.release` answered in the package; first-article list (unsettled items, `first-article` rows); FreeDFM upload recommended as the owner's step before ordering; upstream: routing |
+| report | requirements verification matrix with evidence links; unsettled items; upstream changes and stall actions (`metrics/progress.jsonl`, decision log); metrics |
+
+**Critic checklists** `prompts/critics/<stage>.md` (ids `IN-`, `CO-`, `CI-`, `LB-`, `SC-` + the `SL-` items of
+`design.schematic-layout`, `PS-`, `PL-`, `RT-`, `RL-`, `RP-`), from `docs/reviews/first-run-process-review.md` §5.2
+and R4/R6/R10–R12. Both critics answer every item; "(design review)" items need the package and the blind critic
+answers them `n.a.`. The answer format is stated once per critic role prompt: one summary line per item
+`<id>: pass | fail | n.a. | cannot determine — <evidence>`, every `fail` also a finding with the id in `relatesTo`.
+The blind critic must render and look at every sheet / board region it judges. Critics mark a restated finding with
+`restates: { iteration, findingId }`; the design-review prompt has an "Arbitration" section (brief starting with
+"Arbitration" → `submit_arbitration({ rulings })`, `uphold` needs a checkable `requirement`, no `submit_review`).
+The library verifier got a two-line pointer to `mayBeUndeterminable` items (undeterminable, never passed).
+
+**Knowledge**: new `design.routability` (gap capacity, between-pad escape, pin rows, arrays, vias and via-in-pad,
+channels, planes, orientation, the area budget, how to read `pcb.escape`, the fan-out plan's contents);
+`design.pcb-workflow` (rules and plan step: net classes as DRC rules, fan-out plan; routability and silkscreen settled
+at placement; upstream change instead of escalation); `design.silkscreen-assembly` (clean at placement, kept clean by
+routing); `design.connectors-mounting` rule 10 (ceramic capacitors away from flex points; appended, so rules 1–9 keep
+their numbers for verifier citations). Fab profile: `via.fill-min-drill` 0.2489 mm and `via.fill-max-drill`
+0.4572 mm (fill and plate-over, most conservative Standard values across the six facilities; verified quotes; the
+pages give no price for the process).
+
+**Code**: `stageBrief` derives `stageDir` (above); `sections()` also loads `prompts/critics/*.md` as `review.<stage>`
+(each file starts with a `# Review checklist: …` line; `criticStageNotes` returns the same text).
+
+**Tests** (added): every reviewed stage has a checklist of ≥ 8 unique ids that is also section `review.<stage>`;
+every generator brief names its three stage files at the harness's directory, `harness.progress-note` and its own
+`review.<stage>`; no brief mentions owner acceptance, escalation or an iteration limit; critic prompts carry
+`restates`, the design-review prompt `submit_arbitration`; the generator prompt carries both new tools and the
+datasheet `document` rule; the library brief carries pin naming, `unsettled` and `extraSymbols`; the intake brief the
+requirements-table header and `circuit: false`.
 
 ## Checklists by item class (revision 2)
 
@@ -296,6 +376,15 @@ silences net classes the same way. The rule file says so in its header comment.
   also flagged F.Fab and Edge.Cuts graphics); put the layer in the condition with `existsOnLayer`. The stock demo's
   0.12 mm silkscreen lines fail the fab's 0.127 mm.
 - `text_thickness` / `text_height` (custom or project) apply to text only, never to graphic lines.
+- **A net class's track width is not a DRC minimum** (2026-11-30, `pic_programmer` demo, `bin/kicad-cli pcb drc`):
+  with the `POWER` class (GND, VCC) set to 2.0 mm and its tracks at 0.8 mm, DRC reported 0 `track_width`
+  violations, the same as with 0.8 mm. The class width is only the default for new tracks. A conditional custom
+  rule `(rule "pw-min" (condition "A.NetClass == 'POWER'") (constraint track_width (min 2mm)))` reported 40
+  ("rule 'pw-min' min width 2.0000 mm; actual 0.8000 mm"). Adding `&& !A.intersectsCourtyard('*')` reported 14:
+  the `'*'` wildcard matches any footprint's courtyard, so neck-downs into pads are exempt; the condition is
+  evaluated per segment, so a segment that touches a courtyard is exempt over its whole length.
+  `!A.intersectsFrontCourtyard('*') && !A.intersectsBackCourtyard('*')` gave the same 14. The pcb-setup brief
+  tells the generator to write exactly this rule per power class.
 - `.kicad_pro` `board.design_settings.rules` keys (from the demo saved by 10.0): `min_track_width`,
   `min_clearance`, `min_via_diameter`, `min_through_hole_diameter` (one value for vias and pads — there is no
   `min_via_drill`), `min_via_annular_width`, `min_hole_to_hole`, `min_hole_clearance`,
@@ -349,6 +438,15 @@ this for the library style any more (the Octopart drop folder and its registry e
   skipped with a console message when absent. One is the guard for B1: a 0.5 mm net-class clearance must still
   produce violations with the fab project minimums and rule file in place. Scratch goes to `packages/knowledge/.tmp/`.
 - Raw third-party HTML (≈ 600 kB, AdvancedPCB) is stored in the repo as the evidence behind `verified`.
+- Revision 4 planning figures are Eisler judgement, not measurements: the 60 % courtyard-fill risk threshold and the
+  1–2 mm escape ring (`design.routability` rule 9), the 3 mm capacitor distance (`design.connectors-mounting`
+  rule 10). Refine them with data from real boards.
+- Checklist answers are free text in the review summary (one line per item) plus findings: `Review` has no
+  structured field for them, so nothing counts answers. A `checklist: { id, answer, evidence }[]` on `Review` would
+  let the harness check that every item was answered (an idea, not requested).
+- The briefs describe `pcb_escape_check`, `pcb_route { routes }` and the `datasheet_page` options by purpose; their
+  exact arguments are in the tool descriptions, which were being written at the same time.
+- Critic checklists are not templated (no `{{slug}}`): they write `kicad/<slug>.kicad_dru` and similar.
 
 ## Issues for other owners
 
@@ -389,6 +487,31 @@ this for the library style any more (the Octopart drop folder and its registry e
   the gate copies it (PLAN §3.3).
 
 ## For the integrator
+
+**Harness v2 (revision 4) needs these from the harness and app** (the briefs already say them):
+
+- `write_file` must accept `reviews/<stage dir>/progress.md` (today only `package.md` and `responses.json`).
+- The design-review critic's brief should list `reviews/<stage dir>/progress.md` (its prompt says "when your brief
+  lists it"); the blind critic must not get it. When a round was asked for with `request_review`, put its `focus` in
+  both critic briefs (the critic prompts treat it as scope).
+- The arbiter runs under `design-review-critic`; its brief must start with "Arbitration" and list each issue as
+  `critic`, `iteration`, `findingId` of the finding's first round, with every response.
+- The check lists the briefs state, per stage — the stage table should match (the gate also prints its own list):
+  intake `harness.artifacts`, `harness.spec-shape`; concept `harness.artifacts`, `sim.analyses`, `parts.selection`;
+  concept-integration `harness.artifacts`, `parts.bom`, `sim.analyses`, `harness.budgets`, `harness.gate-package`;
+  library `harness.artifacts`, `library.lint`, `verification.status`, `library.coverage`; schematic
+  `kicad.sch-loads`, `kicad.erc`, `sch.layout`, `parts.bom-match`, `parts.library-sync`, `library.lint`,
+  `verification.status`, `sim.analyses`; pcb-setup `kicad.pcb-loads`, `pcb.outline`, `pcb.stackup`,
+  `pcb.fab-rules`, `sim.analyses`; placement `kicad.erc`, `kicad.drc-placement`, `pcb.fab-rules`, `pcb.escape`,
+  `kicad.silkscreen`, `verification.status`, `sim.analyses`; routing `kicad.erc`, `kicad.drc`, `pcb.fab-rules`,
+  **`kicad.silkscreen`** (a request: routing adds vias under silkscreen), `sim.analyses`; release `kicad.drc`,
+  `release.complete`, `verification.status`, `parts.usage-recorded`; report `report.valid`. Every stage with a
+  design-review critic adds `harness.review-package`; every stage adds `harness.feedback-resolved` and
+  `harness.progress-note`.
+- `parts.selection` fails a `circuit: false` feature whose `components.json` is empty (it must be non-empty). The
+  concept brief tells such a feature to list the hardware it adds; a feature that adds no purchased part cannot pass.
+- PLAN §3.2 / §7 still show round limits and lack `library`, `request_review`, `request_upstream_change`,
+  `submit_arbitration`, `pcb_escape_check`; the test's `PLAN_TOOLS` already has the three harness tools.
 
 1. **`ChecklistItem.onlyFor`** was added beside the requested `exempt` (see "Checklists by item class"): confirm,
    or say that power-only items should instead appear in every symbol's checklist.
@@ -437,12 +560,16 @@ cannot be chosen before another's; no unknown ids, no cycles).
 - Prompts: placement and schematic briefs gained a section on library items verifying again will not fix (board
   feature → KB rule; datasheet silent → stop `library_verify`, write the owner's decision in the review package);
   generator and library-verifier role prompts say the same. A brief already sent to a running conversation is not
-  changed; the `verification.status` remedy text carries the same guidance every iteration.
+  changed; the `verification.status` remedy text carries the same guidance every iteration. **Superseded by
+  revision 4:** board features are built in the library stage, and a fact no document settles is recorded
+  `unsettled` by the verifier instead of going to the owner.
 
 ## Critics told that checks fail (added 2026-11-29)
 `blind-critic.md`, `design-review-critic.md` and `report-critic.md` each have one bullet: when the brief lists failing
 checks (owner's "review even when checks fail" override), treat them as known, find causes, propose concrete fixes.
-The blind critic's "checks already passed" line now holds only when no failing checks are listed.
+The blind critic's "checks already passed" line now holds only when no failing checks are listed. (Revision 4: the
+bullet no longer says the owner sent the work; failing checks reach critics through `request_review` or a stall
+diagnosis as well.)
 
 ## Schematic drafting standard and reference schematics (added 2026-11-29)
 
@@ -450,7 +577,8 @@ The blind critic's "checks already passed" line now holds only when no failing c
   people can follow, the tools that support them, and the critics' review checklist SL-1 … SL-7. Rules name the
   `sch.layout` finding codes that measure them (check in `kicad-sch`).
 - `content/prompts/critics/<stage>.md`: optional stage-specific text appended to both critics' briefs
-  (`criticStageNotes(stage)`, used by `harness/src/briefs.ts`). Only `schematic.md` exists.
+  (`criticStageNotes(stage)`, used by `harness/src/briefs.ts`). Since revision 4 every stage but `gate` has one,
+  a review checklist, also readable as section `review.<stage>`.
 - `content/references/schematics.json`: 47 real schematics (25 positive, 22 negative) with pages, crops, licences
   and concrete lessons; how they were chosen is in `content/references/README.md`. Only the catalog is committed.
 - Tools: `kb_schematic_references` (filter by category / polarity / circuit words; text with lessons, cheap) and

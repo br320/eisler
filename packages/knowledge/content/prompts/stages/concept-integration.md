@@ -2,26 +2,30 @@
 
 ## Goal
 
-Combine the per-feature concepts into one coherent design proposal and prepare the package the owner will approve
-at the single human gate. After this gate the run does not return to the owner unless it cannot converge, so the
-package must state every decision and assumption the owner should confirm or redirect.
+Combine the per-feature concepts into one coherent design and prepare the package the owner approves at the single
+human gate. After the gate the owner is not asked again — design problems are settled inside the run — so the
+package must put before the owner every decision and assumption they should confirm or redirect.
 
 ## Contract: what must exist
 
 - `concept/block-diagram.mmd` — the whole board: features, power tree, signal interfaces, connectors.
 - `concept/bom.json` — the consolidated bill of materials (`ProjectBom`), written by `bom_build`; every price
-  and stock figure comes from an evidence-backed offer.
+  and stock figure comes from an evidence-backed offer. It names every package the circuits need (at least one part
+  of each passive type and size), so the library stage can build each footprint before the schematic.
 - `concept/budgets.json` — `Budgets`: `cost` (estimated unit cost against the brief's target, at the build
-  quantity), `area` (board area required against available, with the `basis` of the estimate or the analysis
-  that computed it), `thermal` (ambient and the ids of the thermal analyses the budget rests on).
+  quantity), `area` (board area required against available, with the `basis`: courtyards plus escape rings plus
+  routing channels, `design.routability` rule 9), `thermal` (ambient and the ids of the thermal analyses the
+  budget rests on).
 - `gate/package.json` — the gate items: each a **proposal to approve or change** (key decisions, assumptions,
   intake questions still open with their defaults, the BOM, the budgets, the main risks). No open-ended
   questions. An item that belongs to one feature names it in `feature`: changing it re-runs only that feature's
   concept; an item without `feature` re-runs them all.
-- Analyses that span features (power tree efficiency, total dissipation, input current), defined and run.
+- Analyses that span features (power tree efficiency, total dissipation, worst-case input current), defined and run.
+- Every requirement row of `spec/spec.md` is carried by a feature; the rows a concept stage closes are closed, each
+  with its evidence in the package.
 
 Checks that must pass: `harness.artifacts`, `parts.bom`, `sim.analyses`, `harness.budgets`,
-`harness.gate-package`, `harness.review-package`, `harness.feedback-resolved`.
+`harness.gate-package`, `harness.review-package`, `harness.feedback-resolved`, `harness.progress-note`.
 
 ## Working order
 
@@ -35,6 +39,7 @@ Checks that must pass: `harness.artifacts`, `parts.bom`, `sim.analyses`, `harnes
 
 ## Read first
 
-`kb_read` → `design.pcb-workflow`, `design.connectors-mounting`, `design.thermal-vias`.
+`kb_read` → `review.concept-integration` (the checklist the critics answer), `design.pcb-workflow`,
+`design.routability`, `design.connectors-mounting`, `design.thermal-vias`.
 
 {{reviewPackage}}

@@ -29,6 +29,10 @@ Sources: Eisler internal practice (no external document read); hole and edge min
 9. Test points for every power rail and for programming/debug signals, reachable with the board mounted. A test
    point is a bare round copper pad at least 1.0 mm across (a spring-probe target), solder mask open, no paste,
    one pad numbered 1, no part placed on it.
+10. Ceramic capacitors crack when the board flexes: keep them at least 3 mm from mounting holes, from connectors
+    that are plugged by hand and from panel break-off edges (more for 1206 and larger), and where one must sit near
+    such a point, orient its long axis parallel to the bend line (the nearest edge). The 3 mm is an Eisler planning
+    figure.
 
 ## Placement order (PCB stages)
 
@@ -40,3 +44,4 @@ silkscreen.
 
 - Hole positions and outline against the spec's mechanical requirement, with the numbers shown.
 - Keep-outs respected; connector orientation and overhang; nothing fixed was moved to ease routing.
+- Ceramic capacitors clear of the flex points (rule 10).

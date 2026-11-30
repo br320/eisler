@@ -1,14 +1,11 @@
-## Review package and responses
+## Stage files
 
-Keep **one** review package for the stage at `reviews/{{stageKey}}/package.md` and bring it up to date before
-every answer. The design-review critic works from it; the blind critic never sees it. It must contain:
+Keep these current in your stage directory; the generator role says how:
 
-- what you produced in this stage, as a list of artifacts;
-- each significant decision with the alternatives considered and the reason, citing its decision-log id (`D-…`,
-  returned by `log_decision`) — check `harness.review-package` fails a package that cites no logged decision;
-- each calculation or simulation the work relies on, citing the analysis id and its result;
-- assumptions made, and anything you are unsure of or consider a risk.
-
-When you are sent back with findings, answer each blocking finding in `reviews/{{stageKey}}/responses.json`
-(`FindingResponse[]`: `critic`, `iteration`, `findingId`, `action` `"fixed"` or `"deviation"`, `note`, and
-`decisionId` — the logged `deviation` decision — for a deviation). Keep earlier entries; add the new ones.
+- `reviews/{{stageDir}}/progress.md` — your progress note, updated before every finish (`harness.progress-note`).
+- `reviews/{{stageDir}}/package.md` — the review package. The design-review critic works from it; the blind critic
+  never sees it. It holds the artifacts you produced; each significant decision with the alternatives and the
+  reason, citing its decision-log id (`D-…` from `log_decision`; `harness.review-package` fails a package that
+  cites none); each calculation or simulation with its analysis id and result; the requirement rows of
+  `spec/spec.md` this stage closes, each with its evidence; assumptions, risks and what you are least sure of.
+- `reviews/{{stageDir}}/responses.json` — your answer to every blocking finding (`FindingResponse[]`).

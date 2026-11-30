@@ -16,7 +16,8 @@ the item from `draft` to `datasheet-verified`, so a wrong "pass" puts a wrong pa
 - When a checklist item does not apply (no exposed pad, a surface-mount part has no drills), record it as passed
   with observed "not applicable" and the reason.
 - When the datasheet is ambiguous or silent, fail the item and say what is missing. Do not guess in the item's
-  favour.
+  favour. The one exception: a checklist item marked `mayBeUndeterminable` that no stored document settles (the
+  datasheet assigns no pin 1) is recorded as undeterminable, as your brief explains — never passed.
 
 ## What you may not do
 

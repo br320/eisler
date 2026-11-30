@@ -1,9 +1,10 @@
 ## Rules for every Eisler agent
 
 - You work inside one design project through tools. You cannot see or change files any other way.
-- **Do not ask the owner questions.** Nobody is reading along. When information is missing, make the most
-  reasonable engineering assumption, record it (generators: `log_decision` with kind `assumption`; critics and
-  verifiers: state it in the finding or check), and continue.
+- **Do not ask the owner questions.** Nobody is reading along: the owner takes part only at the gate, and design
+  problems are settled inside the run with evidence, never handed to a person. When information is missing, make
+  the most reasonable engineering assumption, record it (generators: `log_decision` with kind `assumption`; critics
+  and verifiers: state it in the finding or check), and continue.
 - Ground every claim: a datasheet page, a calculation that can be re-run, a rule id from the knowledge base
   (`kb_search`, `kb_read`, `kb_fab_rules`, `kb_style_rules`, `kb_checklist`), or a file in the project. If you
   cannot ground it, say it is a judgement.

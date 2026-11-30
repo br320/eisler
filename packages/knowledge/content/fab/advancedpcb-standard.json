@@ -467,6 +467,32 @@
       "provenance": "verified"
     },
     {
+      "id": "via.fill-min-drill",
+      "description": "Smallest plated hole the fab fills with non-conductive material and plates over (via-in-pad), Standard tier.",
+      "valueIn": 0.0098,
+      "valueMm": 0.2489,
+      "basis": "Most conservative Standard-column minimum of the six facilities (Chandler); the others print 0.0059 to 0.0091. Filling and plating over is a separate process: the capability pages give sizes, not its price, so a design that uses it says so on the fab notes and gets a quote.",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility ChandlerAZ, column Standard",
+        "quote": "ChandlerAZ | Minimum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.0098 | 0.0079"
+      },
+      "provenance": "verified"
+    },
+    {
+      "id": "via.fill-max-drill",
+      "description": "Largest plated hole the fab fills with non-conductive material and plates over (via-in-pad), Standard tier.",
+      "valueIn": 0.018,
+      "valueMm": 0.4572,
+      "basis": "Most conservative Standard-column maximum of the six facilities (Santa Clara, Orange County and Aurora print 0.018; the others 0.025 to 0.04).",
+      "source": {
+        "document": "https://www.advancedpcb.com/en-us/resources/manufacturing-capabilities/",
+        "locator": "Capability rows, facility SantaClaraCA, column Standard",
+        "quote": "SantaClaraCA | Maximum PTH Size That Can Be Filled With Non Conductive Material and Plated Over | 0.018 | 0.02"
+      },
+      "provenance": "verified"
+    },
+    {
       "id": "mask.swell",
       "description": "Solder mask expansion per side over a pad. The fab enlarges smaller openings itself.",
       "valueIn": 0.0025,

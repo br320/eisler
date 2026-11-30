@@ -8,10 +8,18 @@ import { readSourceRegistry, sourceText } from "./sources.js";
 import { ITEM_CLASSES, LIBRARY_ITEM_KINDS } from "./types.js";
 import type { ChecklistItem, KnowledgeSection, RuleScope, StyleRule } from "./types.js";
 
-const MARKDOWN_DIRECTORIES = ["design", "iec"] as const;
+/**
+ * Markdown content directories and the id prefix of their sections. The critics' stage checklists are sections too
+ * (`review.<stage>`), so a generator can read the standard its stage is reviewed against.
+ */
+const MARKDOWN_DIRECTORIES = [
+	{ directory: "design", prefix: "design" },
+	{ directory: "iec", prefix: "iec" },
+	{ directory: "prompts/critics", prefix: "review" },
+] as const;
 
 function markdownSections(): KnowledgeSection[] {
-	return MARKDOWN_DIRECTORIES.flatMap((directory) =>
+	return MARKDOWN_DIRECTORIES.flatMap(({ directory, prefix }) =>
 		readdirSync(path.join(CONTENT_ROOT, directory))
 			.filter((name) => name.endsWith(".md"))
 			.sort()
@@ -21,7 +29,7 @@ function markdownSections(): KnowledgeSection[] {
 				const base = name.slice(0, -".md".length);
 				const title = /^#\s+(.+)$/m.exec(text)?.[1];
 				if (title === undefined) throw new Error(`invalid knowledge content ${file}: no "# title" line`);
-				return { id: `${directory}.${base}`, title, path: path.relative(PACKAGE_ROOT, file), tags: [directory, ...base.split("-")], text };
+				return { id: `${prefix}.${base}`, title, path: path.relative(PACKAGE_ROOT, file), tags: [prefix, ...base.split("-")], text };
 			}),
 	);
 }

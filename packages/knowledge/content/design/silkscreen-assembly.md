@@ -1,13 +1,18 @@
 # Silkscreen, assembly and fabrication documentation conventions
 
 Summary: silkscreen exists for the person assembling, probing and debugging the board: every reference readable,
-polarity and pin 1 unmistakable, connectors labelled by function. Fabrication and assembly drawings carry what the
-fab and assembler cannot infer from the data files.
+polarity and pin 1 unmistakable, connectors labelled by function. It is made clean at placement, before tracks
+surround the parts, and kept clean through routing. Fabrication and assembly drawings carry what the fab and
+assembler cannot infer from the data files.
 
 Sources: Eisler internal practice (no external document read); minimum line width and text height come from the fab
 profile (`kb_fab_rules`: `silk.min-line`, `silk.min-height`, `silk.standard`).
 
 ## Silkscreen
+
+Placement finishes with the silkscreen clean: check `kicad.silkscreen` reports no silkscreen overlapping other
+silkscreen, none over copper pads and none over the board edge, and the rules below hold on renders of both sides
+(`pcb_move_ref_text` moves or turns a reference). Routing keeps it that way.
 
 1. Text: the library style's size (1.0 mm high, 0.15 mm line; `kb_style_rules` footprint) where space allows,
    reduced on a crowded board only down to the fab profile minimum, never below it. One or two reading
@@ -37,5 +42,6 @@ profile (`kb_fab_rules`: `silk.min-line`, `silk.min-height`, `silk.standard`).
 
 ## What a reviewer checks
 
-- Renders of both sides: readable, nothing on pads, polarity visible, connectors labelled.
+- At placement and after routing: `kicad.silkscreen` passes, and renders of both sides are readable, with nothing
+  on pads, polarity visible and connectors labelled.
 - The fabrication drawing's numbers match the board file and the fab profile.

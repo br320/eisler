@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
 	allCitations,
 	checklist,
+	criticStageNotes,
 	customRuleKeys,
 	checkQuote,
 	fabProfile,
@@ -20,6 +21,7 @@ import {
 	renderDesignRules,
 	rolePrompt,
 	search,
+	section,
 	sections,
 	stageBrief,
 	stageBriefVariables,
@@ -162,6 +164,7 @@ describe("fab profile", () => {
 const PLAN_TOOLS = new Set(
 	[
 		"read_file list_files view_image write_file log_decision resolve_feedback stage_status run_checks submit_review",
+		"request_review request_upstream_change submit_arbitration",
 		"kicad_erc kicad_drc render_schematic render_board render_board_3d release_build",
 		"kb_search kb_read kb_fab_rules kb_checklist kb_style_rules kb_schematic_references kb_schematic_reference",
 		"sym_create sym_inspect fp_create fp_inspect model_create model_inspect lib_list",
@@ -211,9 +214,12 @@ describe("prompts", () => {
 		for (const role of ["blind-critic", "design-review-critic", "report-critic"] as const) {
 			expect(rolePrompt(role), role).toContain("submit_review");
 			expect(rolePrompt(role), role).toMatch(/From the second iteration you are shown your own earlier blocking\s+findings/);
+			expect(rolePrompt(role), role).toContain("restates: { iteration, findingId }");
 		}
-		expect(rolePrompt("generator")).toMatch(/reviews\/<stageKey>\/package\.md[\s\S]*reviews\/<stageKey>\/responses\.json/);
-		expect(rolePrompt("blind-critic")).toContain("submit_review");
+		expect(rolePrompt("design-review-critic")).toMatch(/starts with "Arbitration"[\s\S]*`submit_arbitration\(/);
+		expect(rolePrompt("generator")).toMatch(/reviews\/<stage dir>\/package\.md[\s\S]*reviews\/<stage dir>\/responses\.json/);
+		expect(rolePrompt("generator")).toMatch(/`request_review\(\{ focus \}\)`[\s\S]*`request_upstream_change\(/);
+		expect(rolePrompt("generator")).toMatch(/take `document`[\s\S]*`parts_get`[\s\S]*not\s+an IPN or MPN/);
 		expect(rolePrompt("library-verifier")).toContain("verification_submit");
 		for (const stage of STAGE_IDS) {
 			const vars = Object.fromEntries(stageBriefVariables(stage).map((name) => [name, `<${name}>`]));
@@ -223,28 +229,56 @@ describe("prompts", () => {
 			expect(brief, stage).not.toMatch(/usb|power delivery|\bPD\b/i);
 			expect(brief.split("\n").length, stage).toBeLessThanOrEqual(80);
 			expectKnownTools(brief, `stage brief ${stage}`);
-			// One stable review package and one responses file per stage; iteration directories belong to the gate.
+			// One stable set of stage files per stage; iteration directories belong to the gate.
 			expect(brief, stage).not.toMatch(/<iteration>|kicad\.parity/);
-			if (stage !== "gate") expect(brief, stage).toContain(`reviews/${stage === "report" ? "report" : "<stageKey>"}/responses.json`);
-			if (stage !== "gate" && stage !== "report") expect(brief, stage).toContain("reviews/<stageKey>/package.md");
-			for (const id of brief.match(/`(design|iec|style|fab|checklist)\.[a-z0-9.-]+`/g) ?? []) expect(sections().map((entry) => `\`${entry.id}\``), `${stage} names ${id}`).toContain(id);
+			// Design problems never go to a person and rounds never run out.
+			expect(brief, stage).not.toMatch(/only the owner|owner (must|can) (decide|accept)|escalat|iteration limit/i);
+			for (const id of brief.match(/`(design|iec|style|fab|checklist|review)\.[a-z0-9.-]+`/g) ?? []) expect(sections().map((entry) => `\`${entry.id}\``), `${stage} names ${id}`).toContain(id);
+		}
+		// Stage files live in the stage key's directory with `:` written `_`, as the harness writes it.
+		for (const stage of STAGE_IDS.filter((id) => id !== "gate")) {
+			const brief = stageBrief(stage, { slug: "s", stageKey: stage === "concept" ? "concept:power" : stage, item: "power" });
+			const dir = stage === "concept" ? "concept_power" : stage;
+			for (const file of ["progress.md", "responses.json", ...(stage === "report" ? [] : ["package.md"])]) expect(brief, stage).toContain(`reviews/${dir}/${file}`);
+			expect(brief, stage).toContain("harness.progress-note");
+			expect(brief, stage).toContain(`\`review.${stage}\``);
 		}
 		expect(() => stageBrief("concept", { slug: "demo", stageKey: "concept:power" })).toThrow(/\{\{item\}\}/);
+		expect(() => stageBrief("library", { slug: "demo" })).toThrow(/\{\{stageKey\}\}/);
 		const named = new Set(STAGE_IDS.flatMap((stage) => namedTools(stageBrief(stage, { slug: "s", stageKey: "k", item: "i" }))));
 		for (const tool of ["source_fetch", "parts_add_offer", "datasheet_add", "sym_create", "library_verify", "library_sync", "pcb_set_rules", "release_build", "parts_record_release", "status_report_write", "render_board"]) expect([...named], tool).toContain(tool);
 		// Wave-2 follow-ups: tools the briefs must now name, and the rules they must state.
 		for (const tool of ["source_text", "parts_get", "datasheet_read", "datasheet_page", "fp_create", "model_create", "write_file", "log_decision", "report_skeleton", "report_upsert_slide", "report_render"]) expect([...named], tool).toContain(tool);
+		// Harness v2: the generator tools and checks the briefs must use.
+		for (const tool of ["request_review", "request_upstream_change", "pcb_escape_check", "view_image", "sch_layout_check"]) expect([...named], tool).toContain(tool);
 		const brief = (stage: (typeof STAGE_IDS)[number]): string => stageBrief(stage, { slug: "s", stageKey: "k", item: "i" });
-		for (const stage of ["concept", "schematic"] as const) expect(brief(stage), stage).toMatch(/take `document`[\s\S]*`parts_get`[\s\S]*not an IPN or MPN/);
 		expect(brief("concept")).toMatch(/unit price exactly[\s\S]*name the MPN[\s\S]*reel price[\s\S]*gate item\*\* \(kind `risk`\)/);
 		expect(brief("concept-integration")).toMatch(/stock is unknown[\s\S]*kind `risk`/);
-		expect(brief("schematic")).toMatch(/pins named `K` and `A`[\s\S]*`\+` and `-`[\s\S]*nominal pin count/);
-		expect(brief("intake")).toMatch(/assumption id as `key`/);
+		expect(brief("library")).toMatch(/pins named `K` and `A`[\s\S]*`\+` and `-`[\s\S]*nominal pin count/);
+		expect(brief("library")).toMatch(/`unsettled`[\s\S]*`extraSymbols`/);
+		expect(brief("intake")).toMatch(/assumption id as `key`[\s\S]*`circuit: false`/);
+		expect(brief("intake")).toContain("| id | requirement | limit | verification method | closing stage |");
 		expect(brief("report")).toMatch(/sch\.png[\s\S]*placement\.png[\s\S]*board-top\.png[\s\S]*board-3d\.png[\s\S]*discardUnreadable: true/);
 		expect(rolePrompt("report-critic")).toMatch(/`value` blocks that carry a `source`/);
 		expect(rolePrompt("generator")).toContain("`write_file`");
 		expect(stageBriefVariables("report")).toEqual(["slug"]);
 		expect(stageBriefVariables("concept")).toEqual(["item", "slug", "stageKey"]);
+	});
+
+	it("gives every reviewed stage a checklist the critics answer and the generator can read", () => {
+		for (const stage of STAGE_IDS.filter((id) => id !== "gate")) {
+			const notes = criticStageNotes(stage);
+			if (notes === undefined) throw new Error(`stage ${stage} has no critic checklist`);
+			const ids = [...notes.matchAll(/^- \*\*([A-Z]{2}-\d+) /gm)].map((match) => match[1]);
+			expect(ids.length, stage).toBeGreaterThanOrEqual(8);
+			expect(new Set(ids).size, `${stage} checklist ids are unique`).toBe(ids.length);
+			expect(section(`review.${stage}`)?.text.trim(), stage).toBe(notes);
+			expectKnownTools(notes, `critic notes ${stage}`);
+			for (const id of notes.match(/`(design|iec|style|fab|checklist|review)\.[a-z0-9.-]+`/g) ?? []) expect(sections().map((entry) => `\`${entry.id}\``), `${stage} notes name ${id}`).toContain(id);
+		}
+		expect(criticStageNotes("gate")).toBeUndefined();
+		const fabIds = fabProfile().rules.map((rule) => rule.id);
+		for (const id of ["via.fill-min-drill", "via.fill-max-drill", "via.max-tented"]) expect(fabIds, id).toContain(id);
 	});
 });
 
