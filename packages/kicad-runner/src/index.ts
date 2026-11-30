@@ -8,4 +8,4 @@ export { checkData } from "./reports.js";
 export type { KicadCheckData, ViolationDetail, ViolationList } from "./reports.js";
 export { createKicadRunner } from "./runner.js";
 export { createToolPackage, toolPackage } from "./tools.js";
-export type { BoardStats, CheckRunOptions, DrcOptions, KicadRunner, KicadRunnerOptions, ReleaseManifest, ReleaseRole } from "./types.js";
+export type { BoardStats, CheckRunOptions, DrcOptions, KicadRunner, KicadRunnerOptions, RasterizeOptions, ReleaseManifest, ReleaseRole } from "./types.js";

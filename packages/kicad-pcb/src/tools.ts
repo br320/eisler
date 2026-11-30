@@ -5,12 +5,14 @@ import { Board, footprintExtent } from "./board.js";
 import { netConnectivity } from "./connectivity.js";
 import type { Airwire } from "./connectivity.js";
 import { describeBoard } from "./describe.js";
-import { createBoardEditor } from "./editor.js";
+import { escapeSideIssues } from "./checks.js";
+import { createBoardEditor, MAX_BATCH } from "./editor.js";
+import { ESCAPE_WAIVERS_FILE, escapeReport } from "./escape.js";
 import { withDrcFeedback } from "./feedback.js";
 import type { DrcFeedback } from "./feedback.js";
 import { boxContainsPoint, boxOf, dist, pointBoxDistance, pointSegmentDistance, round6, segmentBoxDistance, segmentDistance } from "./geom.js";
 import { loadNetClasses } from "./netclass.js";
-import { renderBoard } from "./render.js";
+import { BOARD_RENDER_PX, renderBoard } from "./render.js";
 import type { RenderOptions } from "./render.js";
 import { naturalCompare } from "./sync.js";
 import type { BoardDeps, BoardFootprint, BoardPad, BoardTrack, BoardVia, Box, Changed, CreateBoardInput, DimensionInput, KeepoutInput, MoveRefTextInput, PlaceInput, Pt, RemoveInput, RouteInput, SetOutlineInput, SetRulesInput, TextInput, ViaInput, ZoneInput } from "./types.js";
@@ -61,11 +63,52 @@ interface EditOptions {
 	render?: boolean;
 }
 
+const routeProperties: Record<string, JsonSchema> = {
+	net: { type: "string" },
+	layer: { type: "string", description: "Copper layer, e.g. F.Cu, B.Cu, In1.Cu." },
+	widthMm: { type: "number" },
+	points: { type: "array", minItems: 2, items: { description: 'A point { "x": 12.5, "y": 30 } or a pad reference "U3.7".' } },
+	key: { type: "string", description: "Stable name of this route, e.g. vbus-in-1; reuse it to redraw the route." },
+};
+const viaProperties: Record<string, JsonSchema> = {
+	net: { type: "string" },
+	at: point,
+	sizeMm: { type: "number", description: "Pad diameter." },
+	drillMm: { type: "number" },
+	layers: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 2 },
+	key: { type: "string" },
+};
+
+type RouteArgs = Partial<RouteInput> & EditOptions & { routes?: RouteInput[] };
+type ViaArgs = Partial<ViaInput> & EditOptions & { vias?: ViaInput[] };
+
+/** The single-item form of a batchable tool: its required fields must be there. */
+function single<T extends object>(args: T, required: readonly string[], batchName: string): T {
+	const missing = required.filter((field) => (args as Record<string, unknown>)[field] === undefined);
+	if (missing.length > 0) throw new Error(`Give ${required.join(", ")} for one item, or ${batchName}: [...] for several (missing: ${missing.join(", ")})`);
+	return args;
+}
+
+function refuseMixed(args: object, fields: readonly string[], batchName: string): void {
+	const given = fields.filter((field) => (args as Record<string, unknown>)[field] !== undefined);
+	if (given.length > 0) throw new Error(`Give either ${batchName}: [...] or one item's fields, not both (also got ${given.join(", ")}); nothing was written`);
+}
+
+const options = (args: EditOptions): EditOptions => ({ ...(args.check === undefined ? {} : { check: args.check }), ...(args.render === undefined ? {} : { render: args.render }) });
+
+function batchHeadline(noun: string, verb: string, outcomes: readonly { ok: boolean }[], changed: boolean): string {
+	const refused = outcomes.filter((outcome) => !outcome.ok).length;
+	return `${noun}: ${outcomes.length - refused} of ${outcomes.length} ${verb}${refused > 0 ? `, ${refused} refused (nothing written for those)` : ""}${changed ? "" : "; the board did not change"}.`;
+}
+
+/** A batch in which every item was refused is an error result; one with any success is not (its lines say which failed). */
+const allRefused = (result: ToolResult, outcomes: readonly { ok: boolean }[] | undefined): ToolResult => (outcomes !== undefined && outcomes.length > 0 && outcomes.every((outcome) => !outcome.ok) ? { ...result, isError: true } : result);
+
 /**
  * Runs a board edit with the feedback the agent routes by: the DRC delta (unless `check: false`) and, on request,
  * a picture of the changed area. `region` is computed after the edit, from its result.
  */
-async function feedbackEdit<T extends Changed>(context: ToolContext, deps: BoardDeps, options: EditOptions & { net?: string }, edit: () => Promise<T>, describe: (result: T) => Described | Promise<Described>): Promise<ToolResult> {
+async function feedbackEdit<T extends Changed>(context: ToolContext, deps: BoardDeps, options: EditOptions & { net?: string; nets?: string[] }, edit: () => Promise<T>, describe: (result: T) => Described | Promise<Described>): Promise<ToolResult> {
 	let drc: DrcFeedback | undefined;
 	let drcFailure: string | undefined;
 	let result: T;
@@ -73,7 +116,8 @@ async function feedbackEdit<T extends Changed>(context: ToolContext, deps: Board
 	else {
 		let saved: { result: T } | undefined;
 		try {
-			const checked = await withDrcFeedback(context.project, deps, { ...(options.net === undefined ? {} : { net: options.net }), signal: context.signal }, async () => {
+			const named = { ...(options.net === undefined ? {} : { net: options.net }), ...(options.nets === undefined ? {} : { nets: options.nets }) };
+			const checked = await withDrcFeedback(context.project, deps, { ...named, signal: context.signal }, async () => {
 				saved = { result: await edit() };
 				return saved.result;
 			});
@@ -101,7 +145,7 @@ async function feedbackEdit<T extends Changed>(context: ToolContext, deps: Board
 	}
 	return {
 		text: lines.join("\n"),
-		data: json({ ...described.data, changed: result.changed, warnings: result.warnings, ...(drc ? { drc: { status: drc.status, added: drc.added, resolved: drc.resolved, total: drc.total, unconnectedBefore: drc.unconnectedBefore, unconnectedAfter: drc.unconnectedAfter, ...(drc.unconnected === undefined ? {} : { unconnected: drc.unconnected }) } } : {}) }),
+		data: json({ ...described.data, changed: result.changed, warnings: result.warnings, ...(drc ? { drc: { status: drc.status, added: drc.added, resolved: drc.resolved, total: drc.total, unconnectedBefore: drc.unconnectedBefore, unconnectedAfter: drc.unconnectedAfter, ...(drc.unconnected === undefined ? {} : { unconnected: drc.unconnected }), ...(drc.unconnectedByNet === undefined ? {} : { unconnectedByNet: drc.unconnectedByNet }) } } : {}) }),
 		changed: refs(result.files),
 		...(images.length > 0 ? { images } : {}),
 	};
@@ -166,6 +210,58 @@ function gap(a: Measured, b: Measured): number {
 export function createToolPackage(deps: BoardDeps): ToolPackage {
 	const editor = (context: ToolContext) => createBoardEditor(context.project, deps);
 	const load = (context: ToolContext): Promise<Board> => Board.load(context.project.kicadBoard);
+
+	async function routeOne(context: ToolContext, args: RouteArgs): Promise<ToolResult> {
+		const input = single(args, ["net", "layer", "points"], "routes") as unknown as RouteInput;
+		return feedbackEdit(context, deps, args, () => editor(context).route(input), async (result) => {
+			const drawn = (await load(context)).tracks().filter((track) => result.uuids.includes(track.uuid));
+			return {
+				text: [changedLine(`Routed "${input.net}" on ${input.layer}: ${result.segments} segment(s), ${result.lengthMm} mm${input.key === undefined ? "" : ` (key ${input.key})`}.`, result), ...capped(drawn.map((track) => `  ${trackLine(track)}`), 12)].join("\n"),
+				data: { segments: result.segments, uuids: result.uuids, lengthMm: result.lengthMm },
+				region: boxOf(drawn.flatMap((track) => [track.from, track.to])),
+			};
+		});
+	}
+
+	async function routeBatch(context: ToolContext, args: RouteArgs, routes: RouteInput[]): Promise<ToolResult> {
+		refuseMixed(args, ["net", "layer", "widthMm", "points", "key"], "routes");
+		const nets = [...new Set(routes.map((route) => route?.net).filter((net): net is string => typeof net === "string"))];
+		const out = await feedbackEdit(context, deps, { ...options(args), nets }, () => editor(context).routeMany(routes), async (result) => {
+			const uuids = new Set(result.routes.flatMap((outcome) => (outcome.ok ? outcome.uuids : [])));
+			const drawn = (await load(context)).tracks().filter((track) => uuids.has(track.uuid));
+			const lines = [batchHeadline("Routes", "drawn", result.routes, result.changed)];
+			result.routes.forEach((outcome, index) => {
+				const name = `${index + 1}. ${outcome.key === undefined ? "" : `${outcome.key} `}"${outcome.net}" on ${outcome.layer}`;
+				lines.push(outcome.ok ? `  ${name}: ${outcome.segments} segment(s), ${outcome.lengthMm} mm${outcome.changed ? "" : ", already so"}${outcome.warnings.map((warning) => `; warning: ${warning}`).join("")}` : `  ${name}: REFUSED — ${outcome.error}`);
+			});
+			return { text: lines.join("\n"), data: { routes: result.routes }, region: boxOf(drawn.flatMap((track) => [track.from, track.to])) };
+		});
+		return allRefused(out, (out.data as { routes?: { ok: boolean }[] } | undefined)?.routes);
+	}
+
+	async function viaOne(context: ToolContext, args: ViaArgs): Promise<ToolResult> {
+		const input = single(args, ["net", "at"], "vias") as unknown as ViaInput;
+		return feedbackEdit(context, deps, args, () => editor(context).via(input), async (result) => {
+			const via = (await load(context)).vias().find((candidate) => candidate.uuid === result.uuid);
+			return { text: changedLine(`Via: ${via ? viaLine(via) : result.uuid}.`, result), data: { uuid: result.uuid }, region: via ? { x1: via.at.x, y1: via.at.y, x2: via.at.x, y2: via.at.y } : undefined };
+		});
+	}
+
+	async function viaBatch(context: ToolContext, args: ViaArgs, vias: ViaInput[]): Promise<ToolResult> {
+		refuseMixed(args, ["net", "at", "sizeMm", "drillMm", "layers", "key"], "vias");
+		const nets = [...new Set(vias.map((via) => via?.net).filter((net): net is string => typeof net === "string"))];
+		const out = await feedbackEdit(context, deps, { ...options(args), nets }, () => editor(context).viaMany(vias), async (result) => {
+			const placed = new Set(result.vias.flatMap((outcome) => (outcome.ok ? [outcome.uuid] : [])));
+			const placedVias = (await load(context)).vias().filter((via) => placed.has(via.uuid));
+			const lines = [batchHeadline("Vias", "placed", result.vias, result.changed)];
+			result.vias.forEach((outcome, index) => {
+				const name = `${index + 1}. ${outcome.key === undefined ? "" : `${outcome.key} `}"${outcome.net}" at ${typeof outcome.at === "object" && outcome.at !== null ? at(outcome.at) : String(outcome.at)}`;
+				lines.push(outcome.ok ? `  ${name}: ${outcome.changed ? "placed" : "already so"}${outcome.warnings.map((warning) => `; warning: ${warning}`).join("")}` : `  ${name}: REFUSED — ${outcome.error}`);
+			});
+			return { text: lines.join("\n"), data: { vias: result.vias }, region: boxOf(placedVias.map((via) => via.at)) };
+		});
+		return allRefused(out, (out.data as { vias?: { ok: boolean }[] } | undefined)?.vias);
+	}
 
 	const tools: AnyEislerTool[] = [
 		defineEislerTool<CreateBoardInput>({
@@ -277,45 +373,27 @@ export function createToolPackage(deps: BoardDeps): ToolPackage {
 					})),
 				),
 		}),
-		defineEislerTool<RouteInput & EditOptions>({
+		defineEislerTool<RouteArgs>({
 			name: "pcb_route",
-			description: `Draw straight track segments of one net on one copper layer through the points you give, in order. There is no autorouter: you choose every corner. A point is { x, y } or a pad reference "U3.7", which snaps to the pad centre and must belong to the net (otherwise the call is refused). Width defaults to the net class width. Use 45° and 90° corners; other angles are drawn with a warning. To change layer, end the route, add pcb_via at that point, and continue on the other layer. key names the route: routing again with the same key replaces its segments. ${UNITS} ${FEEDBACK} Safe to repeat.`,
+			description: `Draw straight track segments of one net on one copper layer through the points you give, in order. There is no autorouter: you choose every corner. A point is { x, y } or a pad reference "U3.7", which snaps to the pad centre and must belong to the net (otherwise the call is refused). Width defaults to the net class width. Use 45° and 90° corners; other angles are drawn with a warning. To change layer, end the route, add pcb_via at that point, and continue on the other layer. key names the route: routing again with the same key replaces its segments. Several routes in one call: pass routes: [{ net, layer, points, widthMm?, key? }, …] instead of the single route's fields; they are drawn in order, a refused one is reported and the others are still drawn, DRC runs once for the whole batch, and the result has one line per route plus one DRC delta. Batch the routes you have planned rather than calling once per route. ${UNITS} ${FEEDBACK} Safe to repeat.`,
 			effect: "write",
-			parameters: object(
-				{
-					net: { type: "string" },
-					layer: { type: "string", description: "Copper layer, e.g. F.Cu, B.Cu, In1.Cu." },
-					widthMm: { type: "number" },
-					points: { type: "array", minItems: 2, items: { description: 'A point { "x": 12.5, "y": 30 } or a pad reference "U3.7".' } },
-					key: { type: "string", description: "Stable name of this route, e.g. vbus-in-1; reuse it to redraw the route." },
-					...feedbackProperties,
-				},
-				["net", "layer", "points"],
-			),
-			execute: (args, context) =>
-				guarded(() =>
-					feedbackEdit(context, deps, args, () => editor(context).route(args), async (result) => {
-						const drawn = (await load(context)).tracks().filter((track) => result.uuids.includes(track.uuid));
-						return {
-							text: [changedLine(`Routed "${args.net}" on ${args.layer}: ${result.segments} segment(s), ${result.lengthMm} mm${args.key === undefined ? "" : ` (key ${args.key})`}.`, result), ...capped(drawn.map((track) => `  ${trackLine(track)}`), 12)].join("\n"),
-							data: { segments: result.segments, uuids: result.uuids, lengthMm: result.lengthMm },
-							region: boxOf(drawn.flatMap((track) => [track.from, track.to])),
-						};
-					}),
-				),
+			parameters: object({
+				...routeProperties,
+				routes: { type: "array", minItems: 1, maxItems: MAX_BATCH, description: "Several routes, each with the single-route fields; used instead of them.", items: object(routeProperties, ["net", "layer", "points"]) },
+				...feedbackProperties,
+			}),
+			execute: (args, context) => guarded(() => (args.routes === undefined ? routeOne(context, args) : routeBatch(context, args, args.routes))),
 		}),
-		defineEislerTool<ViaInput & EditOptions>({
+		defineEislerTool<ViaArgs>({
 			name: "pcb_via",
-			description: `Add a via of a net at a point (through F.Cu–B.Cu unless layers says otherwise). Size and drill default to the net class; values below the fab minimums, including the drill the board thickness needs, are refused. key names the via so the call can be repeated to move it. ${UNITS} ${FEEDBACK} Safe to repeat.`,
+			description: `Add a via of a net at a point (through F.Cu–B.Cu unless layers says otherwise). Size and drill default to the net class; values below the fab minimums, including the drill the board thickness needs, are refused. key names the via so the call can be repeated to move it. Several vias in one call: pass vias: [{ net, at, sizeMm?, drillMm?, layers?, key? }, …] instead of the single via's fields; placed in order, a refused one is reported and the others still placed, DRC runs once. ${UNITS} ${FEEDBACK} Safe to repeat.`,
 			effect: "write",
-			parameters: object({ net: { type: "string" }, at: point, sizeMm: { type: "number", description: "Pad diameter." }, drillMm: { type: "number" }, layers: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 2 }, key: { type: "string" }, ...feedbackProperties }, ["net", "at"]),
-			execute: (args, context) =>
-				guarded(() =>
-					feedbackEdit(context, deps, args, () => editor(context).via(args), async (result) => {
-						const via = (await load(context)).vias().find((candidate) => candidate.uuid === result.uuid);
-						return { text: changedLine(`Via: ${via ? viaLine(via) : result.uuid}.`, result), data: { uuid: result.uuid }, region: via ? { x1: via.at.x, y1: via.at.y, x2: via.at.x, y2: via.at.y } : undefined };
-					}),
-				),
+			parameters: object({
+				...viaProperties,
+				vias: { type: "array", minItems: 1, maxItems: MAX_BATCH, description: "Several vias, each with the single-via fields; used instead of them.", items: object(viaProperties, ["net", "at"]) },
+				...feedbackProperties,
+			}),
+			execute: (args, context) => guarded(() => (args.vias === undefined ? viaOne(context, args) : viaBatch(context, args, args.vias))),
 		}),
 		defineEislerTool<ZoneInput & EditOptions>({
 			name: "pcb_zone",
@@ -462,16 +540,16 @@ export function createToolPackage(deps: BoardDeps): ToolPackage {
 					return { text: `${a.label} ↔ ${b.label}: centres ${result.centreDistanceMm} mm apart (dx ${result.dxMm}, dy ${result.dyMm}); copper gap ${result.gapMm} mm.${nets}`, data: json(result) };
 				}),
 		}),
-		defineEislerTool<{ layers?: string[]; region?: Box; around?: string; marginMm?: number; widthPx?: number; grid?: boolean; airwires?: boolean; padNumbers?: boolean; out?: string }>({
+		defineEislerTool<{ layers?: string[]; region?: Box; around?: string; marginMm?: number; sizePx?: number; grid?: boolean; airwires?: boolean; padNumbers?: boolean; out?: string }>({
 			name: "pcb_render",
-			description: `Render board layers to a PNG to look at the layout: top view in board coordinates with a labelled millimetre grid. Default layers: all copper (back first), F.Fab, Edge.Cuts. Give region (a box) or around (a reference "U3", a pad "U3.7" or a net name) with marginMm to zoom in — a small region shows clearances clearly and gets pad numbers. airwires: true draws the open connections in green. Writes only an image (to .eisler/renders/, or to out under report/assets/ or .eisler/renders/); it changes no design file. For a 3D view use render_board_3d. ${UNITS}`,
+			description: `Render board layers to a PNG to look at the layout: top view in board coordinates with a labelled millimetre grid. Default layers: all copper (back first), F.Fab, Edge.Cuts. Without region or around it shows the whole board, ${BOARD_RENDER_PX} px on its long side. For detail give region (a box) or around (a reference "U3", a pad "U3.7" or a net name) with marginMm: a region is drawn at 50 px per mm (600–${BOARD_RENDER_PX} px), where pad numbers and reference designators are easy to read and clearances show. sizePx sets another long side (300–4000 px); a region is usually the better way to see more. airwires: true draws the open connections in green. Writes only an image (to .eisler/renders/, or to out under report/assets/ or .eisler/renders/); it changes no design file. For a 3D view use render_board_3d. ${UNITS}`,
 			effect: "read",
 			parameters: object({
 				layers: { type: "array", items: { type: "string" }, description: "Drawn in this order, later ones on top." },
 				region: box,
 				around: { type: "string", description: 'A footprint "U3", a pad "U3.7" or a net name: the view is fitted to it.' },
 				marginMm: { type: "number", description: "Margin around `around` (default 5)." },
-				widthPx: { type: "integer", minimum: 300, maximum: 4000 },
+				sizePx: { type: "integer", minimum: 300, maximum: 4000, description: `Long side of the image in pixels. Default ${BOARD_RENDER_PX} for the whole board, 50 px per mm for a region.` },
 				grid: { type: "boolean" },
 				airwires: { type: "boolean" },
 				padNumbers: { type: "boolean", description: "Write each pad's number on it when the view is at most 80 mm wide (default true)." },
@@ -484,7 +562,7 @@ export function createToolPackage(deps: BoardDeps): ToolPackage {
 					const out = renderOut(context.project, args.out);
 					if (out !== undefined) options.out = out;
 					if (args.layers !== undefined) options.layers = args.layers;
-					if (args.widthPx !== undefined) options.widthPx = args.widthPx;
+					if (args.sizePx !== undefined) options.sizePx = args.sizePx;
 					if (args.grid !== undefined) options.grid = args.grid;
 					if (args.region !== undefined) options.region = args.region;
 					else if (args.around !== undefined) options.region = grow(regionAround(board, args.around), args.marginMm ?? 5);
@@ -493,15 +571,51 @@ export function createToolPackage(deps: BoardDeps): ToolPackage {
 					const render = await renderBoard(context.project, deps, options);
 					const inAssets = args.out?.startsWith("report/assets/") === true;
 					return {
-						text: `Rendered ${render.layers.join(", ")} for ${boxText(render.region)} at ${render.mmPerPixel} mm/pixel${render.gridMm === undefined ? "" : `, grid every ${render.gridMm} mm`}: ${render.file}`,
+						text: `Rendered ${render.layers.join(", ")} for ${boxText(render.region)} at ${render.mmPerPixel} mm/pixel (${render.widthPx} × ${render.heightPx} px)${render.gridMm === undefined ? "" : `, grid every ${render.gridMm} mm`}: ${render.file}`,
 						data: json(render),
 						images: [png(render.file)],
 						...(inAssets ? { changed: refs([args.out as string]) } : {}),
 					};
 				}),
 		}),
+		defineEislerTool<{ refs?: string[]; render?: boolean }>({
+			name: "pcb_escape_check",
+			description: `Check that every pad still to be connected can be routed out, as the pcb.escape gate check does: a track of the net's class width (necked to the pad's narrow side, never below the board minimum) at the net-class clearance must get max(1 mm, 2 × the footprint's pad pitch, at most 2 mm) away from the pad on its layer without crossing another net's pads, tracks, vias or holes, the board edge clearance or a keepout; or a minimum via must fit within that reach, clear on every copper layer, with a way out on another layer. Through-hole pads of other nets block every layer; zones never block. Lists each hemmed-in pad with its nearest obstacle and the gap, numbered; render: true returns the board with each one boxed in red and numbered as in the list. refs checks only those footprints (quick while placing). It looks at one pad at a time: room for one track per pad does not prove there is room for all of them. A pad hemmed in on purpose is waived in ${ESCAPE_WAIVERS_FILE} as [{ "key", "reason" }] with the key printed here. ${UNITS}`,
+			effect: "read",
+			parameters: object({ refs: { type: "array", minItems: 1, items: { type: "string" }, description: 'Only these footprints, e.g. ["U3"].' }, render: { type: "boolean", description: "Return the board with the hemmed-in pads boxed and numbered." } }),
+			execute: (args, context) =>
+				guarded(async () => {
+					const report = await escapeReport(context.project, deps, args.refs === undefined ? {} : { refs: args.refs });
+					const open = report.findings.filter((finding) => !finding.waived);
+					const waived = report.findings.filter((finding) => finding.waived);
+					const lines = [`${open.length} pad(s) cannot be routed out${waived.length > 0 ? `, ${waived.length} waived` : ""}; ${report.checkedPads} pad(s) still to be connected were checked${args.refs === undefined ? "" : ` on ${args.refs.join(", ")}`} in ${(report.durationMs / 1000).toFixed(1)} s.`];
+					open.forEach((finding, index) => lines.push(`  ${index + 1}. ${finding.message} Pad at ${at(finding.at)}. (waiver key: ${finding.key})`));
+					for (const finding of waived) lines.push(`  - waived: ${finding.ref} pad ${finding.pad} (${finding.net}): ${finding.reason ?? ""}`);
+					for (const issue of escapeSideIssues(report)) lines.push(`${issue.severity === "info" ? "Note" : issue.severity === "warning" ? "Warning" : "Error"}: ${issue.message}`);
+					if (report.offBoard.length > 0) lines.push(`Not checked, not on the board: ${report.offBoard.join(", ")}.`);
+					const images: ToolImage[] = [];
+					if (args.render === true && open.length > 0) {
+						try {
+							const render = await renderBoard(context.project, deps, { region: findingsRegion(open.map((finding) => finding.box)), padLabels: "auto", overlayBoxes: open.map((finding, index) => ({ box: finding.box, label: String(index + 1) })) });
+							images.push(png(render.file));
+							lines.push(`Render ${boxText(render.region)}, findings boxed in red and numbered as above: ${render.file}`);
+						} catch (error) {
+							lines.push(`Render failed: ${message(error)}`);
+						}
+					}
+					return { text: lines.join("\n"), data: json(report), ...(images.length > 0 ? { images } : {}) };
+				}),
+		}),
 	];
 	return { name: "kicad-pcb", tools };
+}
+
+/** The area around a set of findings: their boxes plus 3 mm, at least 12 mm across. */
+function findingsRegion(boxes: readonly Box[]): Box {
+	const all = boxOf(boxes.flatMap((entry) => [{ x: entry.x1, y: entry.y1 }, { x: entry.x2, y: entry.y2 }])) as Box;
+	const centre = { x: (all.x1 + all.x2) / 2, y: (all.y1 + all.y2) / 2 };
+	const [halfW, halfH] = [Math.max((all.x2 - all.x1) / 2 + 3, 6), Math.max((all.y2 - all.y1) / 2 + 3, 6)];
+	return { x1: centre.x - halfW, y1: centre.y - halfH, x2: centre.x + halfW, y2: centre.y + halfH };
 }
 
 function regionAround(board: Board, target: string): Box {

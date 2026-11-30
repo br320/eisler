@@ -11,14 +11,19 @@ export interface RenderOptions {
 	layers?: string[];
 	/** Board area to show, mm. Default: the outline and every footprint, with a margin. */
 	region?: Box;
-	/** Width of the PNG in pixels (default 1400). */
-	widthPx?: number;
+	/**
+	 * Long side of the PNG in pixels (300–4000). Default: 1600 for the whole board; a region gets 50 px per mm (fab
+	 * reference text of 0.5 mm is 25 px high), at least 600 and at most 1600 px.
+	 */
+	sizePx?: number;
 	/** Draw a millimetre grid with coordinate labels (default true). */
 	grid?: boolean;
 	/** Write pad numbers on the pads: `"auto"` does so when the view is at most 80 mm wide. Default: none. */
 	padLabels?: boolean | "auto";
 	/** Thin lines to draw on top, e.g. the airwires still to route. */
 	overlayLines?: { from: Pt; to: Pt }[];
+	/** Red boxes with a label on top, e.g. numbered findings. */
+	overlayBoxes?: { box: Box; label: string }[];
 	/** Absolute path of the PNG; default `.eisler/renders/pcb_render-<hash>.png`. */
 	out?: string;
 }
@@ -28,10 +33,20 @@ export interface RenderResult {
 	region: Box;
 	layers: string[];
 	mmPerPixel: number;
+	/** Pixel size of the PNG. */
+	widthPx: number;
+	heightPx: number;
 	gridMm?: number;
 }
 
-const DEFAULT_WIDTH = 1400;
+/** Long side of a whole-board render. */
+export const BOARD_RENDER_PX = 1600;
+/** A region is drawn at this many pixels per millimetre, between REGION_MIN_PX and BOARD_RENDER_PX on its long side. */
+const REGION_PX_PER_MM = 50;
+const REGION_MIN_PX = 600;
+const SIZE_LIMITS = { min: 300, max: 4000 };
+/** A KiCad plot has few colours: a 256-colour palette PNG looks the same at about a third of the bytes. */
+const PALETTE_COLORS = 256;
 const MARGIN = 2;
 const GRID_STEPS = [0.5, 1, 2, 5, 10, 20, 50];
 
@@ -109,7 +124,25 @@ function overlay(region: Box, options: RenderOptions, step: number | undefined, 
 		const lines = options.overlayLines.map(({ from, to }) => `<path d="M${from.x} ${from.y} L${to.x} ${to.y}"/>`);
 		parts.push(`<g stroke="#00a000" stroke-width="${unit * 2}" fill="none">${lines.join("")}</g>`);
 	}
+	if (options.overlayBoxes && options.overlayBoxes.length > 0) {
+		const pad = unit * 6;
+		const boxes = options.overlayBoxes.map(({ box }) => `<rect x="${box.x1 - pad}" y="${box.y1 - pad}" width="${box.x2 - box.x1 + 2 * pad}" height="${box.y2 - box.y1 + 2 * pad}"/>`);
+		const labels = options.overlayBoxes.map(({ box, label }) => `<text x="${box.x2 + pad * 1.5}" y="${box.y1 - pad * 1.5}">${label.replace(/[<&>]/g, "")}</text>`);
+		parts.push(`<g stroke="#e00000" stroke-width="${unit * 3}" fill="none">${boxes.join("")}</g>`);
+		parts.push(`<g font-family="sans-serif" font-weight="bold" font-size="${unit * 30}" fill="#e00000" stroke="#ffffff" stroke-width="${unit * 1.5}">${labels.join("")}</g>`);
+	}
 	return parts.join("");
+}
+
+/** Long side in pixels: what the caller asked for, else the board size or 50 px/mm for a region. */
+function longSidePx(region: Box, wholeBoard: boolean, sizePx: number | undefined): number {
+	if (sizePx !== undefined) {
+		if (!(Number.isFinite(sizePx) && sizePx >= SIZE_LIMITS.min && sizePx <= SIZE_LIMITS.max)) throw new Error(`sizePx must be between ${SIZE_LIMITS.min} and ${SIZE_LIMITS.max}, got ${sizePx}`);
+		return Math.round(sizePx);
+	}
+	if (wholeBoard) return BOARD_RENDER_PX;
+	const longSideMm = Math.max(region.x2 - region.x1, region.y2 - region.y1);
+	return Math.round(Math.min(BOARD_RENDER_PX, Math.max(REGION_MIN_PX, longSideMm * REGION_PX_PER_MM)));
 }
 
 /** Turns KiCad's full-page plot (viewBox = the page, units = board mm) into a plot of `region` only. */
@@ -133,11 +166,11 @@ export async function renderBoard(project: ProjectPaths, deps: BoardDeps, option
 	const unknown = layers.filter((layer) => !known.has(layer));
 	if (unknown.length > 0) throw new Error(`Not layers of this board: ${unknown.join(", ")}. Layers: ${[...known].join(", ")}`);
 	const region = options.region ? normalizeRegion(options.region) : defaultRegion(board);
-	const widthPx = Math.min(Math.max(Math.round(options.widthPx ?? DEFAULT_WIDTH), 300), 4000);
+	const sizePx = longSidePx(region, options.region === undefined, options.sizePx);
 	const step = options.grid === false ? undefined : gridStep(region);
 
 	const labels = padLabels(board, region, options.padLabels);
-	const id = createHash("sha256").update(JSON.stringify({ layers, region, widthPx, step, labels: labels.length, lines: options.overlayLines ?? [] })).digest("hex").slice(0, 10);
+	const id = createHash("sha256").update(JSON.stringify({ layers, region, sizePx, step, labels: labels.length, lines: options.overlayLines ?? [], boxes: options.overlayBoxes ?? [] })).digest("hex").slice(0, 10);
 	const base = join(project.renders, `pcb_render-${id}`);
 	const out = options.out ?? `${base}.png`;
 	await mkdir(project.renders, { recursive: true });
@@ -145,9 +178,12 @@ export async function renderBoard(project: ProjectPaths, deps: BoardDeps, option
 	// Hole marks are right on copper and noise on a plot of only non-copper layers.
 	const plot = await deps.kicad.boardSvg(project.kicadBoard, `${base}.plot.svg`, { layers, fitToBoard: false, drawingSheet: false, drillMarks: layers.some((layer) => layer.endsWith(".Cu")) });
 	await writeFile(`${base}.svg`, cropSvg(await readFile(plot, "utf8"), region, overlay(region, options, step, labels)));
-	const widthMm = region.x2 - region.x1;
-	await deps.kicad.rasterize(`${base}.svg`, out, { dpi: Math.round(widthPx / (widthMm / 25.4)) });
-	const result: RenderResult = { file: out, region, layers, mmPerPixel: round6(widthMm / widthPx) };
+	const [widthMm, heightMm] = [region.x2 - region.x1, region.y2 - region.y1];
+	// Two decimals: rounding to whole dots per inch alone would move the size by up to 0.3 % at board scale.
+	const dpi = Math.round((sizePx / Math.max(widthMm, heightMm)) * 25.4 * 100) / 100;
+	await deps.kicad.rasterize(`${base}.svg`, out, { dpi, colors: PALETTE_COLORS });
+	const pxPerMm = dpi / 25.4;
+	const result: RenderResult = { file: out, region, layers, mmPerPixel: round6(1 / pxPerMm), widthPx: Math.round(widthMm * pxPerMm), heightPx: Math.round(heightMm * pxPerMm) };
 	if (step !== undefined) result.gridMm = step;
 	return result;
 }

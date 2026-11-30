@@ -1,19 +1,34 @@
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { CheckContext, CheckIssue, CheckResult } from "@eisler/contracts";
+import type { CheckContext, CheckIssue, CheckResult, ProjectPaths } from "@eisler/contracts";
 import { libraryPaths, workspacePaths } from "@eisler/contracts";
 import { serialize } from "@eisler/kicad-core";
 import type { List } from "@eisler/kicad-core";
 import { checkData } from "@eisler/kicad-runner";
-import { createBoardEditor, createChecks, createToolPackage, describeBoard, netConnectivity, openBoard, withDrcFeedback } from "../src/index.js";
+import { createBoardEditor, createChecks, createToolPackage, describeBoard, escapeReport, netConnectivity, openBoard, withDrcFeedback } from "../src/index.js";
 import { Board } from "../src/board.js";
-import { boardProject, corpus, DEMO_BOARD, demoProject, deps, emptyProject, kicad, scratch, TMP } from "./fixture.js";
+import { boardProject, corpus, DEMO_BOARD, demoProject, deps, emptyProject, escapeProject, kicad, scratch, TMP } from "./fixture.js";
 
 const withoutGenerator = (text: string): string => text.replace(/\(generator "[^"]*"\)/, "(generator)");
 const parity = (result: CheckResult): readonly CheckIssue[] => result.issues.filter((_, index) => checkData(result)?.violations[index]?.list === "schematic_parity");
 const ofType = (result: CheckResult, type: string): readonly CheckIssue[] => result.issues.filter((issue) => issue.code === type);
+
+interface ToolOutput {
+	text: string;
+	isError?: boolean;
+	images?: { path: string }[];
+	data?: { drc?: { added: { code: string }[]; unconnectedByNet?: Record<string, number> }; routes?: { ok: boolean; changed?: boolean }[]; vias?: { ok: boolean }[] };
+}
+const toolOf = (name: string) => createToolPackage(deps()).tools.find((entry) => entry.name === name) as unknown as { execute(args: unknown, context: unknown): Promise<ToolOutput> };
+const toolContext = (project: ProjectPaths, name: string, stageKey: string) => ({ project, library: libraryPaths(workspacePaths(path.join(TMP, name))), stageKey, caller: { role: "generator" }, signal: new AbortController().signal, progress: () => undefined });
+const checkContext = (project: ProjectPaths, name: string, stageKey: string): CheckContext => ({ project, library: libraryPaths(workspacePaths(path.join(TMP, name))), stageKey, signal: new AbortController().signal });
+/** Width, height and colour type (3 = palette) from a PNG's header. */
+function pngInfo(file: string): { width: number; height: number; colorType: number } {
+	const bytes = readFileSync(file);
+	return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), colorType: bytes[25] as number };
+}
 
 const M3_SQUARE = {
 	shape: { kind: "rect" as const, x: 100, y: 100, w: 36, h: 36, cornerRadius: 4 },
@@ -270,5 +285,87 @@ describe.skipIf(!corpus)("kicad-pcb against KiCad 10", () => {
 		const ignored = await run("pcb.fab-rules");
 		expect(ignored.status).toBe("fail");
 		expect(ignored.issues.map((issue) => issue.code)).toContain("rules-not-applied");
+	});
+
+	it("finds QFN pins hemmed in by a through-hole pad of another net, and passes a QFN with room", async () => {
+		const project = await escapeProject("escape");
+		expect((await kicad().drc(project.kicadBoard, { parity: false })).status).not.toBe("error");
+
+		const report = await escapeReport(project, deps());
+		expect(report.durationMs).toBeLessThan(2000);
+		expect(report.checkedPads).toBe(2 * 49 + 1);
+		expect(report.findings.map((finding) => `${finding.ref}.${finding.pad}`)).toEqual(["U1.42", "U1.43"]);
+		const [first] = report.findings;
+		expect(first?.message).toMatch(/^U1 pad 42 \(net N42\): no escape on F\.Cu and no via site within 1 mm; nearest obstacle J1 pad 2 \(net GND\), 0\.4\d+ mm/);
+		expect(first?.key).toBe("pad-no-escape:U1.42");
+
+		const check = createChecks(deps()).find((entry) => entry.id === "pcb.escape") as { run(context: CheckContext): Promise<CheckResult> };
+		const context = checkContext(project, "escape", "placement");
+		const failed = await check.run(context);
+		expect(failed.status).toBe("fail");
+		expect(failed.issues.filter((issue) => issue.code === "pad-no-escape").map((issue) => issue.at?.anchor)).toMatchObject([{ kind: "point", layer: "F.Cu" }, { kind: "point", layer: "F.Cu" }]);
+		expect(failed.rawReport).toBe(".eisler/kicad/pcb.escape.json");
+
+		// Waivers are keyed by reference and pad; one that matches nothing is reported.
+		const waivers = path.join(project.root, "pcb", "escape-waivers.json");
+		mkdirSync(path.dirname(waivers), { recursive: true });
+		writeFileSync(waivers, JSON.stringify([{ key: "pad-no-escape:U1.42", reason: "test" }, { key: "pad-no-escape:U9.1", reason: "gone" }]));
+		const partly = await check.run(context);
+		expect(partly.status).toBe("fail");
+		expect(partly.counts).toMatchObject({ error: 1, excluded: 1, warning: 1 });
+		expect(partly.issues.find((issue) => issue.code === "stale-waiver")?.message).toContain("pad-no-escape:U9.1");
+		writeFileSync(waivers, JSON.stringify([{ key: "pad-no-escape:U1.42", reason: "test" }, { key: "pad-no-escape:U1.43", reason: "test" }]));
+		expect((await check.run(context)).status).toBe("pass");
+		writeFileSync(waivers, "[");
+		expect((await check.run(context)).issues.map((issue) => issue.code)).toContain("escape-waivers-invalid");
+		rmSync(waivers);
+
+		// The read tool: the same findings numbered, and a render with them boxed.
+		const tool = await toolOf("pcb_escape_check").execute({ refs: ["U1"], render: true }, toolContext(project, "escape", "placement"));
+		expect(tool.isError).toBeUndefined();
+		expect(tool.text).toMatch(/^2 pad\(s\) cannot be routed out; 49 pad\(s\)/);
+		expect(tool.text).toMatch(/ {2}1\. U1 pad 42 .*\(waiver key: pad-no-escape:U1\.42\)\n {2}2\. U1 pad 43 /);
+		expect(pngInfo(tool.images?.[0]?.path as string).colorType).toBe(3);
+		expect((await toolOf("pcb_escape_check").execute({ refs: ["U2"] }, toolContext(project, "escape", "placement"))).text).toMatch(/^0 pad\(s\) cannot be routed out; 49 pad\(s\)/);
+	});
+
+	it("draws a batch of routes and vias in one call with one DRC delta, and renders at the default sizes", async () => {
+		const project = await boardProject("batch");
+		const editor = createBoardEditor(project, deps());
+		const net = "Net-(D8-A)";
+		await editor.place([{ ref: "R9", at: { x: 80, y: 60 } }, { ref: "D8", at: { x: 110, y: 60 } }]);
+		const context = toolContext(project, "batch", "routing");
+		const routes = [
+			{ net, layer: "F.Cu", widthMm: 0.25, points: ["R9.2", { x: 95, y: 60 }], key: "top" },
+			{ net, layer: "F.Cu", points: ["R9.1", "D8.2"], key: "wrong-pad" },
+			{ net, layer: "B.Cu", widthMm: 0.25, points: [{ x: 95, y: 60 }, { x: 95, y: 65 }, { x: 112.54, y: 65 }, "D8.2"], key: "bottom" },
+		];
+		const drawn = await toolOf("pcb_route").execute({ routes }, context);
+		expect(drawn.isError).toBeUndefined();
+		expect(drawn.text).toMatch(/^Routes: 2 of 3 drawn, 1 refused/);
+		expect(drawn.text).toMatch(/2\. wrong-pad "Net-\(D8-A\)" on F\.Cu: REFUSED — Pad R9\.1 is on net/);
+		expect(drawn.text.match(/DRC after this edit/g)).toHaveLength(1);
+		expect(drawn.data?.routes?.map((outcome) => outcome.ok)).toEqual([true, false, true]);
+		const via = await toolOf("pcb_via").execute({ vias: [{ net, at: { x: 95, y: 60 }, key: "via" }] }, context);
+		expect(via.text).toMatch(/^Vias: 1 of 1 placed/);
+		expect(via.text).toContain(`Net "${net}" is fully connected.`);
+
+		// The same batch again writes nothing; mixing the two forms is refused.
+		const again = await toolOf("pcb_route").execute({ routes }, context);
+		expect(again.text).toMatch(/the board did not change/);
+		expect(again.data?.routes?.filter((outcome) => outcome.ok).map((outcome) => outcome.changed)).toEqual([false, false]);
+		expect((await toolOf("pcb_route").execute({ routes, net }, context)).isError).toBe(true);
+		expect((await toolOf("pcb_route").execute({ net, layer: "F.Cu" }, context)).text).toMatch(/Give net, layer, points for one item, or routes/);
+
+		// Whole board: 1600 px on the long side; a region: 50 px per mm, at least 600 px. Palette PNGs. ImageMagick's
+		// SVG renderer lands within a few pixels of the asked size.
+		const near = (value: number, target: number): boolean => Math.abs(value - target) <= target * 0.01;
+		const whole = pngInfo(((await toolOf("pcb_render").execute({}, context)).images?.[0]?.path) as string);
+		expect(near(Math.max(whole.width, whole.height), 1600)).toBe(true);
+		expect(whole.colorType).toBe(3);
+		const region = pngInfo(((await toolOf("pcb_render").execute({ region: { x1: 90, y1: 50, x2: 120, y2: 70 } }, context)).images?.[0]?.path) as string);
+		expect(near(region.width, 30 * 50)).toBe(true);
+		const small = pngInfo(((await toolOf("pcb_render").execute({ region: { x1: 90, y1: 55, x2: 95, y2: 60 } }, context)).images?.[0]?.path) as string);
+		expect(near(small.width, 600)).toBe(true);
 	});
 });

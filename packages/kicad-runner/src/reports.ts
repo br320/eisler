@@ -9,7 +9,7 @@ export interface ViolationDetail {
 	list: ViolationList;
 	type: string;
 	severity: Severity;
-	/** KiCad's own severity, present only when the runner raised it (see {@link parseDrcReport}). */
+	/** KiCad's own severity, present only when it was raised to `error` (parity in {@link parseDrcReport}, silkscreen in `kicad.silkscreen`). */
 	reportedSeverity?: Severity;
 	description: string;
 	excluded: boolean;
@@ -92,10 +92,11 @@ function anchorOf(violation: ViolationDetail): Anchor {
 function issueOf(violation: ViolationDetail, artifactPath: string): CheckIssue {
 	const items = violation.items.map((item) => item.description).filter(Boolean);
 	const text = items.length ? `${violation.description} — ${items.join("; ")}` : violation.description;
+	const why = violation.list === "schematic_parity" ? "board does not match the schematic; " : "";
 	return {
 		code: violation.type,
 		severity: violation.severity,
-		message: violation.reportedSeverity ? `${text} (board does not match the schematic; KiCad severity: ${violation.reportedSeverity})` : text,
+		message: violation.reportedSeverity ? `${text} (${why}KiCad severity: ${violation.reportedSeverity})` : text,
 		at: { path: artifactPath, anchor: anchorOf(violation) },
 		...(violation.excluded ? { excluded: true } : {}),
 	};

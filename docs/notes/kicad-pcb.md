@@ -4,8 +4,13 @@ Package `@eisler/kicad-pcb` (`packages/kicad-pcb/`). Depends on `@eisler/contrac
 (declared; nothing is imported from it yet — see "Decisions"), `kicad-runner`, `knowledge`, `store`. No third-party
 dependencies. Status: spec implemented; all seven acceptance items pass against KiCad 10.0.5.
 
-Build `npx tsc -b packages/kicad-pcb` · test `npx vitest run packages/kicad-pcb` (7 tests, ~30 s; the whole suite
+Build `npx tsc -b packages/kicad-pcb` · test `npx vitest run packages/kicad-pcb` (9 tests, ~42 s; the whole suite
 is skipped when `kicadCorpus()` is undefined). Scratch goes to `packages/kicad-pcb/.tmp/`.
+
+**Harness v2 additions (2026-11-30)**, from `docs/reviews/first-run-process-review.md` R4 / R8 / R14: the
+`pcb.escape` check and `pcb_escape_check` tool (pad escape analysis, see "Pad escape analysis"), batched
+`pcb_route { routes }` / `pcb_via { vias }`, and smaller `pcb_render` images (see "Render sizes"). The
+`kicad.silkscreen` check (R12) is in kicad-runner.
 
 **There is no autorouter, auto-placer or path search in this package and none may be added.** The tools are
 segment / via / zone level; what replaces a router's judgement is the feedback each edit returns.
@@ -23,14 +28,16 @@ segment / via / zone level; what replaces a router's judgement is the feedback e
 | `src/sync.ts` | `syncBoard` (update PCB from schematic), sheet reader, `boardNetName` (the `{slash}` rule) |
 | `src/rules.ts` | `buildRuleFiles`, net-class and `extraRules` refusals (`overridingRuleProblems`), `parseCustomRules`, the rule **canary** |
 | `src/netclass.ts` | net classes and assignments as the project file holds them (`loadNetClasses`) |
-| `src/editor.ts` | `createBoardEditor` — the fourteen editing calls |
+| `src/editor.ts` | `createBoardEditor` — the fourteen editing calls plus the batches `routeMany`, `viaMany` |
 | `src/connectivity.ts` | `netConnectivity`: copper islands and airwires per net |
 | `src/describe.ts` | `describeBoard` |
-| `src/feedback.ts` | `drcDelta`, `withDrcFeedback` (DRC before / after an edit, with a per-board result cache) |
-| `src/render.ts` | `renderBoard`: layers + region → PNG with grid, pad numbers, airwires |
-| `src/checks.ts` | `pcb.outline`, `pcb.stackup`, `pcb.fab-rules` |
-| `src/tools.ts` | `createToolPackage` — 19 tools |
-| `test/fixture.ts` | the demo schematic as an Eisler project (`demoProject`), with a board (`boardProject`) |
+| `src/feedback.ts` | `drcDelta`, `withDrcFeedback` (DRC before / after an edit, with a per-board result cache; one net or several) |
+| `src/render.ts` | `renderBoard`: layers + region → palette PNG with grid, pad numbers, airwires, numbered boxes |
+| `src/shapes.ts` | copper and hole outlines as signed-distance shapes; `readPadGeometry` (pad shape, angle, hole, layers) |
+| `src/escape.ts` | `escapeReport`: the pad escape analysis behind `pcb.escape` / `pcb_escape_check`, waivers |
+| `src/checks.ts` | `pcb.outline`, `pcb.stackup`, `pcb.fab-rules`, `pcb.escape` |
+| `src/tools.ts` | `createToolPackage` — 20 tools |
+| `test/fixture.ts` | the demo schematic as an Eisler project (`demoProject`), with a board (`boardProject`); `escapeProject` (two QFN-48 and an XT30, the run's U3/J1 case) |
 | `test/kicad-pcb.test.ts` | the acceptance list |
 
 ## Public API, one example each
@@ -53,7 +60,10 @@ await editor.setRules({ netClasses: [{ name: "Power", trackWidthMm: 0.5, clearan
 await editor.syncFromSchematic({ parkAt: { x: 100, y: 150 } });   // + { added, removed, netChanges }
 await editor.place([{ ref: "J1", at: { x: 104, y: 118 }, rotation: 90, side: "front", lock: true }]);   // + { placements }
 await editor.route({ net: "VBUS", layer: "F.Cu", points: ["J1.2", { x: 110, y: 118 }, "U1.5"], key: "vbus-in" });  // + { segments, uuids, lengthMm }
+await editor.routeMany([{ net: "VBUS", layer: "F.Cu", points: […], key: "a" }, { net: "GND", layer: "B.Cu", points: […], key: "b" }]);
+                                                           // one load + save; + { routes: RouteOutcome[] } — { ok: true, segments, uuids, lengthMm, changed, warnings } | { ok: false, error }
 await editor.via({ net: "GND", at: { x: 112, y: 120 }, key: "gnd-1" });                                  // + { uuid }
+await editor.viaMany([{ net: "GND", at: { x: 112, y: 120 }, key: "gnd-1" }, …]);                        // + { vias: ViaOutcome[] }
 await editor.zone({ net: "GND", layers: ["In1.Cu", "B.Cu"], outline: "board", name: "gnd" });            // + { uuid }
 await editor.keepout({ name: "antenna", layers: ["F.Cu"], outline: [p1, p2, p3, p4], no: ["tracks", "copperpour"] });
 await editor.fillZones();                                  // KiCad fills and saves
@@ -66,8 +76,10 @@ await pcb.describeBoard(project, deps);                    // BoardSummary: outl
 pcb.netConnectivity(boardInstance);                        // per net: pads, groups (copper islands), airwires with end points — takes the internal Board
 pcb.drcDelta(before, after);                               // { added, resolved, total } between two kicad.drc results
 await pcb.withDrcFeedback(project, deps, { net: "VBUS" }, () => editor.route(…));   // { result, drc: DrcFeedback }
-await pcb.renderBoard(project, deps, { region: { x1: 100, y1: 100, x2: 136, y2: 136 }, padLabels: "auto" });   // { file, region, layers, mmPerPixel, gridMm }
-pcb.createChecks(deps);                                    // pcb.outline, pcb.stackup, pcb.fab-rules
+await pcb.renderBoard(project, deps, { region: { x1: 100, y1: 100, x2: 136, y2: 136 }, padLabels: "auto" });   // { file, region, layers, mmPerPixel, widthPx, heightPx, gridMm }
+await pcb.renderBoard(project, deps, { sizePx: 2400, overlayBoxes: [{ box, label: "1" }] });             // long side 2400 px, a red numbered box
+await pcb.escapeReport(project, deps, { refs: ["U3"] });  // { findings: EscapeFinding[], staleWaivers, waiverError?, checkedPads, offBoard, undecided, notes, rules, durationMs }
+pcb.createChecks(deps);                                    // pcb.outline, pcb.stackup, pcb.fab-rules, pcb.escape
 pcb.createToolPackage(deps);                               // the tools below
 ```
 
@@ -82,10 +94,19 @@ Write (generator only): `pcb_create_board`, `pcb_set_outline`, `pcb_set_rules`, 
 `pcb_remove`, `pcb_text`, `pcb_dimension`, `pcb_move_ref_text`.
 Read (every role): `pcb_describe { net? | region? }`, `pcb_list_pads { ref }`, `pcb_airwires { net?, limit? }`,
 `pcb_measure { a, b }` (each a point, `"U3.7"` or a track / via uuid), `pcb_render { layers?, region?, around?,
-marginMm?, widthPx?, grid?, airwires?, padNumbers?, out? }`.
+marginMm?, sizePx?, grid?, airwires?, padNumbers?, out? }`, `pcb_escape_check { refs?, render? }`.
 
 - Arguments are the editor inputs, except `pcb_place`, whose list is under `placements` (a tool's arguments must be
   an object).
+- **Batches.** `pcb_route { routes: [{ net, layer, points, widthMm?, key? }, …], check?, render? }` and
+  `pcb_via { vias: [{ net, at, sizeMm?, drillMm?, layers?, key? }, …] }` (at most 100 each) apply the items in
+  order with one board load and one save (`routeMany` / `viaMany`). A refused item is reported (`REFUSED — <why>`)
+  and the others are still applied; nothing of a refused item is written because every check runs before the board
+  is touched. The result has one line per item (`2. bottom "GND" on B.Cu: 3 segment(s), 4.1 mm`, `…, already so`
+  when it changed nothing), then **one** DRC delta and one `Net "X" …` line per net of the batch (`data.drc
+  .unconnectedByNet`). `isError` only when every item was refused. Giving `routes` together with a single route's
+  fields is refused before anything is written. Each item stays keyed and idempotent exactly as a single call; the
+  same batch twice ends `the board did not change`. The single-item forms are unchanged.
 - `pcb_place`, `pcb_route`, `pcb_via`, `pcb_zone`, `pcb_fill_zones`, `pcb_remove` take `check` (default **true**)
   and `render` (default false); `pcb_keepout` takes them with `check` default false.
 - With `check`, the text ends with e.g.
@@ -97,9 +118,19 @@ marginMm?, widthPx?, grid?, airwires?, padNumbers?, out? }`.
 - `pcb_render` is `effect: "read"`: it writes only an image. `out` must be a project-relative `.png` under
   `report/assets/` (then listed in `changed`) or `.eisler/renders/`; default
   `.eisler/renders/pcb_render-<hash>.png`. No read tool takes any other path, so they are safe for critics.
+- **Render sizes** (`renderBoard`, every render of this package): the whole board is 1600 px on its long side
+  (`BOARD_RENDER_PX`); a region (`region`, `around`, an edit's `render: true`, the escape render) is 50 px per mm,
+  at least 600 and at most 1600 px — fab reference text of 0.5 mm is then 25 px high. `sizePx` (300–4000) sets the
+  long side explicitly (it replaced `widthPx`). Every render is a 256-colour palette PNG (`rasterize(…, { colors:
+  256 })`, no dithering): a KiCad plot has few colours, so it looks the same at a third of the bytes.
+- `pcb_escape_check { refs?, render? }` (read, every role): the `pcb.escape` report as text — one numbered line per
+  hemmed-in pad with its message, position and waiver key, then waived pads, stale waivers and notes; `refs` checks
+  only those footprints; `render: true` adds a PNG of the area around the findings (+3 mm, at least 12 mm) with each
+  pad boxed in red and numbered as in the list. `data` is the `EscapeReport`.
 - Cost on the dev host: a read tool ~10–40 ms; an edit with `check` one KiCad DRC, ~1 s (the "before" run is
   reused from the previous edit's "after" while board, project and rule files are unchanged — keyed on their
-  SHA-256, held in memory); a render ~1 s (one KiCad plot + ImageMagick).
+  SHA-256, held in memory); a render ~1–2 s (one KiCad plot + ImageMagick); the escape analysis 0.3–0.7 s on the
+  run's 154-part board (most of it reading the 1.5 MB board file).
 
 ### Checks
 
@@ -108,8 +139,48 @@ marginMm?, widthPx?, grid?, airwires?, padNumbers?, out? }`.
 | `pcb.outline` | `outline-missing`, `outline-open`, `outline-multiple` (a closed shape outside the largest one), `kicad-no-outline` (`boardStats` has no outline / area) |
 | `pcb.stackup` | `copper-layers`, `stackup-missing`, `stackup-copper-count`, `stackup-asymmetric`, `stackup-thickness-missing`, `stackup-thickness` (±10 %), `stackup-not-offered`; `fab-stackups-unknown` is an **info** while the fab profile lists no stackups |
 | `pcb.fab-rules` | `project-missing` / `-unreadable`, `project-minimum-missing` / `-below-fab` (names the fab rule), `net-classes-missing`, `net-class-incomplete` (17 fields), `net-class-below-fab`, `rule-file-missing`, `rule-file-fab-block`, `rule-file-syntax`, `rule-unconditional-override`, `rule-below-fab`, `rule-severity`, `mask-expansion`, `mask-web`, `drill-aspect-ratio`, `slot-width`, `board-below-fab` (from `boardStats`, `null` = pass), `rules-not-applied` (the canary) |
+| `pcb.escape` | `pad-no-escape` (error per hemmed-in pad, point anchor at the pad with its `layer` (single-layer pads) and `uuid`; `excluded` when waived), `escape-waivers-invalid` (error: the waiver file is not an array of `{ key, reason }`; nothing is waived then); also `stale-waiver` (warning), `escape-undecided` and `escape-note` (info). Raw report `.eisler/kicad/pcb.escape.json` (the `EscapeReport`). |
 
 A missing board gives `status: "error"` (code `could-not-run`), never a pass.
+
+### Pad escape analysis (`pcb.escape`, `pcb_escape_check`, `escapeReport`)
+
+Example message: `U1 pad 42 (net N42): no escape on F.Cu and no via site within 1 mm; nearest obstacle J1 pad 2
+(net GND), 0.458 mm. Checked with a 0.2 mm track at 0.2 mm clearance and a 0.414/0.16 mm via. Give the pad a way
+out: move or turn the parts that hem it in, or take the signal to another pin. [waiver key: pad-no-escape:U1.42]`
+
+- **Which pads**: every copper pad with a net that has another copper pad on the board or a (non-keepout) zone,
+  that no track, via or zone fill of its net touches yet, on a footprint with at least one pad centre inside the
+  outline (parked parts are listed in `offBoard`, an overhanging connector is checked). Single-pad nets (KiCad's
+  `unconnected-(…)` no-connect nets) need no escape.
+- **Track**: the net-class track width necked to the pad's narrow side, never below the board minimum
+  (`min_track_width`, at least the fab's). **Clearance**: the larger class clearance of the two nets, at least the
+  board minimum; hole clearance and copper-to-edge from the project rules (fab values as floor). **Via**: the
+  smallest legal through via: drill = max(min through-hole, fab via drill, aspect-ratio drill), diameter = max(min
+  via diameter, drill + 2 × min annular ring) — 0.414 / 0.16 mm on the 1.6 mm AdvancedPCB board.
+- **Obstacles** per copper layer: other nets' pad copper (rounded rectangles at their angle; circles; ovals), tracks
+  (capsules; arcs as chords), via copper on every layer they span; holes of other nets on every layer (hole
+  clearance) and every hole for a via (hole-to-hole); the board edge and cutouts (edge clearance); keepouts that
+  forbid tracks (for tracks) or vias (for vias). A through-hole pad's copper is on every layer, so it blocks every
+  layer. Zones never block, filled or not: a fill gives way to a new track when KiCad refills.
+- **Search**: samples on a 0.025 mm grid. A best-first walk grows the free sample farthest from the pad first, so in
+  open space it heads straight out (a few hundred samples). The pad escapes when a free sample is
+  `reach = clamp(2 × the footprint's pad pitch, 1, 2) mm` from its copper and outside the net's own pads, or when
+  the track would touch already routed copper of its net. Own-net pads are free space (a GND pin can leave through
+  the GND exposed pad); a sample whose track disc lies inside own-net copper is free whatever is near (a pad's own
+  neighbours closer than the class clearance by design do not lock it in). Samples are judged with a tolerance of
+  half a grid diagonal (0.0177 mm), so a real corridor is never missed; the analysis errs towards "escapes" by at
+  most 0.035 mm of corridor width, never towards a false failure.
+- **Vias**: when the walk fails on every layer of the pad, each sample it reached and every grid point inside the
+  pad (centre first) is a candidate through via. A candidate is accepted only where it clears everything exactly
+  (it is searched on a 1/8 grid inside its cell first): via-in-pad counts. From an accepted site the same walk must
+  get out on at least one other copper layer. At most 24 sites, 0.2 mm apart, are tried per pad.
+- **Blocker named** in the message: of the obstacles that bounded the walk, the one nearest the pad that belongs to
+  another footprint (else the nearest of its own), with the copper gap.
+- **Waivers**: `pcb/escape-waivers.json` (project root), `[{ "key": "pad-no-escape:U3.22", "reason": "…" }]`.
+  Keys are built from reference and pad number, not coordinates. A waived finding is `excluded` (never fails) and its
+  message ends `Waived: <reason>`; a waiver that matches no finding is a `stale-waiver` warning (except for pads a
+  `refs` filter left out).
 
 ## Behaviour worth knowing
 
@@ -276,6 +347,44 @@ A missing board gives `status: "error"` (code `could-not-run`), never a pass.
 - The SVG plot without fit-to-board has `width="297.0022mm" height="210.0072mm" viewBox="0 0 297.0022 210.0072"`
   and geometry in board mm; replacing those three attributes crops it to any region, also outside the page.
   ImageMagick renders the result (with added `<path>` / `<text>` overlay) in ~0.5 s at 1400 px.
+- **Render sizes, measured on a copy of the run's board** (`drone-usb-pd-source`, 36 × 44 mm, 4 layers, 154
+  parts, routed; scripts in `.tmp/scripts/render-measure.mjs`):
+
+  | Render | Before (full-colour PNG) | After (palette PNG) |
+  |---|---|---|
+  | whole board, default | 1401 × 1591 px, 1,030,959 B (1,374,612 B base64) | 1409 × 1601 px, 336,863 B (449,152 B base64), −67 % |
+  | whole board at 2400 px, as the run's agent asked | 2399 × 2725 px, 1,735,503 B (2,314,004 B base64) | 2113 × 2400 px, 515,688 B (687,584 B base64), −70 % |
+  | region around U3 (11.8 mm) | — | 600 × 600 px, 66,348 B (88,464 B base64) |
+
+  The run's largest `pcb_render` results were 1.5–1.7 MB PNGs (2000–2400 px wide), i.e. up to 2.3 MB of base64.
+  ImageMagick's own SVG renderer lands within ~0.3 % of the asked pixel size (1596 for 1600); the DPI is passed with
+  two decimals.
+- **Pad geometry on the board**: a pad's `(at x y a)` angle already includes the footprint's rotation; its
+  `(size w h)` is unrotated; `roundrect_rratio` × the smaller side is the corner radius; a circle pad's diameter is
+  `size` x; `(drill oval w h)` is a slot along the longer side, turned with the pad; a non-plated hole whose pad is no
+  larger than its drill has no copper. The stock `QFN-48-1EP_7x7mm_P0.5mm` pads are 0.25 × 0.875 mm roundrects
+  (rratio 0.25) at 0.5 mm pitch, rows at ±3.4375 mm; its exposed pad is `"49"`, with four unnumbered paste-only
+  pads. The stock `AMASS_XT30PW-M_1x02_P2.50mm_Horizontal` has 3.5 mm pads (1 roundrect, 2 circle) 5 mm apart
+  and two unnumbered 1.4 mm plated pegs without a net.
+- **The run's U3 / J1 case, measured** (copies of the run's board in `.tmp/`; `.tmp/scripts/make-placement.mjs`
+  builds the variants, `escape-real.mjs` runs the analysis):
+  - The current board (routing in progress) has 10 pads still to be connected; the check flags one, `C42 pad 1
+    (net /usb-pd-port/VB)`, hemmed in on F.Cu by an SRC track 0.225 mm away (checked at the PWR class's 1.0 mm
+    necked to the pad's 0.525 mm). Nothing at U3.
+  - With every track, via and fill removed (what placement handed over, after the D-0204 pin re-map): 432 pads
+    checked in 0.56 s, none blocked. With D-0204 undone (BB_EN back on U3.19, BB_ALERT_N on U3.20): none blocked.
+  - **Why U3 is not flagged**: J1.2 is a 2.8 mm *round* pad. Only U3.22, directly under its lowest point (0.45 mm),
+    is enclosed; U3.21 and U3.23 squeeze between a neighbour pin's corner and the circle with 0.02 and 0.06 mm to
+    spare on each side at the Default class (0.2 mm track, 0.1778 mm clearance); U3.19 and U3.20 have room up and
+    left of J1.2, and a path
+    on B.Cu between C66 and J1 still holds at a 4 mm reach. U3.21–24 were never connected and U3.22 is the only
+    truly enclosed one, so the check has nothing to report; giving U3.19–24 a net each (variant `allpinsws`) makes
+    it report exactly `U3 pad 22 … nearest obstacle J1 pad 2 (net GND), 0.45 mm`. At the board minimum track
+    (0.1397 mm) even U3.22 gets a hairline path around the circle (0.008 mm spare) — one reason the analysis uses
+    the class width.
+  - So D-0204's "no trace or via can leave them on any layer" was too broad for U3.19/20, and the routing failure
+    there was congestion: the U3 top row (13–20) and the parts around C65/C66 compete for the one channel left of
+    J1. A per-pad check does not see channel capacity (see "Unfinished").
 
 ## Decisions and why
 
@@ -303,6 +412,22 @@ A missing board gives `status: "error"` (code `could-not-run`), never a pass.
 - **Locked footprints are protected**: `place` refuses to move one unless the call passes `lock`. Connectors and
   mounting holes placed first stay where they are.
 - **`remove` needs a filter**; with none it refuses instead of clearing the board.
+- **Escape track = net-class width necked to the pad**, not the board minimum. KiCad's class width is the width
+  routing uses by default (and `pcb_route` defaults to it); a board-minimum track finds hairline paths that nobody
+  would route (all of U3.19–24 escape at 0.1397 mm). Necking to the pad's narrow side keeps a normally placed QFN's
+  supply pins (class SUPPLY, 0.5 mm, on 0.3 mm pads) passing — that is how such a pin is routed. Vias stay at the
+  smallest legal size, as the review asked.
+- **A grid walk, not a corridor raycast.** A raycast misses the dog-leg exits real pads use (up 0.25 mm, then
+  sideways over the neighbours); a best-first walk on a 0.025 mm grid finds them and costs a few hundred samples per
+  pad in open space. The tolerance argument (half a grid diagonal, Lipschitz distance fields) makes it complete: it
+  can only err towards "escapes".
+- **Vias are accepted only where they clear exactly.** Track samples carry the tolerance; a via is one point, cheap
+  to refine, and the U3.22 case was "escaping" through a via 0.007 mm too close to J1.2 and the neighbour pins
+  before this was added.
+- **Zones never block.** A fill is recomputed around every track and via on the next refill; only keepouts block.
+- **Reach = clamp(2 × pitch, 1, 2) mm.** Twice the pitch clears a fine-pitch pin field; more than 2 mm (a 5 mm
+  connector would ask for 10) lets far-away parts fail a pad that has plainly escaped.
+- **One finding per pad, keyed by reference and pad number**, not coordinates, so a waiver survives small moves.
 
 ## Verified
 
@@ -347,8 +472,37 @@ A missing board gives `status: "error"` (code `could-not-run`), never a pass.
 - By hand (scripts in `.tmp/`, not kept as tests): a 4-layer board with a route on `In1.Cu`, a blind via and a
   solid two-layer zone is byte-stable under KiCad's save; a DIP-14 at 45° renders with the pad numbers exactly on
   the pads; the tool texts were read; three renders were looked at.
+- Harness v2 (2026-11-30): `npx vitest run packages/kicad-pcb` — 9 passed (42 s). The two new tests:
+  8. `escapeProject` (stock QFN-48 U1 with the XT30's 3.5 mm GND pad 0.45 mm above pins 42/43, QFN-48 U2 with room,
+     4 layers): KiCad DRC loads it; `escapeReport` checks 99 pads in well under 2 s and names exactly U1.42 and
+     U1.43, the message `U1 pad 42 (net N42): no escape on F.Cu and no via site within 1 mm; nearest obstacle J1
+     pad 2 (net GND), 0.4… mm`; `pcb.escape` fails with point anchors on F.Cu and the raw report; waiving U1.42
+     plus a stale key gives 1 error / 1 excluded / 1 warning; waiving both passes; a broken waiver file gives
+     `escape-waivers-invalid`; `pcb_escape_check { refs: ["U1"], render: true }` numbers the two pads and returns a
+     palette PNG (looked at: both pads boxed and numbered under J1 pad 2); U2 alone reports 0.
+  9. a `pcb_route { routes }` batch of three (one refused for a pad of another net) draws two, has one DRC delta,
+     marks the refused one; a `pcb_via { vias }` batch completes the net (`is fully connected`); the same route batch
+     again changes nothing; mixed forms are refused; `pcb_render` is ~1600 px for the whole board, 50 px/mm for a
+     30 mm region, 600 px for a 5 mm one, all palette PNGs.
+- By hand (harness v2): the escape analysis on copies of the run's board (see "Facts discovered", "The run's U3 /
+  J1 case"); the C42 finding's render looked at; a batch with a refused layer and a too-small via read
+  (`.tmp/scripts/batch-text.mjs`); render sizes measured (`render-measure.mjs`).
 
 ## Unfinished / known limits
+
+- **Escape analysis looks at one pad at a time.** Room for one track per pad does not mean room for all of them:
+  the run's real U3 problem (a row of pins sharing one channel beside J1) is congestion, which this check does not
+  measure. A channel-capacity or ratsnest-density figure per region (review R4's "second, rougher signal") is not
+  built.
+- **Escape analysis geometry**: custom `(rule …)` clearances and `track_width` minimums in the `.kicad_dru` are not
+  evaluated (class and board values only — lenient when a rule is stricter); KiCad 10 per-layer padstacks are read
+  as the pad's main shape; a custom-shaped pad counts as its anchor pad only, a trapezoid or chamfered pad as its
+  full rectangle; arcs are chords; copper graphics (`fp_poly` / `gr_*` on copper layers) are not obstacles; only
+  through vias are tried (no blind / buried, no micro-vias); via-in-pad counts as an escape with no remark about its
+  cost. A same-net zone fill is not a target (a pad already touched by it is skipped as connected).
+  `(remove_unused_layers yes)` is not read: a through-hole pad blocks every layer with its full copper (Eisler's
+  library writes `no`). Trapezoid / chamfered pads and through-hole rings are the only places the model is larger
+  than the copper, i.e. the only way to a false failure.
 
 - **Outline**: only top-level `Edge.Cuts` items count (`gr_line`, `gr_arc`, `gr_circle`, `gr_rect`, `gr_poly`);
   `Edge.Cuts` graphics inside footprints are ignored by `outline()` and `pcb.outline`. `setOutline` replaces every
@@ -393,6 +547,10 @@ A missing board gives `status: "error"` (code `could-not-run`), never a pass.
 - Writing every section in KiCad's save order (the rules are recorded above) so diffs stay small.
 - A `pcb.placement` check (everything inside the outline, nothing parked) built on `describeBoard().unplaced`.
 - `pcb_move` for a group of footprints with their tracks.
+- Mixed batches: `pcb_route { routes, vias }` in one call (a layer change is route + via + route), one DRC run.
+- `pcb_escape_check { explain: "U3.19" }` returning the path the walk found (drawn on the render) — useful to see
+  how narrow an escape is.
+- A congestion figure next to `pcb.escape`: pins to escape vs. track channels crossing a ring around each IC.
 
 ## Issues for other owners
 
@@ -411,6 +569,12 @@ A missing board gives `status: "error"` (code `could-not-run`), never a pass.
   not list unconnected items one by one — the open-connection count is the measure.
 - **kicad-lib**: flipping refuses footprints with custom-shaped, chamfered or trapezoid pads and drill offsets.
   The builders produce none today; if a `custom` kind ever does, the flip rule needs a new oracle run.
+- **harness / app demo (seen 2026-11-30, harness v2 in progress)**: `packages/app/test/demo.test.ts` on this tree
+  loops in routing (82 iterations before it was stopped): every iteration fails `harness.review-package` with
+  `reviews/routing/responses.json must be a FindingResponse[] answering the 1 blocking finding(s) of iteration N`
+  after the scripted blind finding "+5V track narrower than the board plan states". `pcb.escape` (6 pads, 14 ms)
+  and `kicad.silkscreen` (read from the DRC run of `kicad.drc-placement` / `kicad.drc`, 0–1 ms) pass in every
+  placement and routing iteration of that run.
 
 ## For the integrator
 
@@ -428,3 +592,15 @@ A missing board gives `status: "error"` (code `could-not-run`), never a pass.
 5. No contract change was needed; `docs/contract-requests/kicad-pcb.md` does not exist. No dependency was added.
 6. The default stackup numbers (0.035 mm copper, 0.2 mm prepreg) are this package's choice; once the fab's
    stackups are in the profile, `createBoard` should pick from them.
+7. **Harness v2 wiring** (nothing in `packages/app` was touched):
+   - `pcb.escape` comes from the same `createChecks(deps)` as the other three; add its id to the **placement**
+     stage's checks (it is cheap, ~0.5 s, and also meaningful during routing: pads not yet touched by copper).
+   - `pcb_escape_check` comes from the same `createToolPackage(deps)`; it is `effect: "read"` with no `roles`, so
+     every role gets it — the generator while placing and both critics (`first-run-process-review.md` R4's
+     checklist item "no locked connector pad shadows IC pins").
+   - `write_file` must be allowed to write `pcb/escape-waivers.json` (today it only allows `pcb/*.md`; the same is
+     true of kicad-sch's `kicad/layout-waivers.json`).
+   - `pcb_render` lost `widthPx` (now `sizePx`, the long side); nothing outside this package used it. Prompts that
+     mention render sizes should say: whole board for overview, `region` / `around` for detail.
+   - Prompts for placement / routing: batch planned routes and vias (`pcb_route { routes: [...] }`,
+     `pcb_via { vias: [...] }`); run `pcb_escape_check` after placing each IC and before handing placement over.

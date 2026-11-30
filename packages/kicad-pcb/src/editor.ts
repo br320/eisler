@@ -8,14 +8,22 @@ import { Board, EDGE_LAYER, footprintExtent, footprintPose, netOf, OUTLINE_TAGS,
 import { cloneNode, setLocked, setPosition, setRotation, setSide } from "./footprint.js";
 import { boxContainsPoint, boxCorners, boxesOverlap, dist, normalizeAngle, pointInPolygon, pt, rotate, round6 } from "./geom.js";
 import { loadNetClasses } from "./netclass.js";
+import type { NetClasses } from "./netclass.js";
 import { outlineNodes } from "./outline.js";
 import { buildRuleFiles, readProjectFile, ruleCanary, rulesFile } from "./rules.js";
 import { naturalCompare, syncBoard } from "./sync.js";
 import { applyBoardHeader } from "./template.js";
-import type { BoardDeps, BoardEditor, BoardFootprint, BoardOutline, BoardPad, Box, Changed, KeepoutInput, Placement, Pt, RouteInput, ViaInput, ZoneInput } from "./types.js";
+import type { BoardDeps, BoardEditor, BoardFootprint, BoardOutline, BoardPad, Box, Changed, KeepoutInput, Placement, Pt, RouteInput, RouteOutcome, ViaInput, ViaOutcome, ZoneInput } from "./types.js";
 
 /** A keyed route owns the uuids of its first this-many segments; a longer polyline is refused. */
 const MAX_ROUTE_SEGMENTS = 256;
+/** Most routes or vias in one batch call. */
+export const MAX_BATCH = 100;
+
+function assertBatch(inputs: unknown, name: string): void {
+	if (!Array.isArray(inputs) || inputs.length === 0) throw new Error(`${name} needs at least one entry`);
+	if (inputs.length > MAX_BATCH) throw new Error(`${name} may hold at most ${MAX_BATCH} entries per call; split the batch`);
+}
 const ZONE_HATCH = 0.5;
 const ZONE_THERMAL = 0.5;
 const KEEPOUT_RULES = ["tracks", "vias", "pads", "copperpour", "footprints"] as const;
@@ -128,6 +136,78 @@ export function createBoardEditor(project: ProjectPaths, deps: BoardDeps): Board
 		return existing !== undefined && child(existing, "filled_polygon") !== undefined;
 	}
 
+	/** Upserts nodes; true when any differs from what the board holds under its uuid. */
+	function upsertAll(board: Board, nodes: List[]): boolean {
+		let changed = false;
+		for (const node of nodes) {
+			const existing = board.findByUuid(uuidOf(node));
+			if (!existing || serialize(existing, { style: "compact" }) !== serialize(node, { style: "compact" })) changed = true;
+			board.upsert(node);
+		}
+		return changed;
+	}
+
+	/** Draws one route into a loaded board. Everything is checked before the board is touched, so a refusal leaves it as it was. */
+	function drawRoute(board: Board, classes: NetClasses, input: RouteInput): { uuids: string[]; warnings: string[]; lengthMm: number; changed: boolean } {
+		if (typeof input !== "object" || input === null) throw new Error("A route is an object { net, layer, points, widthMm?, key? }");
+		assertNet(board, input.net);
+		assertCopperLayer(board, input.layer);
+		if (!Array.isArray(input.points) || input.points.length < 2) throw new Error("points needs at least two entries (pad references or { x, y })");
+		const width = input.widthMm ?? classes.of(input.net).trackWidth;
+		const minimum = deps.fab().kicad.minTrackWidth;
+		if (!(Number.isFinite(width) && width > 0)) throw new Error(`widthMm must be a positive number, got ${String(input.widthMm)}`);
+		if (minimum !== undefined && width < minimum - 1e-9) throw new Error(`Track width ${width} mm is below the fab minimum ${minimum} mm (fab rule ${fabRuleFor(deps.fab(), "minTrackWidth")?.id ?? "minTrackWidth"})`);
+		const fixed = input.points.map((point, index) => (isPadRef(point) ? undefined : assertPoint(point, `points[${index}]`)));
+		const points = input.points.map((point, index) => (isPadRef(point) ? resolvePad(board, point, input.net, input.layer, fixed[index - 1] ?? fixed[index + 1]) : (fixed[index] as Pt)));
+		const pairs = points.slice(1).map((point, index) => [points[index] as Pt, point] as const).filter(([a, b]) => a.x !== b.x || a.y !== b.y);
+		if (pairs.length === 0) throw new Error("Every point of the route is the same place; nothing to draw");
+		if (pairs.length > MAX_ROUTE_SEGMENTS) throw new Error(`A route may have at most ${MAX_ROUTE_SEGMENTS} segments; split it`);
+		const warnings: string[] = [];
+		const odd = pairs.filter(([a, b]) => !isOctilinear(a, b));
+		if (odd.length > 0) warnings.push(`${odd.length} segment(s) are not at a multiple of 45° (first: ${fmt((odd[0] as readonly [Pt, Pt])[0])} → ${fmt((odd[0] as readonly [Pt, Pt])[1])})`);
+		let removed = 0;
+		if (input.key !== undefined) {
+			const owned = new Set(Array.from({ length: MAX_ROUTE_SEGMENTS }, (_, index) => keyed("route", input.key as string, String(index))));
+			const kept = new Set(pairs.map((_, index) => keyed("route", input.key as string, String(index))));
+			removed = board.removeWhere((node) => node.tag === "segment" && owned.has(uuidOf(node)) && !kept.has(uuidOf(node)));
+		}
+		const uuids = pairs.map(([a, b], index) => (input.key === undefined ? keyed("segment", input.net, input.layer, String(width), fmt(a), fmt(b)) : keyed("route", input.key, String(index))));
+		const nodes = pairs.map(([a, b], index) => list("segment", list("start", a.x, a.y), list("end", b.x, b.y), list("width", width), list("layer", input.layer), list("net", input.net), list("uuid", uuids[index] as string)));
+		const changed = upsertAll(board, nodes) || removed > 0;
+		return { uuids, warnings, lengthMm: Math.round(pairs.reduce((sum, [a, b]) => sum + dist(a, b), 0) * 1000) / 1000, changed };
+	}
+
+	/** Places one via into a loaded board, refusing sizes below the fab minimums before touching it. */
+	function placeVia(board: Board, classes: NetClasses, input: ViaInput): { uuid: string; warnings: string[]; changed: boolean } {
+		if (typeof input !== "object" || input === null) throw new Error("A via is an object { net, at, sizeMm?, drillMm?, layers?, key? }");
+		const fab = deps.fab();
+		assertNet(board, input.net);
+		const at = assertPoint(input.at, "at");
+		const netClass = classes.of(input.net);
+		const [size, drill] = [input.sizeMm ?? netClass.viaDiameter, input.drillMm ?? netClass.viaDrill];
+		const layers = input.layers ?? ["F.Cu", "B.Cu"];
+		if (!Array.isArray(layers) || layers.length !== 2) throw new Error('layers must name the two copper layers the via joins, e.g. ["F.Cu", "B.Cu"]');
+		layers.forEach((layer) => assertCopperLayer(board, layer));
+		const copper = board.copperLayers();
+		const [top, bottom] = [...layers].sort((a, b) => copper.indexOf(a) - copper.indexOf(b)) as [string, string];
+		if (top === bottom) throw new Error("A via needs two different copper layers");
+		const problems: string[] = [];
+		const below = (what: string, value: number, limit: number | undefined, rule: string): void => {
+			if (limit !== undefined && value < limit - 1e-9) problems.push(`${what} ${round6(value)} mm is below the fab minimum ${limit} mm (${rule})`);
+		};
+		below("via drill", drill, fab.kicad.minViaDrill, `fab rule ${fabRuleFor(fab, "minViaDrill")?.id ?? "minViaDrill"}`);
+		below("via drill", drill, minDrillForThickness(fab, board.thickness()), `fab rule hole.aspect-ratio on a ${board.thickness()} mm board`);
+		below("via diameter", size, fab.kicad.minViaDiameter, `fab rule ${fabRuleFor(fab, "minViaDiameter")?.id ?? "minViaDiameter"}`);
+		below("via annular ring", (size - drill) / 2, fab.kicad.minAnnularRing, `fab rule ${fabRuleFor(fab, "minAnnularRing")?.id ?? "minAnnularRing"}`);
+		if (problems.length > 0) throw new Error(`Via refused: ${problems.join("; ")}`);
+		const outer = (layer: string): boolean => layer === "F.Cu" || layer === "B.Cu";
+		const type = outer(top) && outer(bottom) ? undefined : outer(top) || outer(bottom) ? "blind" : "buried";
+		const warnings = type === undefined ? [] : [`This is a ${type} via (${top}–${bottom}); the fab profile's standard service covers through vias only, so confirm it with the fab`];
+		const uuid = input.key === undefined ? keyed("via", input.net, fmt(at), top, bottom) : keyed("via-key", input.key);
+		const changed = upsertAll(board, [list("via", type === undefined ? undefined : sym(type), list("at", at.x, at.y), list("size", size), list("drill", drill), list("layers", top, bottom), list("net", input.net), list("uuid", uuid))]);
+		return { uuid, warnings, changed };
+	}
+
 	return {
 		async createBoard(input) {
 			if (![2, 4, 6].includes(input.copperLayers)) throw new Error(`copperLayers must be 2, 4 or 6, got ${String(input.copperLayers)}`);
@@ -228,68 +308,48 @@ export function createBoardEditor(project: ProjectPaths, deps: BoardDeps): Board
 
 		async route(input: RouteInput) {
 			const classes = await loadNetClasses(project);
-			const { result, changed } = await edit((board) => {
-				assertNet(board, input.net);
-				assertCopperLayer(board, input.layer);
-				if (!Array.isArray(input.points) || input.points.length < 2) throw new Error("points needs at least two entries (pad references or { x, y })");
-				const width = input.widthMm ?? classes.of(input.net).trackWidth;
-				const minimum = deps.fab().kicad.minTrackWidth;
-				if (!(Number.isFinite(width) && width > 0)) throw new Error(`widthMm must be a positive number, got ${String(input.widthMm)}`);
-				if (minimum !== undefined && width < minimum - 1e-9) throw new Error(`Track width ${width} mm is below the fab minimum ${minimum} mm (fab rule ${fabRuleFor(deps.fab(), "minTrackWidth")?.id ?? "minTrackWidth"})`);
-				const fixed = input.points.map((point, index) => (isPadRef(point) ? undefined : assertPoint(point, `points[${index}]`)));
-				const points = input.points.map((point, index) => (isPadRef(point) ? resolvePad(board, point, input.net, input.layer, fixed[index - 1] ?? fixed[index + 1]) : (fixed[index] as Pt)));
-				const pairs = points.slice(1).map((point, index) => [points[index] as Pt, point] as const).filter(([a, b]) => a.x !== b.x || a.y !== b.y);
-				if (pairs.length === 0) throw new Error("Every point of the route is the same place; nothing to draw");
-				if (pairs.length > MAX_ROUTE_SEGMENTS) throw new Error(`A route may have at most ${MAX_ROUTE_SEGMENTS} segments; split it`);
-				const warnings: string[] = [];
-				const odd = pairs.filter(([a, b]) => !isOctilinear(a, b));
-				if (odd.length > 0) warnings.push(`${odd.length} segment(s) are not at a multiple of 45° (first: ${fmt((odd[0] as readonly [Pt, Pt])[0])} → ${fmt((odd[0] as readonly [Pt, Pt])[1])})`);
-				if (input.key !== undefined) {
-					const owned = new Set(Array.from({ length: MAX_ROUTE_SEGMENTS }, (_, index) => keyed("route", input.key as string, String(index))));
-					const kept = new Set(pairs.map((_, index) => keyed("route", input.key as string, String(index))));
-					board.removeWhere((node) => node.tag === "segment" && owned.has(uuidOf(node)) && !kept.has(uuidOf(node)));
-				}
-				const uuids = pairs.map(([a, b], index) => {
-					const uuid = input.key === undefined ? keyed("segment", input.net, input.layer, String(width), fmt(a), fmt(b)) : keyed("route", input.key, String(index));
-					board.upsert(list("segment", list("start", a.x, a.y), list("end", b.x, b.y), list("width", width), list("layer", input.layer), list("net", input.net), list("uuid", uuid)));
-					return uuid;
-				});
-				return { uuids, warnings, lengthMm: Math.round(pairs.reduce((sum, [a, b]) => sum + dist(a, b), 0) * 1000) / 1000 };
-			});
+			const { result, changed } = await edit((board) => drawRoute(board, classes, input));
 			return { ...boardChanged(changed, result.warnings), segments: result.uuids.length, uuids: result.uuids, lengthMm: result.lengthMm };
+		},
+
+		async routeMany(inputs: RouteInput[]) {
+			assertBatch(inputs, "routes");
+			const classes = await loadNetClasses(project);
+			const { result, changed } = await edit((board) =>
+				inputs.map((input): RouteOutcome => {
+					const identity = { net: String(input?.net), layer: String(input?.layer), ...(input?.key === undefined ? {} : { key: input.key }) };
+					try {
+						const drawn = drawRoute(board, classes, input);
+						return { ...identity, ok: true, segments: drawn.uuids.length, uuids: drawn.uuids, lengthMm: drawn.lengthMm, changed: drawn.changed, warnings: drawn.warnings };
+					} catch (error) {
+						return { ...identity, ok: false, error: error instanceof Error ? error.message : String(error) };
+					}
+				}),
+			);
+			return { ...boardChanged(changed, result.flatMap((outcome) => (outcome.ok ? outcome.warnings : []))), routes: result };
 		},
 
 		async via(input: ViaInput) {
 			const classes = await loadNetClasses(project);
-			const fab = deps.fab();
-			const { result, changed } = await edit((board) => {
-				assertNet(board, input.net);
-				const at = assertPoint(input.at, "at");
-				const netClass = classes.of(input.net);
-				const [size, drill] = [input.sizeMm ?? netClass.viaDiameter, input.drillMm ?? netClass.viaDrill];
-				const layers = input.layers ?? ["F.Cu", "B.Cu"];
-				if (!Array.isArray(layers) || layers.length !== 2) throw new Error('layers must name the two copper layers the via joins, e.g. ["F.Cu", "B.Cu"]');
-				layers.forEach((layer) => assertCopperLayer(board, layer));
-				const copper = board.copperLayers();
-				const [top, bottom] = [...layers].sort((a, b) => copper.indexOf(a) - copper.indexOf(b)) as [string, string];
-				if (top === bottom) throw new Error("A via needs two different copper layers");
-				const problems: string[] = [];
-				const below = (what: string, value: number, limit: number | undefined, rule: string): void => {
-					if (limit !== undefined && value < limit - 1e-9) problems.push(`${what} ${round6(value)} mm is below the fab minimum ${limit} mm (${rule})`);
-				};
-				below("via drill", drill, fab.kicad.minViaDrill, `fab rule ${fabRuleFor(fab, "minViaDrill")?.id ?? "minViaDrill"}`);
-				below("via drill", drill, minDrillForThickness(fab, board.thickness()), `fab rule hole.aspect-ratio on a ${board.thickness()} mm board`);
-				below("via diameter", size, fab.kicad.minViaDiameter, `fab rule ${fabRuleFor(fab, "minViaDiameter")?.id ?? "minViaDiameter"}`);
-				below("via annular ring", (size - drill) / 2, fab.kicad.minAnnularRing, `fab rule ${fabRuleFor(fab, "minAnnularRing")?.id ?? "minAnnularRing"}`);
-				if (problems.length > 0) throw new Error(`Via refused: ${problems.join("; ")}`);
-				const outer = (layer: string): boolean => layer === "F.Cu" || layer === "B.Cu";
-				const type = outer(top) && outer(bottom) ? undefined : outer(top) || outer(bottom) ? "blind" : "buried";
-				const warnings = type === undefined ? [] : [`This is a ${type} via (${top}–${bottom}); the fab profile's standard service covers through vias only, so confirm it with the fab`];
-				const uuid = input.key === undefined ? keyed("via", input.net, fmt(at), top, bottom) : keyed("via-key", input.key);
-				board.upsert(list("via", type === undefined ? undefined : sym(type), list("at", at.x, at.y), list("size", size), list("drill", drill), list("layers", top, bottom), list("net", input.net), list("uuid", uuid)));
-				return { uuid, warnings };
-			});
+			const { result, changed } = await edit((board) => placeVia(board, classes, input));
 			return { ...boardChanged(changed, result.warnings), uuid: result.uuid };
+		},
+
+		async viaMany(inputs: ViaInput[]) {
+			assertBatch(inputs, "vias");
+			const classes = await loadNetClasses(project);
+			const { result, changed } = await edit((board) =>
+				inputs.map((input): ViaOutcome => {
+					const identity = { net: String(input?.net), at: input?.at, ...(input?.key === undefined ? {} : { key: input.key }) };
+					try {
+						const placed = placeVia(board, classes, input);
+						return { ...identity, ok: true, uuid: placed.uuid, changed: placed.changed, warnings: placed.warnings };
+					} catch (error) {
+						return { ...identity, ok: false, error: error instanceof Error ? error.message : String(error) };
+					}
+				}),
+			);
+			return { ...boardChanged(changed, result.flatMap((outcome) => (outcome.ok ? outcome.warnings : []))), vias: result };
 		},
 
 		async zone(input: ZoneInput) {

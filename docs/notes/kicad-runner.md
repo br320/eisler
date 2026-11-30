@@ -4,7 +4,9 @@ Package `@eisler/kicad-runner` (`packages/kicad-runner/`). The only package that
 implemented; all six acceptance items pass against KiCad 10.0.5 (see "Verified"). Review findings of wave 1 are
 resolved (see `docs/reviews/kicad-runner.md`, "Resolution", and "Changes after review" below). The revision-2
 follow-ups of `docs/notes/wave1-followups.md` are applied (see "Changes after plan revision 2"), and so are the
-revision-3 follow-ups of `docs/notes/wave2-followups.md` (see "Changes after plan revision 3").
+revision-3 follow-ups of `docs/notes/wave2-followups.md` (see "Changes after plan revision 3"). Harness v2
+(2026-11-30, review R12 / R14): the `kicad.silkscreen` check with a content-keyed DRC memo shared by the DRC
+checks, and `rasterize(…, { colors })` for palette PNGs (see "Changes for harness v2").
 
 ## What exists
 
@@ -64,11 +66,12 @@ const step = await kicad.boardStep(pcb, "/abs/b.step");   // { file, warnings: [
 await kicad.symbolSvg(symLibOrDir, outDir, { symbol: "R" });         // ["…/R_unit1.svg"]
 await kicad.footprintSvg(prettyDir, outDir, { footprint: "TO-92", layers: ["F.Cu", "F.SilkS"] });
 await kicad.rasterize("/abs/sch.pdf", "/abs/p1.png", { dpi: 150, page: 1 });   // also .svg
+await kicad.rasterize("/abs/b.svg", "/abs/b.png", { dpi: 846.5, colors: 256 }); // palette PNG, about a third of the bytes (ImageMagick)
 
 const manifest = await kicad.release(project, "A");   // ProjectPaths → release/A/; contracts ReleaseManifest, commit: null
                                                     //   ({ commit } is still accepted; the harness stamps it instead, see Decisions)
 
-checks;        // CheckDefinition[]: kicad.sch-loads, kicad.pcb-loads, kicad.erc, kicad.drc, kicad.drc-placement, kicad.parity, release.complete
+checks;        // CheckDefinition[]: kicad.sch-loads, kicad.pcb-loads, kicad.erc, kicad.drc, kicad.drc-placement, kicad.parity, kicad.silkscreen, release.complete
 toolPackage;   // kicad_erc, kicad_drc, render_schematic, render_board, render_board_3d, release_build
                //   e.g. render_board { layers: ["F.Cu"], out: "report/assets/top-copper.png" } — see "Render tools"
 createChecks(kicad); createToolPackage(kicad);      // same, bound to a runner you configured (app composition, tests)
@@ -101,6 +104,27 @@ runner so that everything shares one queue.
   (issue and `ViolationDetail`), with KiCad's own severity kept in `ViolationDetail.reportedSeverity` and named in
   the issue message. So `kicad.parity`, `kicad.drc`, `kicad.drc-placement`, `drc({ parity: true })` and the
   `kicad_drc` tool all fail when board and schematic differ. To accept a difference, exclude it in KiCad.
+- **Silkscreen items are errors in `kicad.silkscreen` only** (see below); in every other result they keep KiCad's
+  severity (warning in an Eisler project), so `kicad.drc` still passes with them.
+
+### `kicad.silkscreen` (harness v2, 2026-11-30)
+
+- Fails on every unexcluded `silk_overlap` (silk over silk), `silk_over_copper` (KiCad: "Silkscreen clipped by
+  solder mask", i.e. silk over a pad opening), `silk_edge_clearance`, `text_height` and `text_thickness` item
+  (`SILKSCREEN_TYPES` in `src/checks.ts`). Each is raised to `error` with `reportedSeverity` kept; the message starts
+  with the references named in KiCad's item texts (`J1: Silkscreen clipped by board edge — Segment on Edge.Cuts;
+  Segment of J1 on F.Silkscreen (KiCad severity: warning)`), board-level texts have none. Point anchors as for DRC.
+  Summary: `246 silkscreen problem(s) (silk_edge_clearance ×5, silk_over_copper ×106, silk_overlap ×135); most
+  involved: J1 ×10, L1 ×9, J2 ×8, … Move or hide reference texts (pcb_move_ref_text) …`.
+- **Reuses a DRC run.** `createChecks(runner)` keeps a small memo (4 entries) of the DRC results of `kicad.drc`,
+  `kicad.drc-placement`, `kicad.parity` and its own, keyed by the SHA-256 of board + `.kicad_pro` + `.kicad_dru`
+  content. A run that refills zones (`kicad.drc` in routing / release) saves the board, so its result is filed under
+  the content after the run; a run still in progress is found by the content before it, so the checks may also run
+  in parallel. Without a matching run it runs DRC itself (`parity: false`, unconnected items left out) into
+  `.eisler/kicad/kicad.silkscreen.json`; with one, `rawReport` points at that check's report. Content-keyed, so it
+  cannot return a result of other files; the schematic is not in the key because the silkscreen items do not
+  depend on it. A `status: "error"` DRC result is never kept, and `kicad.silkscreen` says `error` when DRC could
+  not run.
 - Check definitions write the raw report to `<project>/.eisler/kicad/<checkId>.json` and set
   `rawReport: ".eisler/kicad/<checkId>.json"`. The agent tools write `tool-erc.json` / `tool-drc.json` there.
 - Every check definition (all seven) sets `CheckResult.stageKey` from `CheckContext.stageKey`; the harness fills
@@ -203,8 +227,16 @@ measured. Copper then shows pads as solid shapes, without the hole.
   routing/release stages ask for it". This means that check can modify the board file. Refill is idempotent
   (below), and `release()` refills too, so `release.complete` stays green after `kicad.drc` in the release stage
   (tested). `kicad.drc-placement`, `kicad.parity` and the `kicad_drc` tool never refill.
-- **`kicad.drc-placement` and `kicad.parity` each run DRC themselves** (no cache between checks): ~1.2 s each, and a
-  cache keyed on file state is a way to return stale results.
+- **`kicad.drc-placement` and `kicad.parity` each run DRC themselves**: ~1.2 s each on the demo (1.4–7 s on the
+  run's 1.5 MB board). Only `kicad.silkscreen` reads a stored run, and only one keyed on the *content* of the files
+  DRC reads (harness v2: the run's placement gate would otherwise run DRC twice for one board). The earlier worry —
+  a cache keyed on file state returns stale results — does not apply to a content hash.
+- **Silkscreen is a check of its own, not a severity change.** Raising the silk rules to `error` in the project
+  file would make every edit's DRC delta and `kicad.drc` in routing fail on them too; a separate check lets the
+  integrator put it at the placement exit (review R12) and decide per stage.
+- **Palette PNGs on request** (`rasterize(…, { colors })`): measured on the run's board, a 256-colour PNG without
+  dithering is a third of the size of KiCad's antialiased full-colour plot and looks the same (compared side by
+  side at 1:1). Only `pcb_render` (kicad-pcb) asks for it; `render_board` and `render_schematic` are unchanged.
 - **BOM grouping is `IPN, Value, Footprint, ${DNP}`**, not `IPN` alone: with `IPN` alone every part without an IPN
   collapses into one line (the demo has none). For a design where every part has an IPN the result is the same.
 - **Release is built in `release/.<revision>.building/` and renamed into place** once every file and the manifest
@@ -295,6 +327,19 @@ measured. Copper then shows pads as solid shapes, without the hole.
 - Host tools: `pdftoppm`/`pdfinfo` present; `rsvg-convert` is **not** installed. ImageMagick 6 `convert` renders
   KiCad SVGs acceptably with its built-in renderer (board at 300 dpi in 0.2 s; an A4 schematic SVG in ~1.7 s).
   `rasterize` prefers `rsvg-convert` when present. `render_schematic` goes PDF → `pdftoppm` instead (better text).
+- `convert … +dither -colors 256 PNG8:out.png` writes an indexed PNG (colour type 3); on the run's board plot
+  (1407 × 1599 px) 1,034,807 → 336,056 bytes, ~0.5 s extra. 64 colours saves little more (272 kB) and starts to
+  merge layer colours. ImageMagick's own SVG renderer misses the requested pixel size by up to ~0.3 % (1596 for
+  1600 at 154.36 dpi).
+- **Silkscreen DRC items (KiCad 10.0.5)**: types `silk_overlap` ("Silkscreen clearance"), `silk_over_copper`
+  ("Silkscreen clipped by solder mask"), `silk_edge_clearance` ("Silkscreen clipped by board edge"); item texts
+  name the owner as `Reference field of TP4`, `Segment of J1 on F.Silkscreen`, `Arc of Q3 on F.Silkscreen`,
+  `PCB text 'XYZ' on F.Silkscreen` (board text, no reference). Their severity is project data: an Eisler project
+  (KiCad's default) has them as warnings, the stock `pic_programmer` demo has `silk_overlap` and
+  `silk_over_copper` as **errors** and `silk_edge_clearance` as ignored. On a copy of the run's board (routing in
+  progress) DRC reports 135 `silk_overlap`, 106 `silk_over_copper`, 5 `silk_edge_clearance`, 1 `via_dangling`
+  (all warnings) and 16 unconnected items; `kicad.drc-placement` takes 1.4–5.7 s there (the first run of a
+  session is the slow one).
 
 ### Files that differ between two releases of the same revision
 
@@ -321,6 +366,14 @@ and `manifest.json`.
   `input-changed` after editing the board.
 - By hand after the review: `boardStats` on the trackless `microwave` demo → the three minimums `null`, outline
   292.1 × 120.65 mm; an aborted `signal` still throws.
+- Harness v2 (2026-11-30): `npx vitest run packages/kicad-runner` — 12 passed (73 s). New: on a demo copy with
+  the silk rules set back to KiCad's default (warning), `kicad.silkscreen` passes (the demo's 41 warnings are
+  library lookups); after a 5 mm silkscreen text is added across the parts, `kicad.drc-placement` still passes and
+  `kicad.silkscreen` fails with only `silk_overlap` / `silk_over_copper`, all errors with `reportedSeverity:
+  "warning"`, messages starting with references, a summary naming the most involved ones — and a counting runner
+  shows it read the placement check's DRC run (`rawReport` = `.eisler/kicad/kicad.drc-placement.json`, 2 DRC runs
+  for 3 check runs). By hand on a copy of the run's board (`.tmp/scripts/silk.mjs`): placement DRC then
+  silkscreen = 1 DRC run, 246 findings in 4 ms; silkscreen alone runs its own DRC (6.8 s).
 - By hand after revision 2 (not kept as tests): `render_schematic { out: "report/assets/sch.png" }` → `sch-1.png`,
   `sch-2.png`, both in `changed`; `render_schematic { page: 2 }` → `.eisler/renders/render_schematic-<hash>.png`;
   `render_board_3d { out: ".eisler/renders/top.png" }`; `render_board_3d { out: "/etc/x.png" }` refused.
@@ -391,9 +444,24 @@ new required fields (code that *builds* one, e.g. a test fixture, must add them)
   drill (110.49, 78.867); `F.Cu` with `drillMarks: true` equals the default export apart from the `<title>` (file
   name and time).
 
+## Changes for harness v2
+
+What dependants see (all additive):
+
+- New check `kicad.silkscreen` in `checks` / `createChecks(runner)` (see "`kicad.silkscreen`"); `SILKSCREEN_TYPES`
+  is exported from `src/checks.ts` (not from the package index).
+- `createChecks(runner)` now holds a DRC memo shared by `kicad.drc`, `kicad.drc-placement`, `kicad.parity` and
+  `kicad.silkscreen` of that one array. Results of the first three are unchanged; each still runs DRC itself.
+- `rasterize(input, out, { dpi?, page?, colors? })` (`RasterizeOptions`, exported): `colors` (2–256) writes a palette
+  PNG without dithering through ImageMagick; without ImageMagick (an `rsvg-convert`-only host) the PNG stays full
+  colour. The DPI may have decimals.
+- An issue message of a raised violation reads `… (KiCad severity: warning)`; for parity it is still `… (board does
+  not match the schematic; KiCad severity: warning)`.
+
 ## Ideas (not built)
 
-- Cache `drc` results per board hash so the three DRC-based checks share one run.
+- Let `kicad.drc-placement` and `kicad.parity` read the DRC memo too (`kicad.silkscreen` does): their key would need
+  the schematic files as well, because the parity list depends on them.
 - Put a manifest copy (without the archive entry) inside the zip.
 - `render_board` region crop; the kicad-pcb spec has its own `pcb_render` for that.
 
@@ -414,5 +482,12 @@ new required fields (code that *builds* one, e.g. a test fixture, must add them)
   `librsvg2-bin` or ImageMagick; with a native KiCad 10 outside `$HOME`, pass `sandboxRoot` to `createKicadRunner`.
 - **app**: build one runner and pass it to `createChecks(runner)` / `createToolPackage(runner)`; the exported
   constants use a separate default runner (separate queue).
+- **integrator (harness v2)**: add `kicad.silkscreen` to the **placement** stage's checks (review R12: silkscreen at
+  placement), after `kicad.drc-placement` so it reads that DRC run; whether routing and release also gate on it
+  is a workflow decision (`stages.ts` lists it there after `kicad.drc`, which is the right order for the memo;
+  tracks are under mask, so routing itself rarely adds silk items — an untented via under silk does). It comes
+  from the same `createChecks(runner)` array — one array per app, or the DRC memo is not shared between the
+  checks (`compose.ts` builds one). Prompts: silkscreen is fixed with `pcb_move_ref_text` (move / hide reference
+  texts) and by moving parts.
 - **parts** (`parts.bom-match` via app): `kicad.bom(sch, out, { fields: ["Reference","Value","Footprint","IPN","MPN","Manufacturer","${DNP}"], labels: [...] })`
   — the DNP column must be written `${DNP}`; a plain `DNP` field exports empty.

@@ -97,12 +97,19 @@ export interface DrcFeedback {
 	unconnectedAfter: number;
 	/** Remaining unconnected items of the edited net, when the edit named one. */
 	unconnected?: number;
+	/** Remaining unconnected items per edited net, when the edit named several (a batch). */
+	unconnectedByNet?: Record<string, number>;
 	text: string;
 }
 
 const MAX_LISTED = 12;
 
-function describe(before: CheckResult, after: CheckResult, net: string | undefined): DrcFeedback {
+function netLine(before: CheckResult, after: CheckResult, net: string): string {
+	const open = unconnectedFor(after, net);
+	return open === 0 ? `Net "${net}" is fully connected.` : `Net "${net}" still has ${open} open connection(s) (was ${unconnectedFor(before, net)}).`;
+}
+
+function describe(before: CheckResult, after: CheckResult, nets: readonly string[] | undefined): DrcFeedback {
 	const delta = drcDelta(before, after);
 	const counts = countsByType(after);
 	const [unconnectedBefore, unconnectedAfter] = [unconnectedFor(before), unconnectedFor(after)];
@@ -112,9 +119,15 @@ function describe(before: CheckResult, after: CheckResult, net: string | undefin
 	const capped = [...cappedTypes(before, after)];
 	if (capped.length > 0) lines.push(`  KiCad reports at most ${DRC_TYPE_CAP} violations per type, so ${capped.join(", ")} cannot be compared before/after: fix those to see the rest.`);
 	const feedback: DrcFeedback = { status: after.status, ...delta, unconnectedBefore, unconnectedAfter, text: "" };
-	if (net !== undefined) {
+	const named = [...new Set(nets ?? [])];
+	if (named.length === 1) {
+		const net = named[0] as string;
 		feedback.unconnected = unconnectedFor(after, net);
-		lines.push(feedback.unconnected === 0 ? `Net "${net}" is fully connected.` : `Net "${net}" still has ${feedback.unconnected} open connection(s) (was ${unconnectedFor(before, net)}).`);
+		lines.push(netLine(before, after, net));
+	} else if (named.length > 1) {
+		feedback.unconnectedByNet = Object.fromEntries(named.map((net) => [net, unconnectedFor(after, net)]));
+		for (const net of named.slice(0, MAX_LISTED)) lines.push(netLine(before, after, net));
+		if (named.length > MAX_LISTED) lines.push(`  … ${named.length - MAX_LISTED} more nets; pcb_airwires lists what is open`);
 	}
 	if (after.status === "error" || before.status === "error") lines.splice(0, lines.length, `DRC could not run ${after.status === "error" ? "after" : "before"} this edit: ${(after.status === "error" ? after : before).summary}`);
 	feedback.text = lines.join("\n");
@@ -148,9 +161,10 @@ async function snapshot(project: ProjectPaths, deps: BoardDeps, signal?: AbortSi
  * when the previous edit's "after" still describes the files. Zones are not refilled, so copper poured before the
  * edit is checked as it was filled.
  */
-export async function withDrcFeedback<T>(project: ProjectPaths, deps: BoardDeps, options: { net?: string; signal?: AbortSignal }, edit: () => Promise<T>): Promise<{ result: T; drc: DrcFeedback }> {
+export async function withDrcFeedback<T>(project: ProjectPaths, deps: BoardDeps, options: { net?: string; nets?: readonly string[]; signal?: AbortSignal }, edit: () => Promise<T>): Promise<{ result: T; drc: DrcFeedback }> {
 	const before = await snapshot(project, deps, options.signal);
 	const result = await edit();
 	const after = await snapshot(project, deps, options.signal);
-	return { result, drc: describe(before, after, options.net) };
+	const nets = [...(options.net === undefined ? [] : [options.net]), ...(options.nets ?? [])];
+	return { result, drc: describe(before, after, nets.length > 0 ? nets : undefined) };
 }

@@ -1,11 +1,14 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { countIssues } from "@eisler/contracts";
-import type { CheckContext, CheckDefinition, CheckIssue, CheckResult, ProjectPaths, Severity } from "@eisler/contracts";
+import type { CheckContext, CheckDefinition, CheckIssue, CheckResult, JsonValue, ProjectPaths, Severity } from "@eisler/contracts";
 import { child, children, defaultNetClass, isList, numberValue, stringValue } from "@eisler/kicad-core";
 import { minDrillForThickness, projectRuleOrigins, projectRulePatch, renderDesignRules } from "@eisler/knowledge";
 import type { FabProfile } from "@eisler/knowledge";
 import { toProjectRelative } from "@eisler/store";
 import { Board } from "./board.js";
+import { ESCAPE_WAIVERS_FILE, escapeReport } from "./escape.js";
+import type { EscapeFinding, EscapeReport } from "./escape.js";
 import { pointInPolygon } from "./geom.js";
 import { overridingRuleProblems, parseCustomRules, readProjectFile, ruleCanary, rulesFile } from "./rules.js";
 import { copperNames, readStackup } from "./template.js";
@@ -244,7 +247,56 @@ async function checkFabRules(context: CheckContext, deps: BoardDeps): Promise<Ch
 	return finish(id, title, started, issues.list, context, "kicad-cli pcb drc / stats");
 }
 
-/** `pcb.outline`, `pcb.stackup`, `pcb.fab-rules`. */
+export const ESCAPE_CHECK_ID = "pcb.escape";
+const ESCAPE_TITLE = "Every pad can be routed out";
+
+/** One finding as a check issue: an error at the pad, excluded when waived. */
+export function escapeIssue(finding: EscapeFinding, boardPath: string): CheckIssue {
+	const layer = finding.layers.length === 1 ? { layer: finding.layers[0] as string } : {};
+	return {
+		code: finding.code,
+		severity: "error",
+		message: `${finding.message} [waiver key: ${finding.key}]${finding.waived ? ` Waived: ${finding.reason ?? ""}` : ""}`,
+		at: { path: boardPath, anchor: { kind: "point", x: finding.at.x, y: finding.at.y, ...layer, uuid: finding.uuid } },
+		...(finding.waived ? { excluded: true } : {}),
+	};
+}
+
+/** Everything the report says besides the findings: stale or unreadable waivers, undecided pads, notes. */
+export function escapeSideIssues(report: EscapeReport): CheckIssue[] {
+	const issues: CheckIssue[] = [];
+	const at = { path: ESCAPE_WAIVERS_FILE };
+	if (report.waiverError !== undefined) issues.push({ code: "escape-waivers-invalid", severity: "error", message: `${report.waiverError} No finding was waived.`, at });
+	for (const key of report.staleWaivers) issues.push({ code: "stale-waiver", severity: "warning", message: `The waiver "${key}" in ${ESCAPE_WAIVERS_FILE} matches no finding; remove it.`, at });
+	if (report.undecided.length > 0) issues.push({ code: "escape-undecided", severity: "info", message: `The search around ${report.undecided.join(", ")} grew too large to finish and was counted as escaping.` });
+	for (const note of report.notes) issues.push({ code: "escape-note", severity: "info", message: note });
+	return issues;
+}
+
+async function checkEscape(context: CheckContext, deps: BoardDeps): Promise<CheckResult> {
+	const started = Date.now();
+	let report: EscapeReport;
+	try {
+		report = await escapeReport(context.project, deps);
+	} catch (error) {
+		return couldNotRun(ESCAPE_CHECK_ID, ESCAPE_TITLE, started, context, error instanceof Error ? error.message : String(error));
+	}
+	const boardPath = toProjectRelative(context.project, context.project.kicadBoard);
+	const issues = [...report.findings.map((finding) => escapeIssue(finding, boardPath)), ...escapeSideIssues(report)];
+	const reportFile = join(context.project.state, "kicad", `${ESCAPE_CHECK_ID}.json`);
+	await mkdir(join(context.project.state, "kicad"), { recursive: true });
+	await writeFile(reportFile, `${JSON.stringify(report, null, 1)}\n`);
+	const result = finish(ESCAPE_CHECK_ID, ESCAPE_TITLE, started, issues, context, "eisler pad escape analysis");
+	const blocked = report.findings.filter((finding) => !finding.waived);
+	const waived = report.findings.length - blocked.length;
+	const summary =
+		blocked.length > 0
+			? `${blocked.length} pad(s) cannot be routed out: ${blocked.slice(0, 12).map((finding) => `${finding.ref}.${finding.pad}`).join(", ")}${blocked.length > 12 ? ", …" : ""}. Run pcb_escape_check with render: true to see them marked.`
+			: `all ${report.checkedPads} pads that still need a connection can be routed out${waived > 0 ? ` (${waived} waived)` : ""}`;
+	return { ...result, summary: result.status === "fail" && blocked.length === 0 ? result.summary : summary, rawReport: toProjectRelative(context.project, reportFile), data: { checkedPads: report.checkedPads, offBoard: report.offBoard, rules: report.rules } as unknown as JsonValue };
+}
+
+/** `pcb.outline`, `pcb.stackup`, `pcb.fab-rules`, `pcb.escape`. */
 export function createChecks(deps: BoardDeps): CheckDefinition[] {
 	return [
 		{ id: "pcb.outline", title: "Board outline is one closed shape", description: "Edge.Cuts forms exactly one closed outer loop with any cutouts inside it, and KiCad reports a board outline with a positive area.", run: (context) => checkOutline(context, deps) },
@@ -254,6 +306,12 @@ export function createChecks(deps: BoardDeps): CheckDefinition[] {
 			title: "Fab rules are in force",
 			description: "Project rule minimums and every net class are at or above the fab profile, the rule file starts with the fab's custom rules and no rule after them overrides a constraint unconditionally, below the fab minimum or with a lowered severity, mask values and drills fit the fab, and a probe confirms KiCad really applies both files.",
 			run: (context) => checkFabRules(context, deps),
+		},
+		{
+			id: ESCAPE_CHECK_ID,
+			title: ESCAPE_TITLE,
+			description: `Every pad that still needs a connection (its net has another pad or a zone, and no track, via or fill of the net touches it yet) on a footprint inside the outline can be routed out: a track of the net-class width, necked to the pad's narrow side and never below the board minimum, at the net-class clearance, can leave it and get max(1 mm, 2 × pad pitch, at most 2 mm) away on its layer without crossing another net's pads, tracks, vias or holes (through-hole pads block every layer), the board edge clearance or a keepout; or a minimum via fits within that reach, clear on every copper layer, and the track gets out from it on another layer. Unfilled and filled zones never block. A pad that is hemmed in on purpose is waived in ${ESCAPE_WAIVERS_FILE} with its key and a reason.`,
+			run: (context) => checkEscape(context, deps),
 		},
 	];
 }

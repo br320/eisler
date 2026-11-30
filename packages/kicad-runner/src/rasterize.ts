@@ -30,18 +30,34 @@ export async function pdfPageCount(pdf: string): Promise<number> {
 	return Number(pages);
 }
 
+export interface RasterizeOptions {
+	dpi?: number;
+	/** PDF page, 1-based. */
+	page?: number;
+	/**
+	 * Reduce the PNG to a palette of at most this many colours (no dithering). A KiCad plot has few colours, so 256
+	 * look the same and the file is about a third of the size. Needs ImageMagick; without it the PNG stays full colour.
+	 */
+	colors?: number;
+}
+
+/** ImageMagick arguments that write a palette PNG without dithering. */
+const paletteArgs = (colors: number, target: string): string[] => ["+dither", "-colors", String(Math.round(colors)), `PNG8:${target}`];
+
 /**
  * Converts one PDF page or an SVG to a PNG. PDF uses `pdftoppm`; SVG uses `rsvg-convert` when installed and
  * ImageMagick `convert` otherwise. SVGs get a white background because KiCad plots have none.
  */
-export async function rasterize(input: string, outFile: string, options: { dpi?: number; page?: number } = {}): Promise<string> {
+export async function rasterize(input: string, outFile: string, options: RasterizeOptions = {}): Promise<string> {
 	const source = resolve(input);
 	const target = resolve(outFile);
 	const dpi = options.dpi ?? 150;
 	if (!existsSync(source)) throw new Error(`rasterize: input does not exist: ${source}`);
 	if (extname(target).toLowerCase() !== ".png") throw new Error(`rasterize: output must be a .png file, got ${target}`);
+	if (options.colors !== undefined && !(options.colors >= 2 && options.colors <= 256)) throw new Error(`rasterize: colors must be between 2 and 256, got ${options.colors}`);
 	mkdirSync(dirname(target), { recursive: true });
 	rmSync(target, { force: true });
+	const convert = findProgram("magick") ?? findProgram("convert");
 
 	const kind = extname(source).toLowerCase();
 	if (kind === ".pdf") {
@@ -49,18 +65,25 @@ export async function rasterize(input: string, outFile: string, options: { dpi?:
 		if (!pdftoppm) throw new Error("pdftoppm not found; install poppler-utils");
 		const page = String(options.page ?? 1);
 		await runTool(pdftoppm, ["-png", "-r", String(dpi), "-f", page, "-l", page, "-singlefile", source, target.slice(0, -".png".length)], target);
-		return target;
+		return reducePalette(convert, target, options.colors);
 	}
 	if (kind === ".svg") {
 		const rsvg = findProgram("rsvg-convert");
 		if (rsvg) {
 			await runTool(rsvg, ["--dpi-x", String(dpi), "--dpi-y", String(dpi), "--background-color", "white", "-o", target, source], target);
-			return target;
+			return reducePalette(convert, target, options.colors);
 		}
-		const convert = findProgram("magick") ?? findProgram("convert");
 		if (!convert) throw new Error("no SVG rasteriser found: install librsvg2-bin (rsvg-convert) or ImageMagick");
-		await runTool(convert, ["-density", String(dpi), "-background", "white", source, "-flatten", target], target);
+		const output = options.colors === undefined ? [target] : paletteArgs(options.colors, target);
+		await runTool(convert, ["-density", String(dpi), "-background", "white", source, "-flatten", ...output], target);
 		return target;
 	}
 	throw new Error(`rasterize: unsupported input type "${kind}" (expected .pdf or .svg): ${source}`);
+}
+
+/** Rewrites a PNG in place as a palette PNG; leaves it as it is when no palette is asked for or ImageMagick is missing. */
+async function reducePalette(convert: string | undefined, target: string, colors: number | undefined): Promise<string> {
+	if (colors === undefined || convert === undefined) return target;
+	await runTool(convert, [target, ...paletteArgs(colors, target)], target);
+	return target;
 }

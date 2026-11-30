@@ -1,6 +1,9 @@
 import type { CheckResult, ProjectPaths, ReleaseManifest } from "@eisler/contracts";
 import type { Netlist } from "./netlist.js";
 import type { CommandResult } from "./process.js";
+import type { RasterizeOptions } from "./rasterize.js";
+
+export type { RasterizeOptions } from "./rasterize.js";
 
 export interface KicadRunnerOptions {
 	/** Where `bin/` lives; default: found by walking up from this package. */
@@ -97,8 +100,8 @@ export interface KicadRunner {
 	boardStep(board: string, outFile: string): Promise<{ file: string; warnings: string[] }>;
 	symbolSvg(library: string, outDir: string, options?: { symbol?: string }): Promise<string[]>;
 	footprintSvg(prettyDir: string, outDir: string, options?: { footprint?: string; layers?: string[] }): Promise<string[]>;
-	/** `.pdf` or `.svg` → `.png`. */
-	rasterize(input: string, outFile: string, options?: { dpi?: number; page?: number }): Promise<string>;
+	/** `.pdf` or `.svg` → `.png`; `colors` writes a palette PNG of at most that many colours (about a third of the size). */
+	rasterize(input: string, outFile: string, options?: RasterizeOptions): Promise<string>;
 
 	release(project: ProjectPaths, revision: string, options?: { commit?: string | null }): Promise<ReleaseManifest>;
 }

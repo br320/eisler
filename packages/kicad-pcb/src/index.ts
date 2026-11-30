@@ -8,5 +8,7 @@ export { drcDelta, withDrcFeedback, DRC_TYPE_CAP } from "./feedback.js";
 export type { DrcFeedback } from "./feedback.js";
 export { renderBoard } from "./render.js";
 export type { RenderOptions, RenderResult } from "./render.js";
+export { escapeReport, ESCAPE_WAIVERS_FILE } from "./escape.js";
+export type { EscapeFinding, EscapeOptions, EscapeReport, EscapeRules } from "./escape.js";
 export { createChecks } from "./checks.js";
 export { createToolPackage } from "./tools.js";

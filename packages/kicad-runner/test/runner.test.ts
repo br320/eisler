@@ -2,9 +2,10 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statS
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { libraryPaths, projectPaths, workspacePaths } from "@eisler/contracts";
-import type { CheckContext, CheckResult, ProjectPaths, ToolContext } from "@eisler/contracts";
+import type { CheckContext, CheckDefinition, CheckResult, ProjectPaths, ToolContext } from "@eisler/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { checkData, createChecks, createKicadRunner, createToolPackage, kicadCorpus } from "../src/index.js";
+import type { KicadRunner } from "../src/index.js";
 
 const corpus = kicadCorpus();
 const scratch = join(dirname(fileURLToPath(import.meta.url)), "..", ".tmp", "test");
@@ -141,6 +142,37 @@ describe.skipIf(!corpus)("kicad-runner against KiCad 10 and the pic_programmer d
 		expect((await impatient.loadCheck(project.kicadBoard)).status).toBe("error");
 		expect((await runCheck("kicad.sch-loads", project)).status).toBe("pass");
 		expect((await runCheck("kicad.pcb-loads", project)).status).toBe("pass");
+	});
+
+	it("fails silkscreen problems KiCad only warns about, naming the parts, on the placement DRC run", async () => {
+		const silk = demoProject("silk");
+		let drcRuns = 0;
+		const counting: KicadRunner = { ...kicad, drc: (board, options) => ((drcRuns += 1), kicad.drc(board, options)) };
+		const counted = createChecks(counting);
+		const run = (id: string): Promise<CheckResult> => (counted.find((check) => check.id === id) as CheckDefinition).run(contextFor(silk, "placement"));
+		// The demo's 41 warnings are library lookups, not silkscreen.
+		expect((await run("kicad.silkscreen")).status).toBe("pass");
+		expect(drcRuns).toBe(1);
+
+		// The demo rates silkscreen items as errors; an Eisler project keeps KiCad's default, warning.
+		const settings = JSON.parse(readFileSync(silk.kicadProject, "utf8")) as { board: { design_settings: { rule_severities: Record<string, string> } } };
+		for (const type of ["silk_overlap", "silk_over_copper"]) settings.board.design_settings.rule_severities[type] = "warning";
+		writeFileSync(silk.kicadProject, JSON.stringify(settings, null, 2));
+		// A large silkscreen text across the board lands on other silkscreen and on pads.
+		const board = readFileSync(silk.kicadBoard, "utf8");
+		const text = '\t(gr_text "SILKSCREEN OVER PARTS" (at 150 95 0) (layer "F.SilkS") (uuid "5d1e1a4e-0000-4000-8000-000000000001") (effects (font (size 5 5) (thickness 0.8))))\n';
+		writeFileSync(silk.kicadBoard, board.slice(0, board.lastIndexOf(")")) + text + ")\n");
+		const placement = await run("kicad.drc-placement");
+		expect(placement.status).toBe("pass");
+		const result = await run("kicad.silkscreen");
+		expect(drcRuns).toBe(2);
+		expect(result.rawReport).toBe(".eisler/kicad/kicad.drc-placement.json");
+		expect(result.status).toBe("fail");
+		expect(new Set(result.issues.map((issue) => issue.code))).toEqual(new Set(["silk_overlap", "silk_over_copper"]));
+		expect(result.issues.every((issue) => issue.severity === "error")).toBe(true);
+		expect(checkData(result)?.violations.every((violation) => violation.reportedSeverity === "warning")).toBe(true);
+		expect(result.issues.filter((issue) => /^[A-Z]+\d+(, [A-Z]+\d+)*: /.test(issue.message)).length).toBeGreaterThan(0);
+		expect(result.summary).toMatch(/silkscreen problem\(s\) .*most involved: [A-Z]+\d+ ×\d+/);
 	});
 
 	it("exports the netlist and board statistics as data", async () => {

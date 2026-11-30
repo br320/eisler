@@ -217,6 +217,15 @@ export interface MoveRefTextInput {
 	hide?: boolean;
 }
 
+/** One route of a batch (`routeMany`): drawn, with what it drew, or refused with the reason (nothing of it written). */
+export type RouteOutcome = { net: string; layer: string; key?: string } & (
+	| { ok: true; segments: number; uuids: string[]; lengthMm: number; changed: boolean; warnings: string[] }
+	| { ok: false; error: string }
+);
+
+/** One via of a batch (`viaMany`). */
+export type ViaOutcome = { net: string; at: Pt; key?: string } & ({ ok: true; uuid: string; changed: boolean; warnings: string[] } | { ok: false; error: string });
+
 /** Where a placed footprint ended up, reported by `place`. */
 export interface Placement {
 	ref: string;
@@ -235,7 +244,11 @@ export interface BoardEditor {
 	syncFromSchematic(input?: { parkAt?: Pt }): Promise<Changed & { added: string[]; removed: string[]; netChanges: number }>;
 	place(input: PlaceInput[]): Promise<Changed & { placements: Placement[] }>;
 	route(input: RouteInput): Promise<Changed & { segments: number; uuids: string[]; lengthMm: number }>;
+	/** Several routes in order, one load and one save; a refused route is reported and the others still drawn. */
+	routeMany(input: RouteInput[]): Promise<Changed & { routes: RouteOutcome[] }>;
 	via(input: ViaInput): Promise<Changed & { uuid: string }>;
+	/** Several vias in order, one load and one save; a refused via is reported and the others still placed. */
+	viaMany(input: ViaInput[]): Promise<Changed & { vias: ViaOutcome[] }>;
 	zone(input: ZoneInput): Promise<Changed & { uuid: string }>;
 	keepout(input: KeepoutInput): Promise<Changed & { uuid: string }>;
 	fillZones(): Promise<Changed>;

@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { projectPaths, workspacePaths } from "@eisler/contracts";
 import type { ProjectPaths } from "@eisler/contracts";
-import { writeLibTable } from "@eisler/kicad-core";
+import { parse, writeLibTable } from "@eisler/kicad-core";
 import { createKicadRunner, kicadCorpus } from "@eisler/kicad-runner";
 import type { KicadRunner } from "@eisler/kicad-runner";
 import { fabProfile } from "@eisler/knowledge";
@@ -100,5 +100,54 @@ export async function boardProject(name: string): Promise<ProjectPaths> {
 	const project = projectPaths(workspacePaths(scratch(name)), SLUG);
 	mkdirSync(path.dirname(project.root), { recursive: true });
 	cpSync(BASE, project.root, { recursive: true });
+	return project;
+}
+
+const ESCAPE_FOOTPRINTS = { qfn: ["Package_DFN_QFN", "QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm"], xt30: ["Connector_AMASS", "AMASS_XT30PW-M_1x02_P2.50mm_Horizontal"] } as const;
+
+/** Stock footprints for the escape fixture, re-saved once by KiCad so they carry uuids (test data only). */
+async function escapeLibrary(): Promise<Record<keyof typeof ESCAPE_FOOTPRINTS, string>> {
+	if (!corpus) throw new Error("KiCad corpus not available");
+	const pretty = path.join(TMP, "escape-lib", "stock.pretty");
+	if (!existsSync(pretty)) {
+		mkdirSync(pretty, { recursive: true });
+		for (const [library, name] of Object.values(ESCAPE_FOOTPRINTS)) cpSync(path.join(corpus.footprints, `${library}.pretty`, `${name}.kicad_mod`), path.join(pretty, `${name}.kicad_mod`));
+		await kicad().upgrade(pretty, { force: true });
+	}
+	const read = ([, name]: readonly [string, string]): string => readFileSync(path.join(pretty, `${name}.kicad_mod`), "utf8");
+	return { qfn: read(ESCAPE_FOOTPRINTS.qfn), xt30: read(ESCAPE_FOOTPRINTS.xt30) };
+}
+
+/**
+ * The first run's U3/J1 situation on a 40 × 40 mm four-layer board: QFN-48 U1 with the 3.5 mm round minus pad of
+ * XT30 J1 (net GND) 0.45 mm above its top pin row, centred between pins 42 and 43; QFN-48 U2 placed with room all
+ * round. Pin n of U1 and pin n of U2 share net `N<n>`; both exposed pads and J1 pad 2 are GND.
+ */
+export async function escapeProject(name: string): Promise<ProjectPaths> {
+	const { createBoardEditor } = await import("../src/index.js");
+	const { Board } = await import("../src/board.js");
+	const { assignPadNets, instantiateFootprint, linkToSchematic, setPosition, setRotation } = await import("../src/footprint.js");
+	const library = await escapeLibrary();
+	const project = emptyProject(name);
+	const editor = createBoardEditor(project, deps());
+	await editor.createBoard({ copperLayers: 4, thicknessMm: 1.6 });
+	await editor.setOutline({ shape: { kind: "rect", x: 100, y: 100, w: 40, h: 40 } });
+	await editor.setRules({ netClasses: [] });
+	const board = await Board.load(project.kicadBoard);
+	const add = (ref: string, text: string, libId: string, at: { x: number; y: number }, rotation: number, net: (pad: string) => string): void => {
+		const node = instantiateFootprint(parse(text), libId, { slug: SLUG, key: ref });
+		linkToSchematic(node, { ref, value: ref, path: `/${ref}`, sheetName: "/", fields: {}, dnp: false, excludeFromBom: false });
+		assignPadNets(node, (pad) => ({ net: net(pad) }));
+		setRotation(node, rotation);
+		setPosition(node, at);
+		board.insert(node);
+	};
+	const qfnNet = (pad: string): string => (pad === "49" ? "GND" : `N${pad}`);
+	add("U1", library.qfn, `eisler:${ESCAPE_FOOTPRINTS.qfn[1]}`, { x: 115, y: 125 }, 0, qfnNet);
+	add("U2", library.qfn, `eisler:${ESCAPE_FOOTPRINTS.qfn[1]}`, { x: 128, y: 128 }, 0, qfnNet);
+	// Turned 90°: pad 1 at the anchor, pad 2 5 mm below it. U1's top pin row ends 125 - 3.875 = 121.125; pad 2's lowest
+	// point is 0.45 mm above that.
+	add("J1", library.xt30, `eisler:${ESCAPE_FOOTPRINTS.xt30[1]}`, { x: 115, y: 121.125 - 0.45 - 1.75 - 5 }, 90, (pad) => (pad === "2" ? "GND" : pad === "1" ? "VBAT" : ""));
+	await board.save();
 	return project;
 }
