@@ -1,0 +1,767 @@
+<title>Eisler Harness Internals</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: a sticky contents rail beside one reading column; tables and figures break out to the column's full width. */
+:root {
+  --bg: #f4f6f5; --surface: #ffffff; --sunken: #eaefec; --fg: #16201c; --muted: #56655f; --line: #d3dcd7;
+  --mask: #1b6e4c; --mask-soft: #e0efe7; --copper: #a3561c; --copper-soft: #f5e7da; --no: #a3352f; --no-soft: #f7e2e0;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1513; --surface: #151e1b; --sunken: #1b2622; --fg: #e2eae6; --muted: #98a8a1; --line: #2a3732;
+  --mask: #5cc597; --mask-soft: #16302a; --copper: #e3a063; --copper-soft: #33251a; --no: #ef8a82; --no-soft: #3a1f1d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1513; --surface: #151e1b; --sunken: #1b2622; --fg: #e2eae6; --muted: #98a8a1; --line: #2a3732;
+  --mask: #5cc597; --mask-soft: #16302a; --copper: #e3a063; --copper-soft: #33251a; --no: #ef8a82; --no-soft: #3a1f1d; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15.5px; line-height: 1.6; }
+.shell { max-width: 78rem; margin: 0 auto; padding-block: 2.5rem 5rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 3rem; align-items: start; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1.5rem); font-size: .86rem; display: flex; flex-direction: column; gap: .15rem; }
+nav.toc .toc-title { font-family: var(--mono); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: .4rem; }
+nav.toc a { color: var(--muted); text-decoration: none; padding: .22rem .5rem; border-radius: 4px; border-left: 2px solid transparent; }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--fg); background: var(--sunken); border-left-color: var(--mask); outline: none; }
+main { display: flex; flex-direction: column; gap: 3.5rem; min-width: 0; }
+section { display: flex; flex-direction: column; gap: 1rem; min-width: 0; scroll-margin-top: 1.5rem; }
+.prose { max-width: 46rem; display: flex; flex-direction: column; gap: .75rem; }
+h1 { font-family: var(--display); font-weight: 600; font-size: 2.3rem; line-height: 1.1; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 1.45rem; line-height: 1.2; margin: 0; text-wrap: balance; display: flex; gap: .6rem; align-items: baseline; }
+h2 .num { font-family: var(--mono); font-size: .85rem; color: var(--mask); font-weight: 500; }
+h3 { font-family: var(--display); font-weight: 500; font-size: 1.05rem; margin: .5rem 0 0; }
+p, ul, ol { margin: 0; }
+ul, ol { padding-left: 1.2rem; display: flex; flex-direction: column; gap: .3rem; }
+code { font-family: var(--mono); font-size: .86em; background: var(--sunken); padding: .05em .32em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--mask); }
+.eyebrow { font-family: var(--mono); font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; color: var(--mask); }
+.lede { font-size: 1.08rem; max-width: 46rem; }
+.muted { color: var(--muted); }
+.src { font-family: var(--mono); font-size: .76rem; color: var(--muted); }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.facts div { padding: .85rem 1rem .85rem 0; }
+.facts b { display: block; font-family: var(--display); font-size: 1.55rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.facts span { color: var(--muted); font-size: .85rem; }
+
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem; }
+figure .scroll { overflow-x: auto; }
+figure svg { display: block; width: 100%; height: auto; color: var(--fg); }
+figure svg.w900 { min-width: 760px; } figure svg.w700 { min-width: 620px; }
+figcaption { color: var(--muted); font-size: .88rem; margin-top: .7rem; max-width: 50rem; }
+svg text { font-family: var(--body); font-size: 12px; fill: currentColor; }
+svg .t { font-weight: 600; font-size: 12.5px; }
+svg .m { font-family: var(--mono); font-size: 11px; }
+svg .s { fill: var(--muted); font-size: 11px; }
+svg .box { fill: var(--surface); stroke: currentColor; stroke-width: 1.1; }
+svg .core { fill: var(--mask-soft); stroke: var(--mask); stroke-width: 1.4; }
+svg .warm { fill: var(--copper-soft); stroke: var(--copper); stroke-width: 1.4; }
+svg .ext { fill: none; stroke: currentColor; stroke-width: 1.1; stroke-dasharray: 4 3; }
+svg .a { stroke: currentColor; stroke-width: 1.1; fill: none; }
+svg .ad { stroke: currentColor; stroke-width: 1.1; fill: none; stroke-dasharray: 3 3; }
+svg .back { stroke: var(--copper); stroke-width: 1.4; fill: none; }
+svg .backt { fill: var(--copper); font-size: 11.5px; }
+svg .grp { fill: none; stroke: var(--line); stroke-width: 1; }
+
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+th, td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--mono); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; background: var(--sunken); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.k { font-family: var(--mono); font-size: .82rem; white-space: nowrap; }
+table.wide { min-width: 46rem; }
+.callout { border-left: 3px solid var(--copper); background: var(--copper-soft); padding: .75rem 1rem; border-radius: 0 6px 6px 0; max-width: 50rem; }
+.callout b { color: var(--copper); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1.5rem 2rem; }
+.two > div { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: .3rem; }
+.chip { font-family: var(--mono); font-size: .74rem; padding: .12rem .45rem; border-radius: 3px; background: var(--sunken); border: 1px solid var(--line); }
+.chip.w { background: var(--mask-soft); border-color: transparent; color: var(--mask); }
+details { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+details > summary { cursor: pointer; padding: .65rem 1rem; font-weight: 500; list-style-position: inside; }
+details > summary:focus-visible { outline: 2px solid var(--mask); outline-offset: 2px; }
+details > .inner { padding: 0 1rem 1rem; display: flex; flex-direction: column; gap: .6rem; }
+details .tablewrap { border-radius: 4px; }
+ol.steps { counter-reset: s; list-style: none; padding: 0; gap: .55rem; }
+ol.steps > li { counter-increment: s; display: grid; grid-template-columns: 1.8rem minmax(0, 1fr); gap: .4rem; }
+ol.steps > li::before { content: counter(s); font-family: var(--mono); font-size: .78rem; color: var(--mask); background: var(--mask-soft); border-radius: 50%; width: 1.5rem; height: 1.5rem; display: grid; place-items: center; margin-top: .1rem; }
+
+@media (max-width: 860px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  nav.toc { position: static; flex-direction: row; flex-wrap: wrap; gap: .3rem; }
+  nav.toc .toc-title { width: 100%; }
+  nav.toc a { border: 1px solid var(--line); border-left-width: 1px; padding: .3rem .55rem; }
+  h1 { font-size: 1.9rem; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="shell">
+<nav class="toc" aria-label="Contents">
+  <div class="toc-title">Contents</div>
+  <a href="#glance">At a glance</a>
+  <a href="#process">1 · Process</a>
+  <a href="#tasks">2 · Durable tasks</a>
+  <a href="#stage">3 · One stage</a>
+  <a href="#stages">4 · Stage table</a>
+  <a href="#agents">5 · Agents and prompts</a>
+  <a href="#tools">6 · Tools</a>
+  <a href="#checks">7 · Checks</a>
+  <a href="#kicad">8 · KiCad tooling</a>
+  <a href="#library">9 · Library and parts</a>
+  <a href="#sim">10 · Simulation</a>
+  <a href="#storage">11 · Storage and git</a>
+  <a href="#server">12 · Server and web</a>
+  <a href="#models">13 · Models</a>
+  <a href="#deploy">14 · Deployment</a>
+  <a href="#gaps">15 · Plan vs code, gaps</a>
+</nav>
+
+<main>
+<header class="prose" id="glance">
+  <div class="eyebrow">Implementation reference · main @ c6a2639 · 29 Nov 2026</div>
+  <h1>Eisler Harness Internals</h1>
+  <p class="lede">How the harness is actually built: the pi durable tasks behind a run, what happens inside one stage, every tool and check, the KiCad file tooling, the library and verification system, storage, the server, models and deployment. Everything here was read from the code; file references point at <code>packages/&lt;pkg&gt;/src/…</code>.</p>
+</header>
+
+<div class="facts">
+  <div><b>17</b><span>packages, ≈ 48,600 source lines</span></div>
+  <div><b>5</b><span>pi durable task kinds, all version 1</span></div>
+  <div><b>10</b><span>stages, one of them the human gate</span></div>
+  <div><b>97</b><span>tools: 9 built-in, 87 domain, 1 delegate</span></div>
+  <div><b>25</b><span>deterministic checks</span></div>
+  <div><b>180</b><span>test cases in 27 files</span></div>
+</div>
+
+<!-- 1 -->
+<section id="process">
+  <h2><span class="num">01</span>Process and runtime</h2>
+  <div class="prose">
+    <p>Eisler is one Node process. <code>app/src/compose.ts</code> builds everything in a fixed order and refuses to start if anything is inconsistent; the HTTP server, the harness and every tool share that one process and one KiCad runner.</p>
+  </div>
+  <ol class="steps prose">
+    <li><span>Resolve the workspace (<code>~/eisler-data</code> by default) and refuse it if it lies outside the KiCad Flatpak sandbox (<code>$HOME</code>).</span></li>
+    <li><span>Plan the network binding before creating anything: a non-loopback address without <code>EISLER_TOKEN</code> stops start-up.</span></li>
+    <li><span>Take the workspace lock, an abstract Unix socket keyed on the workspace path. A second process gets <code>WorkspaceLockedError</code>. The lock comes before the harness because the harness resumes runs the moment it exists.</span></li>
+    <li><span>Create <b>one</b> KiCad runner, shared by tools, checks and the server.</span></li>
+    <li><span>Open parts, verification, simulation, the library service and report dependencies.</span></li>
+    <li><span>Register tool packages (kicad-runner, knowledge, kicad-lib, kicad-sch, kicad-pcb, parts, verification, sim, report) and check packages. <code>assertComposition</code> refuses duplicate tool names, duplicate check ids and any stage naming an unregistered check.</span></li>
+    <li><span>Set up models. If none are usable the server still starts but refuses design runs (HTTP 409).</span></li>
+    <li><span>Create the harness with the tool policy, limits and <code>maxParallelAgents</code>, and connect role changes so a model switch reaches live conversations.</span></li>
+    <li><span>Start the HTTP listeners. If Tailscale has no address yet, serve loopback and retry the Tailscale IP every 15 s.</span></li>
+  </ol>
+  <div class="two">
+    <div>
+      <h3>Per-project pi durable</h3>
+      <ul>
+        <li>Each project opens its own pi durable 1.7.0 harness on <code>projects/&lt;slug&gt;/.eisler/run.sqlite</code>, on first use.</li>
+        <li>Three extensions: <code>eisler-workflow</code> (built-in tools and the five tasks), <code>eisler-domain</code> (adapted domain tools and the delegate) and <code>eisler-generator</code> (the <code>onYield</code> and <code>afterTools</code> hooks, generator only).</li>
+        <li>No retry, compaction or restart settings are passed, so pi durable defaults apply: 3 retries from 2 s, restart limit 5. Only generator conversations set compaction (keep the last 40,000 tokens).</li>
+        <li>A faulted <code>eisler.run</code> task marks the run <code>failed</code>.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Start and resume</h3>
+      <ul>
+        <li>On boot every project whose <code>.eisler/run-state.json</code> says <code>running</code> is opened and its tasks continue from their checkpoints.</li>
+        <li>Projects waiting at the gate or on an escalation are opened only on first use: a sleeping task needs no process.</li>
+        <li>A model request cut off by a stop or crash is sent again from the start; the partial answer stays in the transcript, marked aborted.</li>
+        <li>On open the project also applies the current role models to its live conversations, so a model switch made while the service was down still lands.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section id="tasks">
+  <h2><span class="num">02</span>The run as pi durable tasks</h2>
+  <div class="prose">
+    <p>A run is a tree of durable tasks. Each task saves a checkpoint at every step and sleeps, holding no process, while it waits for children, a submission to settle, or a signal from you. Five kinds exist, all version 1:</p>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg class="w900" viewBox="0 0 960 470" role="img" aria-label="Task tree: eisler.run owns stage tasks or, for concept, feature tasks that own stage tasks. A stage task owns the generator conversation; the generator's onYield hook starts eisler.review-gate, which owns the critic conversations; afterTools may start eisler.budget-guard. The run sleeps on the gate and escalation signals.">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+      <rect class="warm" x="20" y="20" width="170" height="70" rx="5"/><text class="t" x="105" y="44" text-anchor="middle">You, in the web UI</text><text class="s" x="105" y="62" text-anchor="middle">gate decision</text><text class="s" x="105" y="77" text-anchor="middle">escalation answer</text>
+      <rect class="core" x="330" y="20" width="300" height="70" rx="5"/><text class="t m" x="480" y="42" text-anchor="middle">eisler.run</text><text class="s" x="480" y="60" text-anchor="middle">walks the stage queue · owned by the root conversation</text><text class="s" x="480" y="76" text-anchor="middle">phases next · features · collect · resolved · decided</text>
+      <line class="ad" x1="190" y1="55" x2="330" y2="55" marker-end="url(#ah)"/><text class="s" x="260" y="47" text-anchor="middle">signals</text>
+      <text class="s m" x="260" y="70" text-anchor="middle">eisler.gate</text><text class="s m" x="260" y="83" text-anchor="middle">eisler.escalation</text>
+
+      <rect class="box" x="150" y="150" width="260" height="62" rx="5"/><text class="t m" x="280" y="173" text-anchor="middle">eisler.feature × N</text><text class="s" x="280" y="191" text-anchor="middle">concept only · up to maxParallelAgents</text><text class="s" x="280" y="205" text-anchor="middle">waits on its stage, owns its escalation</text>
+      <rect class="box" x="560" y="150" width="260" height="62" rx="5"/><text class="t" x="690" y="173" text-anchor="middle">serial stages</text><text class="s" x="690" y="191" text-anchor="middle">intake, integration, schematic,</text><text class="s" x="690" y="205" text-anchor="middle">pcb-setup, placement, routing, …</text>
+      <line class="a" x1="400" y1="90" x2="300" y2="150" marker-end="url(#ah)"/><text class="s" x="330" y="122" text-anchor="end">waits · policy any</text>
+      <line class="a" x1="560" y1="90" x2="660" y2="150" marker-end="url(#ah)"/><text class="s" x="630" y="122">waits · allSettled</text>
+
+      <rect class="core" x="330" y="262" width="300" height="62" rx="5"/><text class="t m" x="480" y="285" text-anchor="middle">eisler.stage</text><text class="s" x="480" y="302" text-anchor="middle">start → submit brief → sleep on SubmissionSettled</text><text class="s" x="480" y="316" text-anchor="middle">→ finish: metrics, manifest, commit</text>
+      <line class="a" x1="280" y1="212" x2="400" y2="262" marker-end="url(#ah)"/>
+      <line class="a" x1="690" y1="212" x2="560" y2="262" marker-end="url(#ah)"/>
+
+      <rect class="box" x="60" y="380" width="230" height="62" rx="5"/><text class="t" x="175" y="403" text-anchor="middle">generator conversation</text><text class="s" x="175" y="420" text-anchor="middle">fresh per attempt · compaction on</text><text class="s" x="175" y="434" text-anchor="middle">write tools for this stage</text>
+      <rect class="core" x="365" y="380" width="230" height="62" rx="5"/><text class="t m" x="480" y="403" text-anchor="middle">eisler.review-gate</text><text class="s" x="480" y="420" text-anchor="middle">onYield hook · checks → critics</text><text class="s" x="480" y="434" text-anchor="middle">result: continue or stand</text>
+      <rect class="box" x="670" y="380" width="230" height="62" rx="5"/><text class="t" x="785" y="403" text-anchor="middle">critic conversations</text><text class="s" x="785" y="420" text-anchor="middle">blind, then design-review</text><text class="s" x="785" y="434" text-anchor="middle">read-only · end with submit_review</text>
+      <line class="a" x1="400" y1="324" x2="220" y2="380" marker-end="url(#ah)"/><text class="s" x="290" y="350" text-anchor="end">owns</text>
+      <line class="a" x1="290" y1="411" x2="365" y2="411" marker-end="url(#ah)"/><text class="s" x="328" y="403" text-anchor="middle">yields</text>
+      <line class="a" x1="595" y1="411" x2="670" y2="411" marker-end="url(#ah)"/><text class="s" x="632" y="403" text-anchor="middle">owns</text>
+      <rect class="ext" x="60" y="250" width="230" height="44" rx="5"/><text class="t m" x="175" y="269" text-anchor="middle">eisler.budget-guard</text><text class="s" x="175" y="284" text-anchor="middle">afterTools · only if a cost cap is set</text>
+      <line class="ad" x1="175" y1="380" x2="175" y2="294" marker-end="url(#ah)"/>
+    </svg>
+    </div>
+    <figcaption>Ownership is real in pi durable: aborting a task aborts what it owns first, and a parent is idle only when its children are. The human gate is not a task of its own; <code>eisler.run</code> sleeps on the signal key <code>gate-&lt;round&gt;</code>.</figcaption>
+  </figure>
+
+  <div class="tablewrap">
+  <table class="wide">
+    <thead><tr><th>Task</th><th>Phases and what each does</th><th>Waits on</th></tr></thead>
+    <tbody>
+      <tr><td class="k">eisler.run</td><td><b>next</b> takes the head of the queue: skips passed stages on resume, batches per-feature stages, opens the gate, or starts a stage task. <b>collect</b> reads the stage outcome and raises an escalation <code>E-nnnn</code> if it escalated. <b>resolved</b> applies retry, accept-as-is or stop. <b>decided</b> writes <code>gate/decision.json</code>, commits, and either continues or re-queues concept work. <b>features</b> is the parallel scheduler.</td><td>child stages (<code>allSettled</code>), feature slots (<code>any</code>), signals <code>gate-&lt;round&gt;</code> and the escalation id</td></tr>
+      <tr><td class="k">eisler.feature</td><td>One concept feature. <b>start</b> creates its stage task; <b>collect</b> passes, fails, or raises its own escalation and keeps its slot; <b>resolved</b> retries or accepts.</td><td>its stage task; its escalation signal</td></tr>
+      <tr><td class="k">eisler.stage</td><td><b>start</b> creates a fresh generator conversation and sets the iteration budget. <b>submit</b> builds and sends the brief. <b>settled</b> finishes, or sends "continue" up to 2 times after an unanswered run, then escalates <code>agent-failure</code>.</td><td><code>SubmissionSettled</code></td></tr>
+      <tr><td class="k">eisler.review-gate</td><td><b>checks</b> → <b>critic</b> → <b>critic-submit</b> → <b>critic-done</b> (per critic) → <b>decide</b>. Detailed in section 3.</td><td><code>SubmissionSettled</code> per critic attempt</td></tr>
+      <tr><td class="k">eisler.budget-guard</td><td>Single phase <b>stop</b>: escalates <code>budget</code> and ends the generator's run without another model request.</td><td>nothing</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="two">
+    <div>
+      <h3>State documents and signals</h3>
+      <ul>
+        <li><code>eisler.run</code> document (session scope): the run state you see, plus the hidden queue (<code>pending</code>) so stop → start resumes with the same queue and notes.</li>
+        <li><code>eisler.agent</code> document per conversation: role, model, stage, iteration and limits, status, tool and check counters, findings, delegated-by.</li>
+        <li>Signals: <code>eisler.gate</code> (approve or redirect, per-item changes, note) and <code>eisler.escalation</code> (retry, accept-as-is, stop, note).</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Parallel concept</h3>
+      <ul>
+        <li>Only <code>concept</code> is per-feature. Its queue entries expand to every feature in <code>spec/features.json</code>.</li>
+        <li>A feature starts when its <code>dependsOn</code> features have passed and a slot is free. The limit is read on every wake, so changing it in the UI applies when a slot frees.</li>
+        <li>An escalated feature keeps its slot until you answer. Other features keep running; escalations queue and are shown one at a time.</li>
+        <li>Per-feature commits include only that feature's paths and the shared logs.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Retry, redirect, accept-as-is and the round budget</h3>
+  <div class="prose">
+    <ul>
+      <li><b>Iterations never restart.</b> A new attempt starts at the stage's last iteration + 1 with <code>maxIterations = last + stage cap</code>, so every retry, redirect or revision run gets a fresh budget and old <code>checks/…/NN/</code> and <code>reviews/…/NN/</code> folders are never overwritten.</li>
+      <li><b>Retry</b> re-queues the stage with a note (escalation reason, what is still open, your note) and a fresh generator conversation.</li>
+      <li><b>Accept-as-is</b> marks the stage <code>accepted</code>, which counts as passed. <b>Stop</b> ends the run.</li>
+      <li><b>Redirect at the gate</b> re-queues concept for the features of the items you changed (all if any changed item has no feature), then concept integration and the gate, round + 1.</li>
+      <li>Each answer you give is logged as a <code>human</code> decision.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="stage">
+  <h2><span class="num">03</span>One stage, step by step</h2>
+  <figure>
+    <div class="scroll">
+    <svg class="w900" viewBox="0 0 960 300" role="img" aria-label="Review gate: generator yields; all checks run; on any failure the generator is sent back. When all pass, the stage commits, the blind critic reviews, then the design-review critic. Blocker or major findings send it back; otherwise the answer stands. At the iteration cap the stage escalates.">
+      <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+      <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--copper)"/></marker></defs>
+      <rect class="core" x="20" y="40" width="130" height="62" rx="5"/><text class="t" x="85" y="64" text-anchor="middle">Generator</text><text class="s" x="85" y="81" text-anchor="middle">works, then yields</text><text class="s" x="85" y="95" text-anchor="middle">an answer</text>
+      <rect class="box" x="200" y="40" width="140" height="62" rx="5"/><text class="t" x="270" y="64" text-anchor="middle">All checks</text><text class="s" x="270" y="81" text-anchor="middle">never fail-fast</text><text class="s m" x="270" y="95" text-anchor="middle">checks/&lt;stage&gt;/NN/</text>
+      <rect class="box" x="390" y="40" width="110" height="62" rx="5"/><text class="t" x="445" y="64" text-anchor="middle">Commit</text><text class="s" x="445" y="81" text-anchor="middle">"checks pass"</text><text class="s" x="445" y="95" text-anchor="middle">freeze package</text>
+      <rect class="box" x="550" y="40" width="130" height="62" rx="5"/><text class="t" x="615" y="64" text-anchor="middle">Blind critic</text><text class="s" x="615" y="81" text-anchor="middle">artifacts only</text><text class="s" x="615" y="95" text-anchor="middle">no reasoning</text>
+      <rect class="box" x="730" y="40" width="130" height="62" rx="5"/><text class="t" x="795" y="64" text-anchor="middle">Design review</text><text class="s" x="795" y="81" text-anchor="middle">+ package.md</text><text class="s" x="795" y="95" text-anchor="middle">+ decision log</text>
+      <rect class="core" x="880" y="40" width="70" height="62" rx="5"/><text class="t" x="915" y="68" text-anchor="middle">Stands</text><text class="s" x="915" y="85" text-anchor="middle">passed</text>
+      <line class="a" x1="150" y1="71" x2="200" y2="71" marker-end="url(#ah2)"/>
+      <line class="a" x1="340" y1="71" x2="390" y2="71" marker-end="url(#ah2)"/><text class="s" x="365" y="63" text-anchor="middle">all pass</text>
+      <line class="a" x1="500" y1="71" x2="550" y2="71" marker-end="url(#ah2)"/>
+      <line class="a" x1="680" y1="71" x2="730" y2="71" marker-end="url(#ah2)"/>
+      <line class="a" x1="860" y1="71" x2="880" y2="71" marker-end="url(#ah2)"/>
+      <polyline class="back" points="270,102 270,150 85,150 85,104" marker-end="url(#ah3)"/>
+      <text class="backt" x="178" y="168" text-anchor="middle">any check fail or error</text>
+      <polyline class="back" points="795,102 795,200 60,200 60,104" marker-end="url(#ah3)"/>
+      <text class="backt" x="430" y="218" text-anchor="middle">a blocker or major finding, or owner feedback held during review</text>
+      <rect class="warm" x="330" y="245" width="300" height="42" rx="5"/><text class="t" x="480" y="264" text-anchor="middle">Escalate to you</text><text class="s" x="480" y="279" text-anchor="middle">iteration-limit · check-error · agent-failure · budget</text>
+      <line class="ad" x1="430" y1="200" x2="430" y2="245" marker-end="url(#ah2)"/><text class="s" x="440" y="236">at the cap</text>
+    </svg>
+    </div>
+    <figcaption>A critic's own verdict word (<code>accept</code> or <code>revise</code>) decides nothing: only finding severities do. Minor findings and notes are recorded but never send work back.</figcaption>
+  </figure>
+
+  <div class="two">
+    <div>
+      <h3>The generator's first message</h3>
+      <ol>
+        <li>The stage brief from <code>knowledge/content/prompts/stages/&lt;stage&gt;.md</code>, with <code>slug</code>, <code>stageKey</code> and <code>item</code> filled (an unfilled variable throws).</li>
+        <li>"What the gate will require": the required artifacts and every check id, with the round numbers.</li>
+        <li>Guidance for this attempt (the retry or redirect note).</li>
+        <li>Blocking findings left by the previous attempt, to answer in <code>responses.json</code>.</li>
+        <li>Your gate decision (first 3,000 characters).</li>
+        <li>Open owner feedback, which is marked delivered.</li>
+        <li>The start of <code>spec/spec.md</code> (4,000 characters, not in intake).</li>
+      </ol>
+      <p class="muted">The system prompt is the role prompt (<code>roles/generator.md</code> + <code>_common.md</code>).</p>
+    </div>
+    <div>
+      <h3>The send-back message</h3>
+      <ul>
+        <li>Capped at 6,000 characters. It always opens with the stage, <code>iteration n / max</code> and the status of every check, so those survive context compaction.</li>
+        <li>Then failing checks with their first 10 errors and the path to the full result.</li>
+        <li>Then blocking findings with anchors and recommendations, and owner feedback to act on.</li>
+        <li>Ends with: fix each item, or log a <code>deviation</code> decision explaining why not.</li>
+      </ul>
+      <h3>Escalation rules</h3>
+      <ul>
+        <li><b>iteration-limit:</b> a send-back would exceed the cap.</li>
+        <li><b>check-error:</b> the same check could not run two rounds in a row.</li>
+        <li><b>agent-failure:</b> a critic produced no review after 2 attempts, or the generator ended unanswered 3 times.</li>
+        <li><b>budget:</b> stage cost reached <code>limits.stageCostUsd</code>. No default, so off unless configured.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>What each critic gets, and what it is denied</h3>
+  <div class="tablewrap">
+  <table class="wide">
+    <thead><tr><th></th><th>Blind critic</th><th>Design-review critic</th></tr></thead>
+    <tbody>
+      <tr><td>Brief</td><td>Required artifacts, check ids, spec, this round's check results, the gate decision, its own earlier blocking findings with the generator's responses</td><td>The same, plus the frozen <code>reviews/&lt;stage&gt;/NN/package.md</code> and <code>decisions/log.jsonl</code>, with "challenge the reasoning"</td></tr>
+      <tr><td>Denied</td><td><code>reviews/**</code> and <code>decisions/**</code>: no review package, no decision log, no other review</td><td><code>reviews/**/blind.json</code>, so the two reviews stay independent</td></tr>
+      <tr><td>Everyone</td><td colspan="2">Denied <code>.eisler/</code> and <code>.git/</code>, and another concept feature's files until that feature passes. Denials are checked on the real path after following symlinks.</td></tr>
+      <tr><td>Tools</td><td colspan="2"><code>read_file</code>, <code>list_files</code>, <code>view_image</code>, <code>submit_review</code>, plus every domain read tool (36). No write tools, no compaction. <code>submit_review</code> ends the conversation.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="callout"><b>Limit:</b> the denials are enforced in the three built-in file tools only. A domain read tool that opened arbitrary project files could show a blind critic the decision log.</div>
+  <div class="prose">
+    <h3>The review package and responses</h3>
+    <p>The generator writes one <code>reviews/&lt;stage&gt;/package.md</code> per stage: artifacts produced, each significant decision with alternatives and its <code>D-nnnn</code> id, each calculation by analysis id, assumptions and risks. Check <code>harness.review-package</code> fails if it is missing or cites no real decision, or if any blocking finding from the last reviewed round lacks a response in <code>responses.json</code> (<code>fixed</code>, or <code>deviation</code> citing a logged deviation decision). When checks pass, both files are frozen into that round's folder.</p>
+  </div>
+</section>
+
+<!-- 4 -->
+<section id="stages">
+  <h2><span class="num">04</span>The stage table</h2>
+  <div class="prose"><p>Source: <code>DEFAULT_STAGES</code> in <code>harness/src/stages.ts</code>; write tools from <code>app/src/policy.ts</code>. Every stage with a design-review critic also runs <code>harness.review-package</code>, and every stage runs <code>harness.feedback-resolved</code>.</p></div>
+  <div class="tablewrap">
+  <table class="wide" style="min-width:60rem">
+    <thead><tr><th>Stage</th><th>Required artifacts</th><th>Checks</th><th>Critics</th><th class="n">Rounds</th><th>Generator write tools</th></tr></thead>
+    <tbody>
+      <tr><td><b>Intake</b></td><td><code>spec/spec.md</code>, <code>assumptions.json</code>, <code>questions.json</code> (≤ 3, each with a default), <code>features.json</code></td><td>artifacts, spec-shape</td><td>blind, design</td><td class="n">3</td><td>built-ins only</td></tr>
+      <tr><td><b>Concept</b> ×feature</td><td><code>concept/&lt;f&gt;/proposal.md</code>, <code>block-diagram.mmd</code>, <code>components.json</code></td><td>artifacts, sim.analyses, parts.selection</td><td>blind, design</td><td class="n">3</td><td>library and analysis (12)</td></tr>
+      <tr><td><b>Concept integration</b></td><td><code>concept/block-diagram.mmd</code>, <code>bom.json</code>, <code>budgets.json</code>, <code>gate/package.json</code></td><td>artifacts, parts.bom, sim.analyses, harness.budgets, harness.gate-package</td><td>blind, design</td><td class="n">3</td><td>library and analysis</td></tr>
+      <tr><td><b>Gate</b></td><td><code>gate/decision.json</code>, written from your decision</td><td>none</td><td>you</td><td class="n">—</td><td>no conversation</td></tr>
+      <tr><td><b>Schematic</b></td><td><code>kicad/&lt;slug&gt;.kicad_pro</code>, <code>.kicad_sch</code>, <code>kicad/lib/lock.json</code></td><td>artifacts, sch-loads, erc, bom-match, library-sync, library.lint, verification.status, sim.analyses</td><td>blind, design</td><td class="n">4</td><td>+ <code>sch_*</code>, <code>library_sync</code></td></tr>
+      <tr><td><b>PCB setup</b></td><td><code>.kicad_pcb</code> (outline, holes, stackup), <code>.kicad_dru</code>, <code>pcb/plan.md</code></td><td>artifacts, pcb-loads, outline, stackup, fab-rules, sim.analyses</td><td>blind, design</td><td class="n">3</td><td>+ <code>pcb_*</code> except copper</td></tr>
+      <tr><td><b>Placement</b></td><td>every part placed, <code>pcb/placement.md</code></td><td>artifacts, erc, drc-placement, fab-rules, verification.status, sim.analyses</td><td>blind, design</td><td class="n">4</td><td>+ all <code>pcb_*</code></td></tr>
+      <tr><td><b>Routing</b></td><td>fully routed board, zones filled</td><td>artifacts, erc, drc, fab-rules, sim.analyses</td><td>blind, design</td><td class="n"><b>15</b></td><td>+ all <code>pcb_*</code></td></tr>
+      <tr><td><b>Release</b></td><td><code>release/*/manifest.json</code>, <code>status-report.json</code></td><td>artifacts, drc, release.complete, verification.status, usage-recorded</td><td>blind, design</td><td class="n">3</td><td>release_build, parts_record_release, status_report_write, pcb_text, pcb_dimension, pcb_fill_zones</td></tr>
+      <tr><td><b>Report</b></td><td><code>report/report.json</code>, <code>index.html</code></td><td>artifacts, report.valid</td><td>report critic</td><td class="n">3</td><td><code>report_*</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="callout"><b>Worth knowing:</b> placement is offered the copper tools (<code>pcb_route</code>, <code>pcb_via</code>, <code>pcb_zone</code>), although a code comment says copper waits until placement is reviewed; only PCB setup withholds them. Routing's 15 applies to routing stages started after the restart that deploys it.</div>
+</section>
+
+<!-- 5 -->
+<section id="agents">
+  <h2><span class="num">05</span>Agents and prompts</h2>
+  <div class="two">
+    <div>
+      <h3>Five roles</h3>
+      <ul>
+        <li><b>generator</b>: one per stage attempt; the only role with write tools (apart from the verifier's own submit).</li>
+        <li><b>blind-critic</b> and <b>design-review-critic</b>: see section 3.</li>
+        <li><b>report-critic</b>: plays the blind critic in the report stage.</li>
+        <li><b>library-verifier</b>: only ever started by the <code>library_verify</code> delegate.</li>
+      </ul>
+      <p class="muted">Model, thinking level and turn limit come per role from the Models screen or <code>eisler.config.json</code>.</p>
+    </div>
+    <div>
+      <h3>Where prompts live</h3>
+      <ul>
+        <li><code>knowledge/content/prompts/roles/</code>: one prompt per role plus <code>_common.md</code> (never ask the owner, ground every claim in a datasheet page, calculation, KB rule or project file; severities; units mm).</li>
+        <li><code>prompts/stages/</code>: one brief per stage (Goal, Contract, Working order, Read first), plus <code>_review-package.md</code> pasted wherever a brief asks for it.</li>
+        <li>671 lines of prompts in total; 3,144 lines of knowledge content overall.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="prose">
+    <h3>Knowledge that reaches agents</h3>
+    <ul>
+      <li><b>Five <code>kb_*</code> read tools</b>, offered to every role: search, read a section (24,000-character chunks), fab rules, verification checklists, house-style rules.</li>
+      <li><b>Sections:</b> ten <code>design.*</code> notes (connectors and mounting, creepage, current capacity, decoupling, naming, PCB workflow, silkscreen, switching converters, thermal vias, USB-C PD), <code>iec.conventions</code>, and generated sections for the fab profile, style rules and checklists. Each stage brief names the sections to read first.</li>
+      <li><b>House style:</b> 55 rules (symbols 14, footprints 28, models 5, naming 8) plus 10 IEC rules, all internal. The enforceable ones run in <code>library.lint</code> and inside the authoring tools.</li>
+      <li><b>Checklists</b> for symbols (10), footprints (10) and models (6), filtered by item class (power symbol, non-BOM symbol, mechanical footprint, board feature).</li>
+      <li><b>Fab profile</b> <code>advancedpcb-standard</code>: 52 rules (51 verified against stored pages). It acts through code: written into the rule files, checked by <code>pcb.fab-rules</code>, and refused below by via, text and board tools.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="tools">
+  <h2><span class="num">06</span>Tools</h2>
+  <div class="prose">
+    <p>Domain tools are written against a small contract (<code>EislerTool</code>) that knows nothing about pi durable. The harness adapts each one:</p>
+    <ul>
+      <li>Every tool is <b>replay-safe</b>: write tools must be idempotent, so a crash mid-call just runs it again.</li>
+      <li><b>Write tools run sequentially</b>, read tools in parallel. A write tool can load, modify and save a file without locking.</li>
+      <li>A thrown error becomes an error result the model sees; structured data is validated against the tool's schema.</li>
+      <li>Idempotency comes from deterministic uuids (schematic, board), caller keys (decisions, routes, text), "already current" short-cuts (analyses, status reports) and commits that skip clean paths (library).</li>
+    </ul>
+  </div>
+  <div class="tablewrap">
+  <table class="wide">
+    <thead><tr><th>Package</th><th>Write tools</th><th>Read tools</th></tr></thead>
+    <tbody>
+      <tr><td><b>harness</b> (built-in)</td><td><div class="chips"><span class="chip w">write_file</span><span class="chip w">log_decision</span><span class="chip w">resolve_feedback</span><span class="chip w">run_checks</span><span class="chip w">submit_review</span></div></td><td><div class="chips"><span class="chip">read_file</span><span class="chip">list_files</span><span class="chip">view_image</span><span class="chip">stage_status</span></div></td></tr>
+      <tr><td><b>kicad-sch</b> (19)</td><td><div class="chips"><span class="chip w">sch_create_project</span><span class="chip w">sch_add_sheet</span><span class="chip w">sch_add_symbol</span><span class="chip w">sch_move_symbol</span><span class="chip w">sch_set_fields</span><span class="chip w">sch_remove_symbol</span><span class="chip w">sch_add_power</span><span class="chip w">sch_connect</span><span class="chip w">sch_label</span><span class="chip w">sch_no_connect</span><span class="chip w">sch_remove_wire</span><span class="chip w">sch_remove_label</span><span class="chip w">sch_add_text</span><span class="chip w">sch_annotate</span><span class="chip w">sch_set_title_block</span></div></td><td><div class="chips"><span class="chip">sch_describe</span><span class="chip">sch_list_pins</span><span class="chip">sch_find_space</span><span class="chip">sch_render</span></div></td></tr>
+      <tr><td><b>kicad-pcb</b> (19)</td><td><div class="chips"><span class="chip w">pcb_create_board</span><span class="chip w">pcb_set_outline</span><span class="chip w">pcb_set_rules</span><span class="chip w">pcb_sync_from_schematic</span><span class="chip w">pcb_place</span><span class="chip w">pcb_route</span><span class="chip w">pcb_via</span><span class="chip w">pcb_zone</span><span class="chip w">pcb_keepout</span><span class="chip w">pcb_fill_zones</span><span class="chip w">pcb_remove</span><span class="chip w">pcb_text</span><span class="chip w">pcb_dimension</span><span class="chip w">pcb_move_ref_text</span></div></td><td><div class="chips"><span class="chip">pcb_describe</span><span class="chip">pcb_list_pads</span><span class="chip">pcb_airwires</span><span class="chip">pcb_measure</span><span class="chip">pcb_render</span></div></td></tr>
+      <tr><td><b>kicad-lib</b> (7)</td><td><div class="chips"><span class="chip w">sym_create</span><span class="chip w">fp_create</span><span class="chip w">model_create</span></div></td><td><div class="chips"><span class="chip">sym_inspect</span><span class="chip">fp_inspect</span><span class="chip">model_inspect</span><span class="chip">lib_list</span></div></td></tr>
+      <tr><td><b>parts</b> (14)</td><td><div class="chips"><span class="chip w">parts_create</span><span class="chip w">parts_add_source</span><span class="chip w">source_fetch</span><span class="chip w">parts_add_offer</span><span class="chip w">datasheet_add</span><span class="chip w">bom_build</span><span class="chip w">library_sync</span><span class="chip w">parts_record_release</span></div></td><td><div class="chips"><span class="chip">parts_search</span><span class="chip">parts_get</span><span class="chip">source_text</span><span class="chip">datasheet_read</span><span class="chip">datasheet_page</span><span class="chip">library_changelog</span></div></td></tr>
+      <tr><td><b>verification</b> (6 + delegate)</td><td><div class="chips"><span class="chip w">verification_submit</span><span class="chip w">status_report_write</span><span class="chip w">library_verify</span></div></td><td><div class="chips"><span class="chip">library_status</span><span class="chip">library_outstanding</span><span class="chip">verification_dossier</span><span class="chip">status_report</span></div></td></tr>
+      <tr><td><b>sim</b> (7)</td><td><div class="chips"><span class="chip w">analysis_define</span><span class="chip w">analysis_run</span><span class="chip w">thermal_estimate</span></div></td><td><div class="chips"><span class="chip">analysis_list</span><span class="chip">analysis_get</span><span class="chip">analysis_compare</span><span class="chip">analysis_rerun</span></div></td></tr>
+      <tr><td><b>kicad-runner</b> (5)</td><td><div class="chips"><span class="chip w">release_build</span></div></td><td><div class="chips"><span class="chip">kicad_erc</span><span class="chip">kicad_drc</span><span class="chip">render_schematic</span><span class="chip">render_board</span></div></td></tr>
+      <tr><td><b>knowledge</b> (5)</td><td>—</td><td><div class="chips"><span class="chip">kb_search</span><span class="chip">kb_read</span><span class="chip">kb_fab_rules</span><span class="chip">kb_checklist</span><span class="chip">kb_style_rules</span></div></td></tr>
+      <tr><td><b>report</b> (5)</td><td><div class="chips"><span class="chip w">report_skeleton</span><span class="chip w">report_upsert_slide</span><span class="chip w">report_remove_slide</span><span class="chip w">report_render</span></div></td><td><div class="chips"><span class="chip">report_get</span></div></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Who gets what</h3>
+      <ul>
+        <li>Read tools: every role, every stage.</li>
+        <li>Write tools: the generator, only in the stages listed in section 4.</li>
+        <li>Critics: 40 tools. Generator: 45 in intake, 57 in concept, 73 in schematic, 83 in PCB setup, 87 in placement and routing, 51 in release, 49 in report.</li>
+        <li>Verifier: exactly 10 (dossier, datasheet read and page, the three inspect tools, checklist, KB read, image view, submit).</li>
+        <li><code>library_verify</code> is offered to the generator in every stage; the tool policy is not consulted for delegates.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>How a delegate works</h3>
+      <ol>
+        <li><code>library_verify({kind, name})</code> creates a conversation owned by the tool call, configured as <code>library-verifier</code>. The author can pass nothing but the item name.</li>
+        <li>It submits the dossier as the only input and <b>parks</b>: the call sleeps on the submission, holding no process.</li>
+        <li>On wake it collects the record that verifier wrote and returns its verdict, failing checks and refusal reasons.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section id="checks">
+  <h2><span class="num">07</span>Checks</h2>
+  <div class="prose">
+    <p>A check returns <code>pass</code> (ran, no error), <code>fail</code> (ran, found errors) or <code>error</code> (could not run, never a pass). Warnings and info never fail. Issues KiCad itself marks excluded are counted separately. Results land in <code>checks/&lt;stage&gt;/NN/&lt;id&gt;.json</code> with KiCad's raw report frozen beside them.</p>
+  </div>
+  <div class="tablewrap">
+  <table class="wide" style="min-width:52rem">
+    <thead><tr><th>Check</th><th>What it verifies</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td class="k">harness.artifacts</td><td>Every required artifact pattern matches a non-empty file</td><td>project files</td></tr>
+      <tr><td class="k">harness.spec-shape</td><td>Assumptions (each also logged as a decision), ≤ 3 questions with defaults, features with unique ids and an acyclic <code>dependsOn</code></td><td>spec files</td></tr>
+      <tr><td class="k">harness.budgets</td><td>Budget cost equals BOM total + other, currency matches, area fits, each thermal analysis ran <code>ok</code>; over-target cost is a warning for the gate</td><td><code>concept/budgets.json</code></td></tr>
+      <tr><td class="k">harness.gate-package</td><td>Valid gate package: kinds, non-empty proposals, a budget item, every unanswered intake question present, BOM exists</td><td><code>gate/package.json</code></td></tr>
+      <tr><td class="k">harness.review-package</td><td>Package cites real decisions; every blocking finding answered</td><td>reviews, decision log</td></tr>
+      <tr><td class="k">harness.feedback-resolved</td><td>No owner feedback delivered to this stage is still open</td><td>feedback files</td></tr>
+      <tr><td class="k">kicad.sch-loads / pcb-loads</td><td>KiCad 10 opens the file; failure is <code>error</code></td><td>kicad-cli</td></tr>
+      <tr><td class="k">kicad.erc</td><td>No unexcluded ERC error</td><td>kicad-cli sch erc</td></tr>
+      <tr><td class="k">kicad.drc</td><td>DRC with schematic parity; parity entries raised to error; in routing and release it refills zones and saves the board first</td><td>kicad-cli pcb drc</td></tr>
+      <tr><td class="k">kicad.drc-placement</td><td>DRC with parity, ignoring unconnected items</td><td>kicad-cli</td></tr>
+      <tr><td class="k">kicad.parity</td><td>Parity only. Registered, used by no stage</td><td>kicad-cli</td></tr>
+      <tr><td class="k">release.complete</td><td>Every output present, unaltered, a gerber per copper layer, inputs unchanged since the build</td><td>release manifest</td></tr>
+      <tr><td class="k">library.lint</td><td>Project snapshot items against the enforceable house-style rules</td><td><code>kicad/lib/</code></td></tr>
+      <tr><td class="k">pcb.outline</td><td>One closed Edge.Cuts loop, cutouts inside, positive area</td><td>board + stats</td></tr>
+      <tr><td class="k">pcb.stackup</td><td>Copper count, symmetric laminate, thickness within 10 %, a matching fab stackup (info while the fab lists none)</td><td>board</td></tr>
+      <tr><td class="k">pcb.fab-rules</td><td>Rule files at or above the fab, complete net classes, mask, aspect ratio, measured minimums, and a canary proving KiCad loads the rules</td><td>rule files + DRC</td></tr>
+      <tr><td class="k">parts.selection</td><td>Each selected component has a record, a sound stored datasheet and a verifiable offer</td><td>parts DB, evidence</td></tr>
+      <tr><td class="k">parts.bom</td><td>Valid BOM; offers verify, ≤ 30 days old, stock covers the build (unknown stock is a warning); totals recomputed</td><td><code>concept/bom.json</code></td></tr>
+      <tr><td class="k">parts.bom-match</td><td>Every schematic part carries a real IPN; every approved BOM part is placed</td><td>schematic, BOM</td></tr>
+      <tr><td class="k">parts.library-sync</td><td>Snapshot exactly matches <code>lock.json</code> and every symbol resolves</td><td><code>kicad/lib/</code></td></tr>
+      <tr><td class="k">parts.usage-recorded</td><td>Each released BOM line has a <code>released</code> usage entry</td><td>usage history</td></tr>
+      <tr><td class="k">verification.status</td><td>Every item the stage relies on is at or above the minimum status (default datasheet-verified); an owner waiver makes it a warning; snapshot up to date; status report present at release</td><td>library status</td></tr>
+      <tr><td class="k">sim.analyses</td><td>Every analysis in scope has a latest run that is <code>ok</code> and not stale; never runs anything itself</td><td>analysis runs</td></tr>
+      <tr><td class="k">report.valid</td><td>Report validates, numbers match their sources, generated slides equal a fresh skeleton</td><td>report files</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- 8 -->
+<section id="kicad">
+  <h2><span class="num">08</span>KiCad file tooling</h2>
+  <div class="prose">
+    <p>All editing happens on Eisler's own parsed S-expression tree. KiCad runs only as <code>kicad-cli</code>, through one runner, as the oracle that loads, checks, plots and exports what the tools wrote. There is no pcbnew scripting in the edit path and no autorouter, auto-placer or path search.</p>
+  </div>
+  <div class="two">
+    <div>
+      <h3>kicad-core</h3>
+      <ul>
+        <li>Parser and serializer with a port of KiCad's own <code>Prettify</code> formatter: <code>serialize(parse(x))</code> is byte-identical for all 223 stock symbol libraries and every KiCad-saved footprint.</li>
+        <li><code>deterministicUuid(namespace, …keys)</code> (SHA-1, v5 bits) gives every edit stable uuids, which is what makes tools idempotent.</li>
+        <li><code>libraryItemHash</code>: SHA-256 over a canonical form without uuids, timestamps and the writer header. This is <b>the</b> content hash release status binds to.</li>
+        <li>Facts found: KiCad does not complete a partial net class, and <code>kicad-cli</code> accepts any <code>.kicad_pro</code>, even garbage, silently.</li>
+      </ul>
+      <h3>kicad-lib</h3>
+      <ul>
+        <li>Builders write KiCad's saved form, so KiCad's upgrade changes nothing but the generator lines and the hash survives.</li>
+        <li>Land patterns by kind (chip, gull-wing, no-lead, quad, SOT, THT header, mounting hole, custom); courtyard +0.25 mm, silk 0.11 mm outside fab.</li>
+        <li>Polarised symbol graphics place pins by name (K/A, +/−), never by order.</li>
+        <li>STEP models are deterministic AP214 text built from boxes.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>kicad-sch</h3>
+      <ul>
+        <li>Coordinates in mm, snapped to the 1.27 mm grid (snaps are reported).</li>
+        <li><code>sch_connect</code> draws an orthogonal route and <b>refuses</b> wires that cross a foreign pin, a body, a sheet or another wire's end, or that would short two net names.</li>
+        <li>Reference and value text positions are computed; the agent cannot move them.</li>
+      </ul>
+      <h3>kicad-pcb</h3>
+      <ul>
+        <li><code>pcb_route</code> turns a polyline (pad refs or points) into segments of one net on one layer; it refuses foreign pads, non-copper layers and widths below the fab.</li>
+        <li>Each edit runs DRC before and after and reports the delta: new and resolved violations, and open connections before → after.</li>
+        <li>Renders crop KiCad's own SVG plot and add a mm grid, pad numbers and airwires.</li>
+        <li>A rule canary proves KiCad loads the rule files, because a <code>.kicad_dru</code> with one unknown constraint silently loads no rules.</li>
+      </ul>
+      <h3>kicad-runner</h3>
+      <ul>
+        <li>One queue: <b>every KiCad call in the process runs one at a time</b>, 120 s timeout each.</li>
+        <li>Every path must sit under <code>$HOME</code> (the Flatpak sandbox) or the call throws before KiCad starts.</li>
+        <li>Success is proven by a non-empty output file, not the exit code. ERC positions are multiplied by 100 because KiCad 10.0.5 reports them in units of 100 mm.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section id="library">
+  <h2><span class="num">09</span>Library, parts and verification</h2>
+  <div class="prose">
+    <p>One library git repository is shared by every project: part records, symbols, footprints, models, datasheets, stored evidence, verification records, status files, usage history and a changelog. A generated SQLite index (<code>db/parts.sqlite</code>) is ignored by git and rebuilt when stale.</p>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg class="w700" viewBox="0 0 860 200" role="img" aria-label="Release status: draft to datasheet-verified by an independent verifier's passing record; to prototype-proven and production only by a person's attestation. Any edit returns the item to draft. An owner waiver lets a draft item through for one design.">
+      <defs><marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+      <marker id="ah5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--copper)"/></marker></defs>
+      <rect class="box" x="20" y="60" width="140" height="50" rx="5"/><text class="t" x="90" y="82" text-anchor="middle">draft</text><text class="s" x="90" y="98" text-anchor="middle">every new or edited item</text>
+      <rect class="core" x="240" y="60" width="160" height="50" rx="5"/><text class="t" x="320" y="82" text-anchor="middle">datasheet-verified</text><text class="s" x="320" y="98" text-anchor="middle">release minimum (default)</text>
+      <rect class="box" x="480" y="60" width="160" height="50" rx="5"/><text class="t" x="560" y="82" text-anchor="middle">prototype-proven</text><text class="s" x="560" y="98" text-anchor="middle">tested on a real board</text>
+      <rect class="box" x="720" y="60" width="120" height="50" rx="5"/><text class="t" x="780" y="82" text-anchor="middle">production</text>
+      <line class="a" x1="160" y1="85" x2="240" y2="85" marker-end="url(#ah4)"/><text class="s" x="200" y="50" text-anchor="middle">independent</text><text class="s" x="200" y="63" text-anchor="middle">verifier pass</text>
+      <line class="a" x1="400" y1="85" x2="480" y2="85" marker-end="url(#ah4)"/><text class="s" x="440" y="50" text-anchor="middle">person</text><text class="s" x="440" y="63" text-anchor="middle">attests</text>
+      <line class="a" x1="640" y1="85" x2="720" y2="85" marker-end="url(#ah4)"/><text class="s" x="680" y="50" text-anchor="middle">person</text><text class="s" x="680" y="63" text-anchor="middle">attests</text>
+      <polyline class="back" points="560,110 560,150 90,150 90,112" marker-end="url(#ah5)"/>
+      <text class="backt" x="330" y="168" text-anchor="middle">any edit changes the content hash → back to draft</text>
+      <text class="s" x="90" y="134" text-anchor="middle">owner waiver: OK for one design</text>
+    </svg>
+    </div>
+    <figcaption>The records decide; the status file only publishes the result. Only records whose content hash equals the item's current hash count, so editing an item silently drops every verification and attestation it had.</figcaption>
+  </figure>
+  <div class="two">
+    <div>
+      <h3>Part records and numbers</h3>
+      <ul>
+        <li>One JSON record per internal part number: class, generic flag, value, parameters in SI units, symbol/footprint/model names, sources with datasheets and offers, lifecycle.</li>
+        <li>Classes: RES CAP IND DIO TRN ICS CON XTL SWT PRT MEC MOD.</li>
+        <li>Generic resistors and capacitors get computed numbers, e.g. <code>RES-0603-10K0-F</code>, <code>CAP-0603-100N-K-50V-X7R</code>. Others get <code>ICS-00001</code>-style numbers and need a note saying why no existing part fits.</li>
+        <li><b>Reuse bias</b> in search: fit + 3 × status rank + usage (log of releases and projects, recency bonus); non-active parts sink.</li>
+      </ul>
+      <h3>Offers and evidence</h3>
+      <ul>
+        <li><code>source_fetch</code> stores the fetched page as evidence (URL, time, SHA-256). It is the only way to learn a price, stock level or datasheet fact.</li>
+        <li>An offer is refused unless the stored page names the MPN and contains the quoted price. Offers older than 30 days are stale.</li>
+        <li>Private and local addresses are refused, at most 5 redirects, 25 MB, 30 s.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Verification</h3>
+      <ul>
+        <li>The verifier must be independent (a different conversation from the author), cite a stored datasheet whose hash matches and a page that exists, answer every checklist item, and find no lint error.</li>
+        <li><b>Board features</b> (mounting holes, test pads: no part uses them, at most one pad number) may cite a knowledge-base rule (<code>kb:design.connectors-mounting</code>, rule N) instead of a datasheet. A <code>kb:</code> citation on an item a part uses is refused.</li>
+        <li><b>Owner waivers:</b> "Accept for this design" records a human <code>exclusion</code> decision bound to the item's content hash. The check then shows a warning instead of an error. The agent cannot create one, and editing the item ends it.</li>
+      </ul>
+      <h3>The project snapshot</h3>
+      <ul>
+        <li><code>library_sync</code> copies the items the design uses into <code>kicad/lib/</code>, registers the library tables, and writes <code>lock.json</code> with the content hash of each item and record.</li>
+        <li>Every library change is one commit plus one changelog line, authored by the changer with role and model trailers.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section id="sim">
+  <h2><span class="num">10</span>Simulation and thermal</h2>
+  <div class="two">
+    <div>
+      <ul>
+        <li>An analysis is a folder <code>analysis/&lt;id&gt;/</code> with <code>definition.json</code> (kind calculation, spice or thermal; runtime node, python, ngspice or builtin-thermal; inputs with units; files it depends on; the stage that owns it).</li>
+        <li>Runs go to <code>runs/&lt;time&gt;-&lt;inputs hash&gt;/</code>: <code>result.json</code> written last, inputs, log, a CSV and an SVG chart per series.</li>
+        <li>A run is <b>stale</b> when any input, script, helper or <code>dependsOn</code> file changed. <code>sim.analyses</code> requires every analysis in scope to be current and <code>ok</code>.</li>
+        <li>Critics can re-run an analysis into a scratch folder to confirm it reproduces; that never replaces the recorded run.</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><b>ngspice</b> runs with a generated parameter include and wrapper, its own <code>.spiceinit</code>, and fails on ngspice's silent error phrases even when it exits 0.</li>
+        <li><b>Scripts</b> run with a cleaned environment and timeouts, but are <b>not sandboxed</b>: no network isolation, no memory limit.</li>
+        <li><b>Thermal</b> is a lumped Tj = Ta + P·θ model per part, with a default 15 °C margin to Tj max. Without θ data it uses a copper-area estimate that cites no stored source.</li>
+        <li>Charts are script-free SVG, 720×420; the first four per run are rasterised for the agent to look at.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section id="storage">
+  <h2><span class="num">11</span>Storage and git</h2>
+  <div class="prose">
+    <p>Each project is its own git repository under <code>~/eisler-data/projects/&lt;slug&gt;/</code>; run state lives in the git-ignored <code>.eisler/run.sqlite</code>. All writes are atomic (temp file, fsync, rename, fsync directory). Git runs with your global configuration isolated, and nothing outside the store package runs git.</p>
+  </div>
+  <div class="tablewrap">
+  <table class="wide">
+    <thead><tr><th>When</th><th>Commit message</th><th>Author role</th></tr></thead>
+    <tbody>
+      <tr><td>Project created</td><td class="k">project: create &lt;slug&gt;</td><td>harness</td></tr>
+      <tr><td>All checks pass in a round</td><td class="k">stage(&lt;key&gt;) i&lt;N&gt;: checks pass</td><td>generator, with its model</td></tr>
+      <tr><td>Stage ends</td><td class="k">stage(&lt;key&gt;): passed | escalated</td><td>generator, with its model</td></tr>
+      <tr><td>Your gate decision</td><td class="k">gate: approved | redirected round N</td><td>human (your name)</td></tr>
+      <tr><td>Release passes</td><td class="k">release(&lt;rev&gt;): record commit</td><td>harness, plus tag <code>release-&lt;rev&gt;</code></td></tr>
+      <tr><td>Library change</td><td class="k">library(&lt;action&gt;) &lt;subject&gt;: &lt;summary&gt;</td><td>whoever changed it</td></tr>
+      <tr><td>Part usage</td><td class="k">usage: &lt;ipn&gt; &lt;event&gt; in &lt;project&gt;</td><td>harness</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Decision log</h3>
+      <p><code>decisions/log.jsonl</code>, append-only, <code>D-nnnn</code> ids, idempotent by key. Kinds: decision, assumption, exclusion, deviation, human. Written by agents (<code>log_decision</code>), by your gate and escalation answers, by model switches, and by waivers.</p>
+    </div>
+    <div>
+      <h3>Metrics and feedback</h3>
+      <p><code>metrics/stages.jsonl</code>: one line per stage attempt with rounds, check runs and failures, findings by critic and severity, tool calls and errors, tokens and cost per role and model, wall time and outcome. <code>feedback/F-nnnn.json</code> moves open → delivered → addressed or declined.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 12 -->
+<section id="server">
+  <h2><span class="num">12</span>Server and web</h2>
+  <div class="two">
+    <div>
+      <h3>Server</h3>
+      <ul>
+        <li>Hono on Node, one listener per bind address, same port.</li>
+        <li>With a token set, every <code>/api</code> call needs <code>?token=</code>, a bearer header or the <code>eisler_token</code> cookie, compared in constant time. The page shell itself is served without it.</li>
+        <li>Routes cover projects and runs, the event stream, transcripts, artifacts, files and views, gate, escalation, feedback, decisions, checks, reviews, metrics, analyses, status report, waivers, library parts and items, attestation, and the model sign-in and role settings.</li>
+        <li><b>Derived views</b>: schematics become one SVG per sheet, boards one SVG per layer and a GLB for 3D, rendered once per content hash into a cache pruned above 500 MiB. Concurrent requests share one KiCad run.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Live events</h3>
+      <ul>
+        <li>Server-sent events per project: <code>run</code>, <code>stage</code>, <code>activity</code>, <code>live</code>, <code>artifacts</code>, <code>decision</code>, <code>feedback</code>, <code>gate</code>, <code>escalation</code>, <code>metrics</code>.</li>
+        <li>On connect: a run snapshot, then replay after <code>Last-Event-ID</code> from a 500-event buffer, then live. Heartbeat every 15 s.</li>
+        <li><code>live</code> follows each conversation's streaming state: phase (thinking, writing, tool, waiting, compacting, …), the last 1,500 characters of output, open tool calls. Sent on a phase change or at most once a second; only the newest per conversation is kept.</li>
+      </ul>
+      <h3>Web app</h3>
+      <p>React 19 and Vite, no other runtime dependencies. Screens: Projects, Run, Gate, Artifacts, Checks and reviews, Decisions, Analyses, Metrics, Feedback, Report, Transcript, Library, Models. Below 1,024 px it switches to the phone layout.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 13 -->
+<section id="models">
+  <h2><span class="num">13</span>Models</h2>
+  <div class="two">
+    <div>
+      <h3>Sign-in and roles</h3>
+      <ul>
+        <li>pi-ai runs the Claude subscription OAuth. Eisler shows the link and waits for the code you paste (10-minute sessions).</li>
+        <li>Credentials live in <code>~/.config/eisler/credentials.json</code> (mode 600, outside the workspace), with a cross-process lock; refresh is pi-ai's.</li>
+        <li>Role models come from, in order: the config or Models screen, then the subscription default (the catalog's top model line, thinking high), then nothing, in which case runs are refused.</li>
+        <li>Saving any role on the Models screen pins all five in the config.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Switching mid-run</h3>
+      <ol>
+        <li>A role change reconfigures every active conversation of that role in one commit, effective from its next request, and logs a human decision.</li>
+        <li>Requests held for a usage limit on a model no role uses any more are released with a retryable error, so pi durable re-prepares them on the new model.</li>
+        <li>Requests pinned to an old model, such as a compaction in progress, are retargeted.</li>
+        <li>pi-ai drops the old model's thinking blocks from history.</li>
+      </ol>
+      <h3>Usage limits</h3>
+      <p>A 429 or limit message before any output is held and re-sent at the reset time the provider gives, or on a 30 s → 10 min backoff, for up to 6 hours. The wait is in memory: a restart simply sends again.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 14 -->
+<section id="deploy">
+  <h2><span class="num">14</span>Deployment</h2>
+  <div class="two">
+    <div>
+      <ul>
+        <li>A <b>user</b> systemd unit (<code>~/.config/systemd/user/eisler.service</code>) runs <code>eisler serve</code> from the repository, with the env file <code>~/.config/eisler/eisler.env</code> (token, workspace).</li>
+        <li>Restart on failure (5 s, at most 5 in 5 min); SIGTERM to the server only, 90 s to finish its commit; memory capped at 60 / 80 % of RAM.</li>
+        <li>Flatpak KiCad runs outside the unit's control group, so <code>kill-stray-kicad.sh</code> cleans it up after every stop.</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><code>eislerctl</code>: start, stop, restart, status, logs, url (prints links with the token), doctor, update (pull, rebuild, restart only if the build changed), uninstall.</li>
+        <li>Bind list: <code>127.0.0.1</code> plus <code>"tailscale"</code>, resolved with <code>tailscale ip -4</code>. Any non-loopback bind without a token refuses to start. No TLS: the token is the only access control.</li>
+        <li><code>check-host.sh</code> proves KiCad (ERC, DRC with parity, STEP, render, peak memory), ngspice, the listen addresses and the token gate.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 15 -->
+<section id="gaps">
+  <h2><span class="num">15</span>Where the code differs from the plan, and known gaps</h2>
+  <div class="tablewrap">
+  <table class="wide">
+    <thead><tr><th>Plan said</th><th>Code does</th></tr></thead>
+    <tbody>
+      <tr><td>Required artifacts are checked before checks</td><td>They are a check, <code>harness.artifacts</code>, run with the others</td></tr>
+      <tr><td>Critics' verdict decides the round</td><td>Only blocker and major findings (and held owner feedback) send work back</td></tr>
+      <tr><td>Routing gets 6 rounds</td><td>15, since 29 Nov</td></tr>
+      <tr><td>Copper waits until placement is reviewed</td><td>Placement is offered the copper tools; only PCB setup withholds them</td></tr>
+      <tr><td>Budget guard on cost or turns</td><td>Cost only, and off unless <code>limits.stageCostUsd</code> is set</td></tr>
+      <tr><td>Tool policy covers every tool</td><td><code>library_verify</code> bypasses it and is offered in every stage</td></tr>
+      <tr><td>Placement runs <code>kicad.parity</code></td><td>It runs <code>kicad.drc-placement</code>, which includes parity; <code>kicad.parity</code> is unused</td></tr>
+      <tr><td>Retry and restart policy set per harness</td><td>pi durable defaults (3 retries, restart limit 5)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <details>
+    <summary>Known gaps that matter for real runs (16)</summary>
+    <div class="inner">
+      <ol>
+        <li><b>Review-round limits are hard-coded</b> per stage; the owner wants them configurable.</li>
+        <li><b>One schematic sheet per concept feature</b> is forced by the brief, even for mechanics-only features.</li>
+        <li><b>No schematic layout standard or checklist</b>, and the tools cannot move reference/value text or re-route dragged wires.</li>
+        <li><b>No distributor API</b>; offers depend on fetched pages that distributors may refuse.</li>
+        <li><b>Delegates bypass the tool policy.</b></li>
+        <li><b>Gate and steer races:</b> feedback posted while waiting at the gate is shown but is not part of the decision.</li>
+        <li><b>Stop and restart edges:</b> stopping during an escalation drops it; resume does not re-validate passed stages.</li>
+        <li><b>Parallel concept:</b> an escalated feature holds its slot; two features making same-named library items, last write wins.</li>
+        <li><b>Model limits are not attributed per project:</b> the wait banner shows on every project.</li>
+        <li><b>Fab stackup is a placeholder</b> until AdvancedPCB's constructions are recorded.</li>
+        <li><b>Symbol and footprint views</b> take whole-item comments only.</li>
+        <li><b>Critic isolation</b> holds only in the built-in file tools.</li>
+        <li><b>Verifier judgement is unproven</b> beyond the scripted demo; a cited page is proven to exist, not to contain the fact.</li>
+        <li><b>Analyses run unsandboxed</b>; the thermal model has no mutual heating or airflow.</li>
+        <li><b>Deployment tested on this desktop only:</b> no Raspberry Pi, reboot or second-device test; no TLS.</li>
+        <li><b>The report's number check</b> covers sourced value blocks only, and its library slide does not list waivers yet.</li>
+      </ol>
+      <p class="muted">Full list with reasons: <code>docs/notes/integrator-open.md</code> and <code>docs/notes/run-observations.md</code>.</p>
+    </div>
+  </details>
+</section>
+</main>
+</div>
