@@ -257,8 +257,12 @@ argue for three changes:
   - draft library items.
 
   Escalate after two flat rounds, whatever the count.
-- **Cap review rounds low** (2–3) and escalate a finding that recurs unchanged across two rounds, with a
-  "change method" instruction rather than another round.
+- **Stop review rounds on recurrence, not on a count.**
+  - A blocking finding restated in a second round gets a "change method" instruction.
+  - Restated in a third round, it escalates.
+  - A per-stage round cap remains only as a cost backstop.
+
+  The exact rules and a backtest on this run are in `context-and-progress-rules.md`.
 
 The observed rounds needed are a starting point for defaults:
 
@@ -606,8 +610,9 @@ workflow change, collected here for the post-run decision.
 
 ### R1. Bound the generator's context (fix)
 
-Expected effect: about half the input-side tokens (section 2.2) and better attention late in long stages. Three
-layers, cheapest first:
+Expected effect: about half the input-side tokens (section 2.2) and better attention late in long stages.
+`context-and-progress-rules.md` Part A defines what must survive a compaction, where each fact lives, and how to
+measure that results are not hurt. Three layers, cheapest first:
 
 1. **Compaction threshold from config.** The harness already passes `limits.compactionModelOverrides` to pi durable,
    but `packages/app/src/config.ts` does not read it from `eisler.config.json`. Expose it, then set for each 1M-window
@@ -634,7 +639,8 @@ the files, decision log and checks are on disk.
 
 ### R2. Count checkpoint rounds and review rounds separately; stop when progress stops (fix)
 
-This is the owner's note 2, with the control changed.
+This is the owner's note 2, with the control changed. The exact measures, thresholds, response ladder and a backtest
+on this run are in `context-and-progress-rules.md` Part B.
 
 - **Checkpoint rounds** (checks fail, no critic) do not use up review rounds. They continue while a progress figure
   falls:
@@ -642,10 +648,16 @@ This is the owner's note 2, with the control changed.
   - lint errors;
   - draft library items.
 
-  Two flat rounds escalate with the reason "stalled", and the escalation names the best committed iteration.
-- **Review rounds** get a per-stage cap in `eisler.config.json`, default 3.
-- **A blocking finding restated unchanged in two consecutive rounds** sends a continue message that requires a
-  change of method: simulate, change the circuit, or log a deviation for the owner. A third time escalates.
+  Defects carry keys, so "nothing touched" and "fixing one broke another" can be told apart. Two flat rounds are a
+  stall. The response ladder:
+
+  1. Critics review the failing state, and the generator's context is reset.
+  2. If that brings no progress, escalate, naming the best committed iteration.
+- **Review rounds:**
+  - A blocking finding restated in a second round sends a continue message that requires a change of method:
+    simulate, change the circuit, or log a deviation for the owner.
+  - A third time escalates.
+  - A per-stage round cap in `eisler.config.json` (default 6) is only a cost backstop.
 
 The R-PD-05 loop (section 2.3) and routing (section 2.6) are the cases this fixes.
 
