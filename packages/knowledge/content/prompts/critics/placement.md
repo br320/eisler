@@ -28,3 +28,6 @@ for fit) and measure what matters (`pcb_measure`, `pcb_escape_check`).
 - **PL-11 Plan.** Departures from `pcb/plan.md` are recorded in `pcb/placement.md` and the plan is updated
   (design review: each with its decision).
 - **PL-12 Requirements.** The requirement rows this stage closes are met, with evidence.
+- **PL-13 Schematic changes.** Every change this stage made to the schematic (a pin or gate swap for a better
+  fan-out, an added test point) is logged as a decision, keeps ERC clean and is right against the part's datasheet.
+  Anything larger went back to the schematic stage with `request_upstream_change`.

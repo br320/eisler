@@ -24,3 +24,7 @@ with the layers that matter (`pcb_render` with `region` and `layers`) and measur
   requirements.
 - **RT-11 Exclusions.** Every DRC exclusion is justified by a logged decision. (design review)
 - **RT-12 Requirements.** The requirement rows this stage closes are met, with evidence.
+- **RT-13 Schematic changes.** Every change this stage made to the schematic (a pin or gate swap, an added test
+  point, a DNP part) is logged as a decision, keeps ERC clean and is right against the part's datasheet (an MCU pin
+  moved to a pin that can do the same function; a firmware pin map noted). Anything larger went back to the
+  schematic stage with `request_upstream_change`.

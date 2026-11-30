@@ -79,6 +79,8 @@ export async function doctor(config: EislerConfig, options: DoctorOptions = {}):
 	);
 	checks.push(await program("ngspice", "ngspice", ["--version"], "ngspice is not installed (simulations cannot run): install the ngspice package"));
 	checks.push(await program("poppler", "pdftotext", ["-v"], "pdftotext / pdftoppm are not installed (datasheets cannot be read): install poppler-utils"));
+	// datasheet_page renders greyscale pages with pdftocairo (pdftoppm -gray still writes RGB PNGs).
+	checks.push(await program("poppler cairo", "pdftocairo", ["-v"], "pdftocairo is not installed (datasheet page images cannot be made): install poppler-utils"));
 	const rsvg = await probe("rsvg-convert", ["--version"]);
 	const convert = rsvg.state === "ok" ? undefined : await probe("convert", ["-version"]);
 	checks.push(
