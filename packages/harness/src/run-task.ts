@@ -337,7 +337,7 @@ export function createRunTask(project: ProjectContext, StageTask: ReturnType<typ
 				if (!retry && current.stage === "release") await stampRelease();
 				await runtime.commit(async (tx) => {
 					const run = await runDoc(tx, project);
-					const again: QueuedStage = { ...current, force: true, note: retryNote(run.escalation, resolution.note) };
+					const again: QueuedStage = { ...current, force: true, note: retryNote(run.escalation, resolution.note, findStage(run, key)?.reviewDespiteChecks !== undefined) };
 					delete run.escalation;
 					run.status = "running";
 					const stage = findStage(run, key);

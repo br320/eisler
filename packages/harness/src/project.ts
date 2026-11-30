@@ -31,6 +31,7 @@ import type {
 	LibraryWaiverTarget,
 	NewFeedback,
 	ProjectPaths,
+	ReviewDespiteChecksChange,
 	RunEvent,
 	RunState,
 	StageId,
@@ -46,12 +47,13 @@ import { createHarnessChecks } from "./checks.js";
 import { toDelegateTool } from "./delegates.js";
 import { EislerAgentDoc, EscalationSignal, GateSignal, RunDoc } from "./docs.js";
 import type { EscalationDocState, RunDocState } from "./docs.js";
+import { humanDecision } from "./escalations.js";
 import { createGateTasks, stageCostUsd } from "./gate-task.js";
 import { LiveTracker } from "./live.js";
 import { createFeedback, describeFeedback, logDecision, updateFeedback } from "./project-files.js";
 import { createRunTask } from "./run-task.js";
 import type { QueuedStage, RunTaskInput } from "./run-task.js";
-import { HARNESS_IDENTITY, agentDoc, identityOf, isoTime, runDoc } from "./runtime.js";
+import { HARNESS_IDENTITY, agentDoc, findStage, identityOf, isoTime, runDoc } from "./runtime.js";
 import type { ProjectContext } from "./runtime.js";
 import { createStageTask } from "./stage-task.js";
 import { createFeatureTask } from "./feature-task.js";
@@ -634,11 +636,62 @@ export class ProjectRuntime {
 		const { runTaskId, escalation } = this.#latest;
 		if (runTaskId === undefined) return { accepted: false, reason: "not_found" };
 		if (escalation !== undefined && escalation.id !== resolution.escalationId) return { accepted: false, reason: "not_found" };
+		if (resolution.reviewDespiteChecks === true && resolution.action === "retry") {
+			const raised = [escalation, ...(this.#latest.escalationQueue ?? [])].find((entry) => entry?.id === resolution.escalationId);
+			if (raised === undefined) return { accepted: false, reason: "not_found" };
+			const note = resolution.note?.trim();
+			await this.setReviewDespiteChecks({
+				stageKey: raised.stageKey,
+				enabled: true,
+				reason: note === undefined || note === "" ? `Retry of escalation ${raised.id}: let the critics review despite failing checks.` : note,
+				...(resolution.decidedBy === undefined ? {} : { decidedBy: resolution.decidedBy }),
+			});
+		}
 		const value = { escalationId: resolution.escalationId, action: resolution.action, ...(resolution.note === undefined ? {} : { note: resolution.note }) };
 		// A per-feature stage's escalation is resolved by its own slot task; the others by the run task.
 		const target = escalation?.taskId ?? runTaskId;
 		const result = await this.#harness.signal(target as TaskId, EscalationSignal, resolution.escalationId, value, ctx);
 		return result === "delivered" ? { accepted: true } : { accepted: false, reason: result };
+	}
+
+	/**
+	 * Turns a stage's "review even when checks fail" override on or off and logs the change as a human decision.
+	 * Only a person reaches this (through the server); no agent tool writes the field. Idempotent: asking for the
+	 * state the stage is already in changes and logs nothing.
+	 */
+	async setReviewDespiteChecks(change: ReviewDespiteChecksChange): Promise<StageState> {
+		const { stageKey, enabled } = change;
+		const reason = change.reason?.trim() ?? "";
+		if (enabled && reason === "") throw new Error(`turning on "review even when checks fail" for stage ${stageKey} needs a written reason`);
+		const decidedBy = change.decidedBy?.trim() || undefined;
+		const at = this.#context.iso();
+		const outcome = await this.#harness.commit(async (tx) => {
+			const run = await runDoc(tx, this.#context);
+			const stage = findStage(run, stageKey);
+			if (stage === undefined) return "no-stage" as const;
+			if (enabled === (stage.reviewDespiteChecks !== undefined)) return "unchanged" as const;
+			if (enabled) stage.reviewDespiteChecks = { reason, since: at, ...(decidedBy === undefined ? {} : { decidedBy }) };
+			else delete stage.reviewDespiteChecks;
+			return "changed" as const;
+		}, ctx);
+		if (outcome === "no-stage") throw new Error(`stage ${stageKey} has not started in this run; the override can be set on a stage the run has reached`);
+		if (outcome === "changed") {
+			await humanDecision(
+				this.#context,
+				`review-despite-checks:${stageKey}:${enabled ? "on" : "off"}:${at}`,
+				stageKey,
+				enabled ? `Owner lets the critics review ${stageKey} despite failing checks` : `Owner turns off critic review despite failing checks for ${stageKey}`,
+				enabled
+					? `The critics review stage ${stageKey} even while deterministic checks fail (status fail; a check that cannot run still stops the round). The stage still passes only once every check passes. Holds for this attempt and every retry until turned off.`
+					: `Stage ${stageKey} goes back to the critics only when every check passes.`,
+				reason === "" ? "No reason given." : reason,
+				decidedBy,
+			);
+		}
+		const state = await this.#snapshot();
+		const stage = state.stages.find((entry) => entry.key === stageKey);
+		if (stage === undefined) throw new Error(`stage ${stageKey} vanished from the run state`);
+		return stage;
 	}
 
 	// ---- feedback --------------------------------------------------------------------------------------------

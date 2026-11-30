@@ -68,6 +68,7 @@ export interface RoleChange {
 
 export interface EislerHarness extends RunController {
 	waiveLibraryItem: NonNullable<RunController["waiveLibraryItem"]>;
+	setReviewDespiteChecks: NonNullable<RunController["setReviewDespiteChecks"]>;
 	/**
 	 * Call after `options.roles` was changed in place. Every live conversation of every active run is moved to its
 	 * role's current model from its next request, and each change is logged as a human decision in those runs.

@@ -11,6 +11,7 @@ import type {
 	SetMaxParallelAgentsRequest,
 	SetModelRolesRequest,
 	ResolveEscalationRequest,
+	SetReviewDespiteChecksRequest,
 	StageId,
 	StartRunRequest,
 	WaiveItemRequest,
@@ -107,7 +108,26 @@ export function escalationResolution(body: unknown): ResolveEscalationRequest {
 		escalationId: text(fields, "escalationId", "body"),
 		action: oneOf(fields, "action", ["retry", "accept-as-is", "stop"] as const, "body"),
 		note: optionalText(fields, "note", "body"),
+		reviewDespiteChecks: optionalBoolean(fields, "reviewDespiteChecks", "body"),
+		decidedBy: optionalText(fields, "decidedBy", "body"),
 	});
+}
+
+function optionalBoolean(fields: Fields, key: string, what: string): boolean | undefined {
+	const value = fields[key];
+	if (value === undefined || value === null) return undefined;
+	if (typeof value !== "boolean") throw badRequest(`${what}.${key} must be true or false`);
+	return value;
+}
+
+export function reviewDespiteChecksRequest(body: unknown): SetReviewDespiteChecksRequest {
+	const fields = object(body, "body");
+	const enabled = optionalBoolean(fields, "enabled", "body");
+	if (enabled === undefined) throw badRequest("body.enabled must be true or false");
+	const reason = optionalText(fields, "reason", "body")?.trim();
+	if (enabled && (reason === undefined || reason === "")) throw badRequest("body.reason is required to turn the override on");
+	if (reason !== undefined && reason.length > 2000) throw badRequest("body.reason must be at most 2000 characters");
+	return compact({ stageKey: text(fields, "stageKey", "body"), enabled, reason: reason === "" ? undefined : reason, decidedBy: optionalText(fields, "decidedBy", "body") });
 }
 
 const ANCHOR_KINDS = ["artifact", "point", "region", "ref", "net", "uuid", "page", "text", "slide"] as const;

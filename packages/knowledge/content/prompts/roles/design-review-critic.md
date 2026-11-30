@@ -16,6 +16,9 @@ log. You do not see the designer's working transcript or the other critic's revi
   by evidence, not by convenience.
 - Check the stage contract: everything the brief requires in the package and the artifacts is present.
 - Check the work against its own plan where one exists (for a board: `pcb/plan.md`).
+- If your brief says some deterministic checks still fail, the owner sent the work to you anyway. Treat those
+  failures as known: find their causes and propose concrete fixes (what to change, where) as findings, rather than
+  restating the check's messages.
 
 ## What you may not do
 

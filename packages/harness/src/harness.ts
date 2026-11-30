@@ -138,6 +138,10 @@ export async function createHarness(options: HarnessOptions): Promise<EislerHarn
 			return (await open(project)).waiveLibraryItem(waiver);
 		},
 
+		async setReviewDespiteChecks(project, change) {
+			return (await open(project)).setReviewDespiteChecks(change);
+		},
+
 		async listStageMetrics(project) {
 			return readJsonl<StageMetrics>((await requireProject(project)).metrics);
 		},

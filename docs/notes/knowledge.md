@@ -438,3 +438,8 @@ cannot be chosen before another's; no unknown ids, no cycles).
   feature → KB rule; datasheet silent → stop `library_verify`, write the owner's decision in the review package);
   generator and library-verifier role prompts say the same. A brief already sent to a running conversation is not
   changed; the `verification.status` remedy text carries the same guidance every iteration.
+
+## Critics told that checks fail (added 2026-11-29)
+`blind-critic.md`, `design-review-critic.md` and `report-critic.md` each have one bullet: when the brief lists failing
+checks (owner's "review even when checks fail" override), treat them as known, find causes, propose concrete fixes.
+The blind critic's "checks already passed" line now holds only when no failing checks are listed.

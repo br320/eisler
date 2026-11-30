@@ -276,3 +276,10 @@ Body `WaiveItemRequest` `{ kind, name, reason, contentHash?, decidedBy? }` → 2
 library's current content hash (`library.getItem`); a `contentHash` that differs from it is 409 (the owner looked
 at other content). 404 for an unknown item, 400 for a missing reason. Calls `controller.waiveLibraryItem`; a
 controller without it is 409. `curl -X POST …/waivers -d '{"kind":"footprint","name":"XT30…","reason":"…"}'`.
+
+## `POST /api/projects/:project/review-despite-checks` (added 2026-11-29)
+Body `{ stageKey, enabled, reason?, decidedBy? }` (`SetReviewDespiteChecksRequest`) → the stage's `StageState`.
+`reason` is required (400) to turn it on, at most 2000 characters. 409 when the harness has no
+`setReviewDespiteChecks` or the stage has not started in this run. `POST /escalation` also takes optional
+`reviewDespiteChecks: boolean` and `decidedBy`: with `action: "retry"` the override is turned on before the retry.
+The only way to set the override; behaviour lives in the harness (see harness notes).

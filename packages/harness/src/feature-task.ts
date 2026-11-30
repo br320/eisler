@@ -91,7 +91,7 @@ export function createFeatureTask(project: ProjectContext, StageTask: ReturnType
 				await runtime.commit(async (tx) => {
 					const run = await runDoc(tx, project);
 					const escalation = takeEscalation(run, escalationId);
-					if (retry) return { status: "running", checkpoint: { phase: "start", note: retryNote(escalation, resolution.note) } };
+					if (retry) return { status: "running", checkpoint: { phase: "start", note: retryNote(escalation, resolution.note, findStage(run, key)?.reviewDespiteChecks !== undefined) } };
 					const stage = findStage(run, key);
 					if (stage !== undefined) stage.status = "accepted";
 					return { status: "terminal", outcome: { status: "completed", result: { outcome: "accepted" } } };

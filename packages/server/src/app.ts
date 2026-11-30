@@ -26,6 +26,7 @@ import type {
 	ProjectResponse,
 	ProjectSummary,
 	RunState,
+	StageState,
 	StagesResponse,
 	TranscriptResponse,
 	ViewResponse,
@@ -359,6 +360,18 @@ export function createApp(options: ServerOptions, version: string): EislerApp {
 	app.post("/api/projects/:project/escalation", async (c) => {
 		const { paths } = await project(c);
 		return accepted(c, await controller.resolveEscalation(paths.slug, validate.escalationResolution(await body(c))), "escalation resolution");
+	});
+
+	// The owner lets the critics review a stage although its deterministic checks fail (or turns that off).
+	app.post("/api/projects/:project/review-despite-checks", async (c) => {
+		const { paths } = await project(c);
+		const request = validate.reviewDespiteChecksRequest(await body(c));
+		if (controller.setReviewDespiteChecks === undefined) throw conflict("This server's harness has no review-despite-checks override");
+		try {
+			return json(c, (await controller.setReviewDespiteChecks(paths.slug, request)) satisfies StageState);
+		} catch (error) {
+			throw conflict(publicMessage(error));
+		}
 	});
 
 	app.get("/api/projects/:project/feedback", async (c) => {

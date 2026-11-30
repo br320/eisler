@@ -22,6 +22,11 @@ export interface CriticBriefInput {
 	readonly gateDecision?: GateDecision;
 	/** This critic's own blocking findings from earlier iterations. */
 	readonly history: readonly PriorFinding[];
+	/**
+	 * Checks of this iteration that fail: non-empty only when the owner's "review even when checks fail" override
+	 * sent the round to the critics anyway.
+	 */
+	readonly failingChecks?: readonly CheckResult[];
 }
 
 export interface CriticBrief {
@@ -41,6 +46,33 @@ function requirementLines(slug: string, requirement: StageRequirement, item: str
 		"Required artifacts:",
 		...requirement.artifacts.map((a) => `- ${expandPattern(a.pattern, slug, item)} — ${a.description}`),
 		`Deterministic checks: ${stageCheckIds(requirement).join(", ")}`,
+	];
+}
+
+/** Each failing check with its summary, result file and first error issues. */
+function failingCheckLines(checks: readonly CheckResult[], checkDir: string): string[] {
+	const lines: string[] = [];
+	for (const check of checks) {
+		lines.push(`- ${check.checkId} (${check.status}): ${clip(check.summary, 300)} — full result: ${checkDir}${check.checkId}.json`);
+		const issues = check.issues.filter((i) => i.severity === "error" && i.excluded !== true);
+		for (const issue of issues.slice(0, 10)) {
+			lines.push(`  - ${issue.code}: ${clip(issue.message, 300)}${issue.at === undefined ? "" : anchorText([issue.at])}`);
+		}
+		if (issues.length > 10) lines.push(`  - … ${issues.length - 10} more in the result file`);
+	}
+	return lines;
+}
+
+/** Tells a critic which checks still fail and that it is to diagnose them, not restate them. */
+function knownFailureLines(checks: readonly CheckResult[], checkDir: string): string[] {
+	if (checks.length === 0) return [];
+	return [
+		"",
+		"## Deterministic checks that still fail",
+		"The owner asked for your review although these checks fail. The stage cannot pass until they do. Treat them as known problems:",
+		"find their causes in the design and propose concrete fixes as findings (what to change, where, and why it clears the check).",
+		"Do not merely restate a check's messages; the generator already has them.",
+		...failingCheckLines(checks, checkDir),
 	];
 }
 
@@ -69,6 +101,7 @@ function historyLines(history: readonly PriorFinding[]): string[] {
 function commonBrief(kind: CriticKind, input: CriticBriefInput): { lines: string[]; inputs: string[] } {
 	const { slug, requirement, stageKey, item, iteration } = input;
 	const checksDir = `checks/${stageDirName(stageKey)}/${iterationName(iteration)}/`;
+	const failing = input.failingChecks ?? [];
 	const inputs = ["spec/", checksDir, ...requirement.artifacts.map((a) => expandPattern(a.pattern, slug, item))];
 	const lines = [
 		`# ${kind === "blind" ? "Blind review" : "Design review"}: stage "${requirement.title}" (${stageKey}), iteration ${iteration}`,
@@ -78,9 +111,11 @@ function commonBrief(kind: CriticKind, input: CriticBriefInput): { lines: string
 		"",
 		"What you may read (through the read-only tools):",
 		"- spec/spec.md, spec/assumptions.json, spec/features.json — the derived specification and its assumptions",
-		`- ${checksDir} — the deterministic check results of this iteration (all passed)`,
+		`- ${checksDir} — the deterministic check results of this iteration (${failing.length === 0 ? "all passed" : `${failing.length} still failing, listed below`})`,
 		"- the artifacts listed above and the design files they refer to",
+		...knownFailureLines(failing, checksDir),
 	];
+	if (failing.length > 0) inputs.push("failing check results");
 	if (input.gateDecision !== undefined) {
 		lines.push("", "## Owner's gate decision", "```json", clip(JSON.stringify(input.gateDecision, null, 1), 2000), "```");
 		inputs.push("gate decision");
@@ -136,8 +171,10 @@ export interface ContinueInput {
 	readonly iteration: number;
 	readonly maxIterations: number;
 	readonly checks: readonly CheckResult[];
-	/** Blocking findings of the round just reviewed (empty when the checks failed). */
+	/** Blocking findings of the round just reviewed (empty when the checks failed and no critic ran). */
 	readonly findings: readonly RaisedFindingLine[];
+	/** The critics reviewed this round although checks failed (the owner's override). */
+	readonly reviewedDespiteChecks?: boolean;
 	readonly feedback: readonly Feedback[];
 	/** A critic that produced no review, when that is why the round is repeated. */
 	readonly note?: string;
@@ -177,16 +214,12 @@ export function continueMessage(input: ContinueInput): string {
 		"",
 	];
 	if (failing.length > 0) {
-		lines.push("## Failing checks (critics run only after every check passes)");
-		for (const check of failing) {
-			lines.push(`- ${check.checkId} (${check.status}): ${clip(check.summary, 300)} — full result: ${checkDir}${check.checkId}.json`);
-			const issues = check.issues.filter((i) => i.severity === "error" && i.excluded !== true);
-			for (const issue of issues.slice(0, 10)) {
-				lines.push(`  - ${issue.code}: ${clip(issue.message, 300)}${issue.at === undefined ? "" : anchorText([issue.at])}`);
-			}
-			if (issues.length > 10) lines.push(`  - … ${issues.length - 10} more in the result file`);
-		}
-		lines.push("");
+		lines.push(
+			input.reviewedDespiteChecks === true
+				? "## Failing checks (the critics reviewed anyway, by the owner's override; the stage passes only once every check passes)"
+				: "## Failing checks (critics run only after every check passes)",
+		);
+		lines.push(...failingCheckLines(failing, checkDir), "");
 	}
 	if (findings.length > 0) lines.push(...findingLines("Blocking review findings", stageKey, findings), "");
 	if (feedback.length > 0) {

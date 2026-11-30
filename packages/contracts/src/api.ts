@@ -11,6 +11,7 @@ import type {
 	GatePackage,
 	ProjectSummary,
 	RunEvent,
+	ReviewDespiteChecksChange,
 	RunState,
 	StageId,
 	StageMetrics,
@@ -53,6 +54,8 @@ export const API_ROUTES = {
 	statusReport: "GET /api/projects/:project/status-report",
 	/** {@link WaiveItemRequest} → 201 {@link DecisionEntry}: the owner accepts a below-minimum library item for this design. */
 	waiveItem: "POST /api/projects/:project/waivers",
+	/** {@link SetReviewDespiteChecksRequest} → {@link StageState}: the owner lets critics review a stage while checks fail. */
+	setReviewDespiteChecks: "POST /api/projects/:project/review-despite-checks",
 	transcript: "GET /api/projects/:project/conversations/:conversation",
 	stages: "GET /api/stages",
 	listParts: "GET /api/library/parts",
@@ -118,6 +121,7 @@ export interface GateResponse {
 }
 export type DecideGateRequest = GateDecision;
 export type ResolveEscalationRequest = EscalationResolution;
+export type SetReviewDespiteChecksRequest = ReviewDespiteChecksChange;
 export interface AcceptedResponse {
 	readonly accepted: boolean;
 	readonly reason?: string;

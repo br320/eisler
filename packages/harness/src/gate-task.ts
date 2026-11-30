@@ -65,7 +65,20 @@ async function loadAgent(runtime: GateRuntime, context: Context): Promise<Readon
 	return agent;
 }
 
-/** Builds a critic's brief from disk: requirement, gate decision and the critic's own earlier findings. */
+/** The stored check results of one iteration of a stage, in the stage's check order. */
+async function storedChecks(project: ProjectContext, requirement: StageRequirement, stageKey: string, iteration: number): Promise<CheckResult[]> {
+	const checks: CheckResult[] = [];
+	for (const entry of stageCheckIds(requirement)) {
+		const stored = await readJson<CheckResult>(`${project.project.root}/${checksRel(stageKey, iteration, `${entry}.json`)}`).catch(() => undefined);
+		if (stored !== undefined) checks.push(stored);
+	}
+	return checks;
+}
+
+/**
+ * Builds a critic's brief from disk: requirement, gate decision, the critic's own earlier findings and, when the
+ * owner's override sent a round with failing checks to the critics, those checks.
+ */
 export async function buildCriticBrief(project: ProjectContext, agent: Readonly<EislerAgentState>, critic: CriticKind): Promise<CriticBrief> {
 	const requirement = project.requirement(agent.stage as StageId);
 	const responses = (await readResponses(`${reviewsDir(project.project, agent.stageKey)}/${iterationName(agent.iteration)}/responses.json`)) ?? [];
@@ -84,13 +97,14 @@ export async function buildCriticBrief(project: ProjectContext, agent: Readonly<
 		iteration: agent.iteration,
 		...(gateDecision?.action === "approve" ? { gateDecision } : {}),
 		history,
+		failingChecks: (await storedChecks(project, requirement, agent.stageKey, agent.iteration)).filter((check) => check.status !== "pass"),
 	};
 	return critic === "blind" ? blindBrief(input) : designReviewBrief(input);
 }
 
 type RoundEnd =
 	| { kind: "pass" }
-	| { kind: "continue"; checks: readonly CheckResult[]; findings: readonly RaisedFinding[]; note?: string }
+	| { kind: "continue"; checks: readonly CheckResult[]; findings: readonly RaisedFinding[]; note?: string; reviewedDespiteChecks?: boolean }
 	| { kind: "escalate"; reason: Escalation["reason"]; summary: string; open: readonly string[] };
 
 /** Creates the review-gate and budget-guard tasks of one project. */
@@ -122,6 +136,7 @@ export function createGateTasks(project: ProjectContext) {
 					findings: end.findings,
 					feedback: delivered,
 					...(end.note === undefined ? {} : { note: end.note }),
+					...(end.reviewedDespiteChecks === true ? { reviewedDespiteChecks: true } : {}),
 				}),
 			};
 		}
@@ -198,9 +213,12 @@ export function createGateTasks(project: ProjectContext) {
 					}
 					await writeCheckResult(project.project, stored);
 				}
+				// The owner's override is read once the checks have run, so a change made while they ran applies.
+				let override = false;
 				await runtime.commit(async (tx) => {
 					const stage = findStage(await runDoc(tx, project), agent.stageKey);
 					if (stage !== undefined) stage.checks = results.map((r) => ({ checkId: r.checkId, status: r.status, summary: r.summary }));
+					override = stage?.reviewDespiteChecks !== undefined;
 					return undefined;
 				}, context);
 
@@ -211,7 +229,9 @@ export function createGateTasks(project: ProjectContext) {
 					const summary = `Check ${repeatedError.checkId} could not run twice in a row: ${repeatedError.summary}`;
 					return endRound(runtime, context, { kind: "escalate", reason: "check-error", summary, open: failingPaths }, { results });
 				}
-				if (failing.length > 0) {
+				// A check that could not run (`error`) is never reviewed past: there is no result to review against.
+				const reviewAnyway = override && failing.length > 0 && failing.every((result) => result.status === "fail");
+				if (failing.length > 0 && !reviewAnyway) {
 					const what = `failing checks ${failing.map((r) => r.checkId).join(", ")}`;
 					return endRound(runtime, context, sendBackOrEscalate(agent, { kind: "continue", checks: results, findings: [] }, failingPaths, what), { results });
 				}
@@ -219,13 +239,15 @@ export function createGateTasks(project: ProjectContext) {
 				const reviewDir = `${reviewsDir(project.project, agent.stageKey)}/${iterationName(agent.iteration)}`;
 				await copyIfPresent(`${reviewsDir(project.project, agent.stageKey)}/package.md`, `${reviewDir}/package.md`);
 				await copyIfPresent(`${reviewsDir(project.project, agent.stageKey)}/responses.json`, `${reviewDir}/responses.json`);
-				await project.commitStage(agent.stageKey, `stage(${agent.stageKey}) i${agent.iteration}: checks pass`, { role: "generator", model: agent.model, conversationId: runtime.conversationId });
+				const label = failing.length === 0 ? "checks pass" : `checks fail (${failing.map((r) => r.checkId).join(", ")}), reviewed by owner override`;
+				await project.commitStage(agent.stageKey, `stage(${agent.stageKey}) i${agent.iteration}: ${label}`, { role: "generator", model: agent.model, conversationId: runtime.conversationId });
 
 				const first = requirement.critics[0];
 				await runtime.commit(async (tx) => {
 					const doc = await agentDoc(tx, runtime.conversationId);
 					for (const result of results) {
 						doc.checkRuns += 1;
+						if (result.status !== "pass") doc.checkFailures[result.checkId] = (doc.checkFailures[result.checkId] ?? 0) + 1;
 						delete doc.checkErrorStreak[result.checkId];
 					}
 					if (first === undefined) return { status: "running", checkpoint: { phase: "decide" } };
@@ -331,14 +353,18 @@ export function createGateTasks(project: ProjectContext) {
 					if (blocking.length > 0) open.push(reviewsRel(agent.stageKey, iterationName(agent.iteration), `${critic}.json`));
 					for (const finding of blocking) findings.push({ critic, iteration: agent.iteration, finding });
 				}
-				if (findings.length === 0 && agent.held.length === 0) return endRound(runtime, context, { kind: "pass" });
-				const checks: CheckResult[] = [];
-				for (const entry of stageCheckIds(requirement)) {
-					const stored = await readJson<CheckResult>(`${project.project.root}/${checksRel(agent.stageKey, agent.iteration, `${entry}.json`)}`).catch(() => undefined);
-					if (stored !== undefined) checks.push(stored);
-				}
-				const what = findings.length > 0 ? `${findings.length} blocking finding(s)` : "owner feedback is waiting";
-				return endRound(runtime, context, sendBackOrEscalate(agent, { kind: "continue", checks, findings }, open, what));
+				// Checks failing here were reviewed under the owner's override; they still keep the stage from passing.
+				const checks = await storedChecks(project, requirement, agent.stageKey, agent.iteration);
+				const failing = checks.filter((check) => check.status !== "pass");
+				if (findings.length === 0 && agent.held.length === 0 && failing.length === 0) return endRound(runtime, context, { kind: "pass" });
+				open.unshift(...failing.map((check) => checksRel(agent.stageKey, agent.iteration, `${check.checkId}.json`)));
+				const reasons = [
+					...(failing.length > 0 ? [`failing checks ${failing.map((check) => check.checkId).join(", ")}`] : []),
+					...(findings.length > 0 ? [`${findings.length} blocking finding(s)`] : []),
+				];
+				const what = reasons.length > 0 ? reasons.join(" and ") : "owner feedback is waiting";
+				const back: Extract<RoundEnd, { kind: "continue" }> = { kind: "continue", checks, findings, ...(failing.length > 0 ? { reviewedDespiteChecks: true } : {}) };
+				return endRound(runtime, context, sendBackOrEscalate(agent, back, open, what));
 			},
 		},
 		abort: (_task, runtime, context) => runtime.commit(() => ({ status: "terminal", outcome: { status: "aborted" } }), context),

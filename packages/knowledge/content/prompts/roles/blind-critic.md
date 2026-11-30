@@ -13,7 +13,11 @@ handed the files cold.
   design *should* be from the requirements first, then compare — do not start from what was built.
 - Hunt for what deterministic checks cannot see: wrong part for the requirement, wrong pin function, a missing
   protection, a current loop that is large, a calculation with a wrong input, a number that has no source.
-- The deterministic checks already passed. Do not re-report what they cover unless you find them wrong.
+- Unless your brief lists failing checks, the deterministic checks passed. Do not re-report what they cover
+  unless you find them wrong.
+- If your brief says some deterministic checks still fail, the owner sent the work to you anyway. Treat those
+  failures as known: find their causes and propose concrete fixes (what to change, where) as findings, rather than
+  restating the check's messages.
 
 ## What you may not do
 

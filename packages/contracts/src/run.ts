@@ -92,6 +92,28 @@ export interface StageState {
 	readonly conversations: readonly { readonly role: AgentRole; readonly conversationId: number; readonly active: boolean }[];
 	readonly startedAt?: IsoTime;
 	readonly endedAt?: IsoTime;
+	/** Set while the owner lets the critics review this stage although deterministic checks fail. Absent: off. */
+	readonly reviewDespiteChecks?: ReviewDespiteChecks;
+}
+
+/**
+ * The owner's override "review even when checks fail" on one stage. While it is on, a round whose checks fail
+ * (status `fail`, not `error`) still goes to the critics; the stage still cannot pass until every check passes.
+ * It holds for the current attempt and every retry of the stage until the owner turns it off.
+ */
+export interface ReviewDespiteChecks {
+	readonly reason: string;
+	readonly decidedBy?: string;
+	readonly since: IsoTime;
+}
+
+/** Turns a stage's {@link ReviewDespiteChecks} override on or off. Only a person sets it, through the server. */
+export interface ReviewDespiteChecksChange {
+	readonly stageKey: StageKey;
+	readonly enabled: boolean;
+	/** Why; required to turn it on. */
+	readonly reason?: string;
+	readonly decidedBy?: string;
 }
 
 export type RunStatus = "idle" | "running" | "awaiting-gate" | "awaiting-human" | "completed" | "stopped" | "failed";
@@ -154,6 +176,13 @@ export interface EscalationResolution {
 	readonly action: "retry" | "accept-as-is" | "stop";
 	/** Guidance given to the generator on retry; recorded as a human decision. */
 	readonly note?: string;
+	/**
+	 * With `retry`: turn on the stage's {@link ReviewDespiteChecks} override before retrying, so the critics review
+	 * the retried stage even while checks fail. Absent or false leaves the override as it is.
+	 */
+	readonly reviewDespiteChecks?: boolean;
+	/** Who answered; recorded with the override when `reviewDespiteChecks` turns it on. */
+	readonly decidedBy?: string;
 }
 
 /** `project.json`. */
@@ -293,6 +322,11 @@ export interface RunController {
 	 * with `waives`). Idempotent per item and hash. Optional: a controller without it cannot take waivers.
 	 */
 	waiveLibraryItem?(project: string, waiver: { readonly target: LibraryWaiverTarget; readonly reason: string; readonly decidedBy?: string }): Promise<DecisionEntry>;
+	/**
+	 * Turns a stage's "review even when checks fail" override on or off, logged as a human decision. Idempotent: a
+	 * change to the state the stage is already in logs nothing. Optional: a controller without it has no override.
+	 */
+	setReviewDespiteChecks?(project: string, change: ReviewDespiteChecksChange): Promise<StageState>;
 	listStageMetrics(project: string): Promise<readonly StageMetrics[]>;
 	stageRequirements(): readonly StageRequirement[];
 	transcript(project: string, conversationId: number, options?: { readonly before?: number; readonly limit?: number }): Promise<readonly TranscriptItem[]>;

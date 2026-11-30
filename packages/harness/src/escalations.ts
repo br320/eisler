@@ -14,14 +14,22 @@ export async function humanDecision(project: ProjectContext, key: string, stageK
 	if (created) project.emit({ type: "decision", entry });
 }
 
-/** What a retried stage is told: why the last attempt was escalated, where the open items are, and the owner's note. */
-export function retryNote(escalation: Readonly<EscalationDocState> | undefined, ownerNote: string | undefined): string {
+/** Told to a retried stage whose "review even when checks fail" override is on. */
+export const REVIEW_DESPITE_CHECKS_NOTE =
+	"The owner turned on \"review even when checks fail\" for this stage: when you finish, the critics review your work even if deterministic checks still fail, and their findings come back to you with the failing checks. The stage still passes only once every check passes.";
+
+/**
+ * What a retried stage is told: why the last attempt was escalated, where the open items are, the owner's note,
+ * and whether the critics will review despite failing checks.
+ */
+export function retryNote(escalation: Readonly<EscalationDocState> | undefined, ownerNote: string | undefined, reviewDespiteChecks = false): string {
 	const lines: string[] = [];
 	if (escalation !== undefined) {
 		lines.push(`The previous attempt was escalated (${escalation.reason}): ${escalation.summary}`);
 		if (escalation.open.length > 0) lines.push(`Still open: ${escalation.open.map((ref) => ref.path).join(", ")}`);
 	}
 	lines.push(ownerNote === undefined ? "The owner asked for a retry without a note." : `Owner's note: ${ownerNote}`);
+	if (reviewDespiteChecks) lines.push(REVIEW_DESPITE_CHECKS_NOTE);
 	return lines.join("\n");
 }
 

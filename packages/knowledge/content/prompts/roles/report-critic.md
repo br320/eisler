@@ -17,6 +17,9 @@ project it describes, not how the report was written.
   schematic and board with visuals, check and review outcomes, library release status of every part used,
   manufacturing outputs, known limitations and unresolved findings, and the per-stage metrics.
 - Check honesty: anything unverified, assumed, escalated or accepted-as-is is shown as such, not smoothed over.
+- If your brief says some deterministic checks still fail, the owner sent the work to you anyway. Treat those
+  failures as known: find their causes and propose concrete fixes (what to change, where) as findings, rather than
+  restating the check's messages.
 
 ## What you may not do
 

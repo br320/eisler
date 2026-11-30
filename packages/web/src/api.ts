@@ -25,11 +25,13 @@ import type {
 	ModelsStatus,
 	SetMaxParallelAgentsRequest,
 	SetModelRolesRequest,
+	SetReviewDespiteChecksRequest,
 	PartResponse,
 	PartsListResponse,
 	ProjectResponse,
 	ResolveEscalationRequest,
 	ReviewsResponse,
+	StageState,
 	StagesResponse,
 	StartRunRequest,
 	StatusReportResponse,
@@ -184,6 +186,8 @@ export const api = {
 	attestItem: (kind: LibraryItemKind, name: string, body: AttestItemRequest) => call<LibraryItemStatus>("attestItem", { kind, name }, { body }),
 	/** The owner accepts a below-minimum library item for this design (a human `exclusion` decision). */
 	waiveItem: (project: string, body: WaiveItemRequest) => call<DecisionEntry>("waiveItem", { project }, { body }),
+	/** The owner lets the critics review a stage although its checks fail, or turns that off (a human decision). */
+	setReviewDespiteChecks: (project: string, body: SetReviewDespiteChecksRequest) => call<StageState>("setReviewDespiteChecks", { project }, { body }),
 	models: () => call<ModelsStatus>("getModels"),
 	startModelLogin: (provider: string) => call<ModelLogin>("startModelLogin", {}, { body: { provider } }),
 	/** `code` is a secret: it is sent once and kept nowhere. */

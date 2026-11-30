@@ -16,6 +16,8 @@ export type StageDocState = {
 	conversations: { role: AgentRole; conversationId: number; active: boolean }[];
 	startedAt?: string;
 	endedAt?: string;
+	/** The owner's "review even when checks fail" override (contract `ReviewDespiteChecks`). Absent: off. */
+	reviewDespiteChecks?: { reason: string; decidedBy?: string; since: string };
 };
 
 /** The contract `Escalation` as a plain JSON type (its `open` refs carry paths only). */

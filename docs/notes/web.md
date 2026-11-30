@@ -531,3 +531,12 @@ integrator.
   deleted afterwards) with `dev/check-app.mjs --device desktop` and `--device phone`: board 278 DRC pins → 0 →
   278, DRC-off survives a reload; schematic sheet usb-pd-control 4 ERC pins hide/show, survive a reload, a deep
   link to one issue shows exactly that pin while hidden; placing a comment with everything hidden shows 1 pin.
+
+## Review even when checks fail (added 2026-11-29)
+Run page, Stages list: every unfinished started stage (not intake or gate) has a quiet button
+"Review even when checks fail…" under its chips. It opens a dialog (reason required, your name) that calls
+`api.setReviewDespiteChecks`. While on, the row shows a warning badge "Critics review despite failing checks"
+(tooltip: who, when, why) and the button reads "Turn off"; a stage with the override on always shows it, even when finished.
+Escalation sheet: an extra button "Retry and let the critics review despite failing checks" (not for `check-error`,
+not when the override is already on; then the sheet says it is on). It sends `reviewDespiteChecks: true` with the retry.
+Verified with `dev/check-app.mjs` on phone and desktop against a copy of a live project: no overflow, buttons wrap on phones.

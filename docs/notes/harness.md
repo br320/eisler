@@ -325,3 +325,33 @@ transcript has the interrupted thinking-only item, and the run ends with an `idl
 - `log_decision` refuses keys starting `waiver:` and says only the owner can accept a library item; its
   description says so too. No task, tool name or durable document changed, so a restarted service resumes runs
   started by the previous build (checked on a copy of a live placement run, see verification notes / report).
+
+## Review even when checks fail (added 2026-11-29, feat/review-despite-checks)
+Owner override per stage: a round whose checks fail still goes to the critics. Stored on the stage entry of the run
+document (`StageDocState.reviewDespiteChecks = { reason, decidedBy?, since }`, contract `StageState.reviewDespiteChecks`),
+so it survives restarts and holds for the current attempt and every retry until turned off. No task, signal or doc
+version changed: the field is optional, so old run documents load and a gate task in flight resumes unchanged.
+- Set only by `EislerHarness.setReviewDespiteChecks(slug, { stageKey, enabled, reason?, decidedBy? })` (server route
+  `POST /api/projects/:project/review-despite-checks`) or by `resolveEscalation({ …, action: "retry", reviewDespiteChecks: true, decidedBy })`,
+  which turns it on for the escalated stage before signalling. Each real change logs a human decision
+  (key `review-despite-checks:<stageKey>:on|off:<time>`, author name = `decidedBy`); asking for the current state logs nothing.
+  Example: `await harness.setReviewDespiteChecks("board", { stageKey: "routing", enabled: true, reason: "DRC stuck", decidedBy: "BR" })`.
+- Gate, phase `checks`: the override is read after the checks run. With it on and every failing check `fail`
+  (none `error`), the round is not sent back: the stage commit is `stage(<key>) i<n>: checks fail (<ids>), reviewed by owner override`,
+  the package is frozen and the critics run in their usual order. `error` keeps today's path (send back, `check-error` on a repeat).
+- Briefs: `buildCriticBrief` reads the iteration's stored check results; failing ones get a "Deterministic checks that
+  still fail" section asking for causes and concrete fixes. The blind critic may read `checks/` anyway; its other denials stand.
+- Phase `decide` now always reads the stored checks: a failing check sends back even with no blocking findings, and
+  the `continue` message carries checks and findings (`reviewedDespiteChecks` changes the heading). Escalation `open`
+  lists the failing check files first. Iteration cap and escalation are unchanged.
+- `retryNote` adds `REVIEW_DESPITE_CHECKS_NOTE` when the retried stage has the override on (run task and feature task).
+- Test: `test/review-override.test.ts` (override off: no critic, escalation; retry with override: critics run on failing
+  checks, a clean review with a failing check still sends back, pass once the check passes; on/off decisions).
+
+### Waiving single check issues (not built; how it could work)
+Like library waivers: an owner decision of kind `exclusion` with a new optional `waivesCheckIssue: { checkId, code, fingerprint }`
+written only through a harness method and a server route (agents' `log_decision` refuses the key prefix). The fingerprint
+would be the issue's stable identity (KiCad DRC: violation type plus the sorted item UUIDs; ERC likewise), so a moved or
+changed item is no longer waived. `runStageChecks` would then mark matching issues `excluded: true` with the decision id
+and recount, so a check whose remaining errors are all waived passes; the stored result and the report show each waived
+issue and who waived it. The web would offer "Waive this issue" beside each issue on the checks screen, with a reason.

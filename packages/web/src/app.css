@@ -750,6 +750,18 @@ a.ev-button {
 	font-size: var(--ev-text-sm);
 }
 
+.stage__override {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ev-space-1) var(--ev-space-2);
+	font-size: var(--ev-text-sm);
+}
+
+.stage__override-button {
+	font-size: var(--ev-text-sm);
+}
+
 .stage[data-status="pending"] .stage__title,
 .stage[data-status="skipped"] .stage__title {
 	color: var(--ev-text-muted);

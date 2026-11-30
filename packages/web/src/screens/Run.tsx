@@ -7,7 +7,105 @@ import { routes } from "../links.js";
 import { LiveAgents, ROLE_LABELS, agentStatus } from "../live.js";
 import { Link } from "../router.js";
 import { isRunActive, useProjectLive, useProjectStore, type ActivityItem } from "../store.js";
-import { Async, Badge, Button, CHECK_STATUS, Empty, ErrorPanel, Field, Icon, Modal, PageHeader, STAGE_STATUS, StatusBadge, VERDICT_STATUS, VirtualList, cx, look, useAsync } from "../ui.js";
+import { Async, Badge, Button, CHECK_STATUS, Empty, ErrorPanel, Field, Icon, Modal, PageHeader, STAGE_STATUS, StatusBadge, VERDICT_STATUS, VirtualList, cx, formatTime, look, useAsync, useOwnerName } from "../ui.js";
+
+/* ---------- Review despite failing checks ---------- */
+
+const FINISHED: readonly StageState["status"][] = ["passed", "accepted", "skipped", "failed"];
+
+/**
+ * A stage the owner may let the critics review past failing checks: one that has started, is reviewed and is not
+ * finished. A stage with the override on always shows it, so it can be turned off.
+ */
+function canReviewDespiteChecks(state: StageState): boolean {
+	if (state.reviewDespiteChecks !== undefined) return true;
+	return state.stage !== "gate" && state.stage !== "intake" && state.iteration > 0 && !FINISHED.includes(state.status);
+}
+
+function overrideTitle(state: StageState): string {
+	const on = state.reviewDespiteChecks;
+	if (!on) return "";
+	return `Turned on${on.decidedBy ? ` by ${on.decidedBy}` : ""} ${formatTime(on.since)}: ${on.reason}`;
+}
+
+/** Turns a stage's "review even when checks fail" override on (with a reason) or off. */
+function ReviewOverrideDialog({ slug, state, onClose }: { slug: string; state: StageState; onClose: () => void }): ReactNode {
+	const on = state.reviewDespiteChecks !== undefined;
+	const [reason, setReason] = useState("");
+	const [decidedBy, setDecidedBy] = useOwnerName();
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<unknown>();
+	const ready = on || reason.trim() !== "";
+
+	async function submit(): Promise<void> {
+		setBusy(true);
+		setError(undefined);
+		try {
+			await api.setReviewDespiteChecks(slug, {
+				stageKey: state.key,
+				enabled: !on,
+				...(reason.trim() ? { reason: reason.trim() } : {}),
+				...(decidedBy.trim() ? { decidedBy: decidedBy.trim() } : {}),
+			});
+			onClose();
+		} catch (failure) {
+			setError(failure);
+			setBusy(false);
+		}
+	}
+
+	return (
+		<Modal
+			title={on ? `Stop critic review despite failing checks for “${state.key}”` : `Review “${state.key}” even when checks fail`}
+			onClose={onClose}
+			footer={
+				<>
+					<Button disabled={busy} onClick={onClose}>
+						Cancel
+					</Button>
+					<Button variant="primary" busy={busy} disabled={!ready} onClick={() => void submit()}>
+						{on ? "Turn off" : "Turn on"}
+					</Button>
+				</>
+			}
+		>
+			<div className="stack">
+				<p className="prose">
+					{on
+						? "From the next round the critics review this stage only once every check passes again."
+						: "From the next round, when checks fail the critics still review the stage and are told which checks fail, so they can suggest fixes. A check that could not run still stops the round. The stage passes only once every check passes. It stays on for retries until you turn it off."}
+				</p>
+				{on ? <p className="ev-muted">{overrideTitle(state)}</p> : null}
+				<Field label={on ? "Why (optional)" : "Why"} hint="Recorded in the decision log as your decision.">
+					<textarea className="ev-input textarea" rows={3} value={reason} data-autofocus onChange={(event) => setReason(event.target.value)} placeholder={on ? "" : "Routing is stuck at 40 unconnected items; get the critics' view"} />
+				</Field>
+				<Field label="Your name">
+					<input className="ev-input" value={decidedBy} onChange={(event) => setDecidedBy(event.target.value)} />
+				</Field>
+				{error ? <ErrorPanel compact title="The change was not recorded" error={error} /> : null}
+			</div>
+		</Modal>
+	);
+}
+
+/** The override's state on a stage row, and the button that changes it. */
+function ReviewOverride({ slug, state }: { slug: string; state: StageState }): ReactNode {
+	const [open, setOpen] = useState(false);
+	const on = state.reviewDespiteChecks !== undefined;
+	return (
+		<div className="stage__override">
+			{on ? (
+				<Badge tone="warning" icon="alert" title={overrideTitle(state)}>
+					Critics review despite failing checks
+				</Badge>
+			) : null}
+			<Button variant="quiet" className="stage__override-button" onClick={() => setOpen(true)} title={on ? overrideTitle(state) : "Let the critics review this stage although checks fail"}>
+				{on ? "Turn off" : "Review even when checks fail…"}
+			</Button>
+			{open ? <ReviewOverrideDialog slug={slug} state={state} onClose={() => setOpen(false)} /> : null}
+		</div>
+	);
+}
 
 /* ---------- Timeline ---------- */
 
@@ -70,6 +168,7 @@ function StageRow({ slug, state, nested, agents }: { slug: string; state: StageS
 					) : null}
 				</div>
 			) : null}
+			{canReviewDespiteChecks(state) ? <ReviewOverride slug={slug} state={state} /> : null}
 		</li>
 	);
 }
@@ -277,17 +376,29 @@ const ESCALATION_REASONS: Readonly<Record<Escalation["reason"], string>> = {
 	budget: "The stage reached its cost limit",
 };
 
-export function EscalationModal({ slug, escalation, onClose }: { slug: string; escalation: Escalation; onClose: () => void }): ReactNode {
-	const [note, setNote] = useState("");
-	const [busy, setBusy] = useState<EscalationResolution["action"]>();
-	const [error, setError] = useState<unknown>();
+type EscalationChoice = EscalationResolution["action"] | "retry-review";
 
-	async function resolve(action: EscalationResolution["action"]): Promise<void> {
-		setBusy(action);
+export function EscalationModal({ slug, escalation, stage, onClose }: { slug: string; escalation: Escalation; stage?: StageState; onClose: () => void }): ReactNode {
+	const [note, setNote] = useState("");
+	const [decidedBy] = useOwnerName();
+	const [busy, setBusy] = useState<EscalationChoice>();
+	const [error, setError] = useState<unknown>();
+	const overrideOn = stage?.reviewDespiteChecks !== undefined;
+	// A check that could not run is not reviewed past, so the choice is offered for the other reasons only.
+	const offerReview = !overrideOn && escalation.reason !== "check-error" && (stage === undefined || canReviewDespiteChecks(stage));
+
+	async function resolve(choice: EscalationChoice): Promise<void> {
+		setBusy(choice);
 		setError(undefined);
 		try {
 			const guidance = note.trim();
-			const answer = await api.resolveEscalation(slug, { escalationId: escalation.id, action, ...(guidance ? { note: guidance } : {}) });
+			const action = choice === "retry-review" ? "retry" : choice;
+			const answer = await api.resolveEscalation(slug, {
+				escalationId: escalation.id,
+				action,
+				...(guidance ? { note: guidance } : {}),
+				...(choice === "retry-review" ? { reviewDespiteChecks: true, ...(decidedBy.trim() ? { decidedBy: decidedBy.trim() } : {}) } : {}),
+			});
 			if (!answer.accepted) throw new Error(answer.reason ?? "The server did not accept the answer");
 			onClose();
 		} catch (failure) {
@@ -309,6 +420,11 @@ export function EscalationModal({ slug, escalation, onClose }: { slug: string; e
 					<Button busy={busy === "accept-as-is"} disabled={busy !== undefined} onClick={() => void resolve("accept-as-is")}>
 						Accept as is
 					</Button>
+					{offerReview ? (
+						<Button busy={busy === "retry-review"} disabled={busy !== undefined} onClick={() => void resolve("retry-review")}>
+							Retry and let the critics review despite failing checks
+						</Button>
+					) : null}
 					<Button variant="primary" busy={busy === "retry"} disabled={busy !== undefined} onClick={() => void resolve("retry")}>
 						Retry with guidance
 					</Button>
@@ -338,7 +454,16 @@ export function EscalationModal({ slug, escalation, onClose }: { slug: string; e
 				<Field label="Guidance for the generator" hint="Used when you retry; recorded as your decision either way.">
 					<textarea className="ev-input textarea" rows={4} value={note} data-autofocus onChange={(event) => setNote(event.target.value)} />
 				</Field>
+				{overrideOn ? (
+					<p>
+						<Badge tone="warning" icon="alert" title={stage ? overrideTitle(stage) : undefined}>
+							Critics review despite failing checks
+						</Badge>{" "}
+						is on for this stage: a retry goes to the critics even while checks fail. Turn it off on the stage in the Stages list.
+					</p>
+				) : null}
 				<p className="ev-muted">
+					{offerReview ? "Retry and let the critics review also turns on “review even when checks fail” for this stage, so the critics see the work and suggest fixes while checks still fail; the stage still passes only once every check passes. " : ""}
 					Retry gives the stage more rounds with your guidance. Accept as is lets the run continue with the open items recorded. Closing this window decides nothing: the run
 					keeps waiting.
 				</p>
@@ -528,7 +653,7 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 					now={<LiveAgents slug={slug} run={run} agents={live.agents} lastActivityAt={live.lastActivityAt} waits={models.data?.waiting} />}
 				/>
 			</div>
-			{escalation && dismissed !== escalation.id ? <EscalationModal slug={slug} escalation={escalation} onClose={() => setDismissed(escalation.id)} /> : null}
+			{escalation && dismissed !== escalation.id ? <EscalationModal slug={slug} escalation={escalation} stage={run.stages.find((entry) => entry.key === escalation.stageKey)} onClose={() => setDismissed(escalation.id)} /> : null}
 			{commentOn ? <FeedbackDialog slug={slug} target={commentOn} onClose={() => setCommentOn(undefined)} onPosted={(item) => store.addFeedback(item)} /> : null}
 		</div>
 	);
