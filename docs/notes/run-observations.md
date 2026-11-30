@@ -2,6 +2,10 @@
 
 Things the owner noticed while watching, to evaluate once the run is complete. Workflow changes wait until then.
 
+The run's data (cost, context size, cache misses, critic findings, escalations) is analysed against these notes, and
+against current agent and electronics-design practice, in `docs/reviews/first-run-process-review.md` (2026-11-29).
+That review ranks recommendations and marks which are safe during the freeze.
+
 ## Schematic: one sheet per concept feature (2026-11-28)
 
 The schematic has a sheet for every concept feature, including `board-mechanics`, which holds no circuit and does
