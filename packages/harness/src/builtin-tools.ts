@@ -228,19 +228,20 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 
 	function writableReason(agent: Readonly<EislerAgentState>, relative: string): string | undefined {
 		const own = [reviewsRel(agent.stageKey, "package.md"), reviewsRel(agent.stageKey, "responses.json"), reviewsRel(agent.stageKey, "progress.md")];
-		const allowed = ["spec/**", "concept/**", "gate/package.json", "pcb/*.md", ...own];
+		// The two waiver files of the layout checks: a finding that is right on purpose, with its reason; critics judge them.
+		const allowed = ["spec/**", "concept/**", "gate/package.json", "pcb/*.md", "pcb/escape-waivers.json", "kicad/layout-waivers.json", ...own];
 		if (allowed.some((pattern) => matchesPattern(pattern, relative))) return undefined;
 		const foreign = FOREIGN_AREAS.find(([prefix]) => relative.startsWith(prefix));
 		if (foreign !== undefined) return `"${relative}" is not written with write_file; use ${foreign[1]}`;
 		if (relative.startsWith("reviews/")) return `Only ${own.join(" and ")} may be written under reviews/ in this stage; iteration directories are written by the review gate`;
-		return `write_file writes text artifacts under spec/, concept/, gate/package.json, pcb/*.md and ${own.join(", ")}; "${relative}" is none of these`;
+		return `write_file writes text artifacts under spec/, concept/, gate/package.json, pcb/*.md, the waiver files pcb/escape-waivers.json and kicad/layout-waivers.json, and ${own.join(", ")}; "${relative}" is none of these`;
 	}
 
 	const writeFileTool = builtin<object, { path: string; content: string }>(
 		{
 			name: "write_file",
 			description:
-				"Write a text artifact of the project: spec/**, concept/**, gate/package.json, pcb/*.md, and this stage's reviews/<stage>/package.md, responses.json and progress.md. KiCad, analysis, release and report files have their own tools. Files are read by people: clear structure, units on every number, sources for every fact.",
+				"Write a text artifact of the project: spec/**, concept/**, gate/package.json, pcb/*.md, the layout waiver files pcb/escape-waivers.json and kicad/layout-waivers.json, and this stage's reviews/<stage>/package.md, responses.json and progress.md. KiCad, analysis, release and report files have their own tools. Files are read by people: clear structure, units on every number, sources for every fact.",
 			parameters: obj({ path: str(), content: str() }),
 			roles: ["generator"],
 			write: true,

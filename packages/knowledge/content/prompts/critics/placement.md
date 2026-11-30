@@ -14,7 +14,9 @@ for fit) and measure what matters (`pcb_measure`, `pcb_escape_check`).
   ground via at its pad.
 - **PL-5 Routability.** `pcb.escape` passes; no locked or large pad shadows another part's pins; each dense group
   has a channel out with capacity for the nets that must cross it (`design.routability` rules 6 and 10); the
-  fan-out of `pcb/plan.md` is still possible.
+  fan-out of `pcb/plan.md` is still possible. `pcb.escape` judges one pad at a time: a row of pins that must share
+  one narrow channel can pass it and still not route, so count the nets against the channel yourself. Every entry
+  in `pcb/escape-waivers.json` has a reason that holds.
 - **PL-6 Sensitive circuits.** Feedback, sense and analogue parts away from switch nodes and inductors; sense
   resistors oriented for Kelvin routing.
 - **PL-7 Thermal.** Hot parts spread out, with the copper and vias the plan gives them; temperature-sensitive parts

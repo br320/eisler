@@ -470,7 +470,7 @@ function routing(): StageScript {
 			),
 		],
 		rework: (view) => {
-			const findings = [...view.phaseText.matchAll(/^- (blind|design-review) (\S+) \((?:major|blocker), iteration (\d+)\)/gm)];
+			const findings = [...view.phaseText.matchAll(/^- (blind|design-review) (\S+) \((?:major|blocker), (?:round|iteration) (\d+)\)/gm)];
 			if (findings.length === 0) return [[["pcb_fill_zones", {}]]];
 			return [
 				[routeP5v(BOARD.plannedTrackMm), ["pcb_fill_zones", {}]],
