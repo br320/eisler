@@ -332,6 +332,8 @@ export function createRunTask(project: ProjectContext, StageTask: ReturnType<typ
 					return runtime.commit(async (tx) => {
 						const run = await runDoc(tx, project);
 						run.status = "running";
+						const plain = { ...change, items: change.items.map((item) => ({ ...item })), evidence: [...change.evidence] };
+						run.upstream = [...(run.upstream ?? []).map((entry) => ({ ...entry, items: entry.items.map((item) => ({ ...item })), evidence: [...entry.evidence] })), plain].slice(-20);
 						remember(run, next, round);
 						return { status: "running", checkpoint: { phase: "next", queue: next, round } };
 					}, context);

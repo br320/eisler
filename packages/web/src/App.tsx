@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { statusRank } from "@eisler/contracts";
+import type { StatusReport } from "@eisler/contracts";
 import { api, ApiError, onUnauthorized } from "./api.js";
 import { routes } from "./links.js";
 import { Link, matchRoute, useLocation } from "./router.js";
 import { ProjectStore, ProjectStoreContext, useProjectLive } from "./store.js";
 import { nextTheme, useTheme } from "./theme.js";
 import { Button, ErrorPanel, Icon, Loading, RELEASE_STATUS, RUN_STATUS, StatusBadge, cx, formatMoney, useAsync, type IconName } from "./ui.js";
+import { usesLibrary } from "./unsettled.js";
 
 const Projects = lazy(() => import("./screens/Projects.js"));
 const Run = lazy(() => import("./screens/Run.js"));
@@ -164,13 +166,20 @@ function TokenHint(): ReactNode {
 	);
 }
 
-/** Lowest library status of the design, shown from the schematic stage on. */
+/** What the library badge's tooltip says about the design's library items. */
+function libraryTitle(report: StatusReport): string {
+	const worst = report.parts.filter((part) => statusRank(part.lowest) === statusRank(report.overall)).length;
+	const parts = [`Lowest release status of everything the design uses (${worst} part${worst === 1 ? "" : "s"} at this level)`];
+	const unsettled = report.unsettled ?? [];
+	if (unsettled.length > 0) parts.push(`${unsettled.length} item${unsettled.length === 1 ? " needs" : "s need"} an in-person check: ${unsettled.map((item) => item.name).join(", ")}`);
+	if (report.waivers?.length) parts.push(`${report.waivers.length} item(s) accepted by the owner for this design: ${report.waivers.map((waiver) => `${waiver.name} (${waiver.reason})`).join("; ")}`);
+	return parts.join("; ");
+}
+
+/** Lowest library status of the design, shown once the library stage has started. */
 function LibraryStatus({ slug, from }: { slug: string; from: number }): ReactNode {
 	const state = useAsync(() => api.statusReport(slug), [slug, from]);
-	if (state.data) {
-		const worst = state.data.parts.filter((part) => statusRank(part.lowest) === statusRank(state.data!.overall)).length;
-		return <StatusBadge table={RELEASE_STATUS} status={state.data.overall} prefix="Library:" title={`Lowest release status of everything the design uses (${worst} part${worst === 1 ? "" : "s"} at this level)${state.data.waivers?.length ? `; ${state.data.waivers.length} item(s) accepted by the owner for this design: ${state.data.waivers.map((waiver) => `${waiver.name} (${waiver.reason})`).join("; ")}` : ""}`} />;
-	}
+	if (state.data) return <StatusBadge table={RELEASE_STATUS} status={state.data.overall} prefix="Library:" title={libraryTitle(state.data)} />;
 	if (state.error) return <span className="ev-muted" title={state.error instanceof Error ? state.error.message : undefined}>Library status unavailable</span>;
 	return null;
 }
@@ -178,8 +187,7 @@ function LibraryStatus({ slug, from }: { slug: string; from: number }): ReactNod
 function TopBar({ slug }: { slug: string }): ReactNode {
 	const live = useProjectLive();
 	const run = live.run;
-	const schematic = run?.stages.find((stage) => stage.stage === "schematic");
-	const showLibrary = schematic !== undefined && schematic.status !== "pending";
+	const showLibrary = usesLibrary(run);
 	return (
 		<header className="topbar">
 			<Link to={routes.run(slug)} className="topbar__name">

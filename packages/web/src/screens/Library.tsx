@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PART_CLASSES } from "@eisler/contracts";
-import type { ArtifactEntry, AttestItemRequest, EvidenceRecord, ItemResponse, LibraryItemKind, LibraryItemRef, PartResponse, SourceRef } from "@eisler/contracts";
+import type { ArtifactEntry, AttestItemRequest, EvidenceRecord, ItemResponse, LibraryItemKind, LibraryItemRef, PartResponse, SourceRef, VerificationRecord } from "@eisler/contracts";
 import { api, urls } from "../api.js";
 import { ArtifactPane } from "../components.js";
 import { routes } from "../links.js";
 import { Link, matchRoute } from "../router.js";
-import { Async, Badge, Button, Empty, ErrorPanel, Field, PageHeader, RELEASE_STATUS, StatusBadge, formatAge, formatMoney, formatTime, useAsync, useOwnerName } from "../ui.js";
+import { Async, Badge, Button, Empty, ErrorPanel, Field, PageHeader, RELEASE_STATUS, StatusBadge, formatAge, formatMoney, formatTime, useAsync, useOwnerName, type IconName, type Tone } from "../ui.js";
+import { KIND_NAMES, UnsettledBadge, UnsettledChecks } from "../unsettled.js";
 
 const ITEM_KINDS: readonly LibraryItemKind[] = ["symbol", "footprint", "model3d"];
-const KIND_NAMES: Readonly<Record<LibraryItemKind, string>> = { symbol: "Symbol", footprint: "Footprint", model3d: "3D model" };
 const ARTIFACT_KIND = { symbol: "symbol", footprint: "footprint", model3d: "model3d" } as const;
 
 /** Library-relative file of an item (the layout in `LibraryPaths`). */
@@ -180,14 +180,22 @@ function PartBody({ data }: { data: PartResponse }): ReactNode {
 					<h2 className="section__title">Library items</h2>
 					<ul className="plain-list items">
 						{items.map((item) => (
-							<li key={`${item.kind}/${item.name}`} className="row">
-								<StatusBadge table={RELEASE_STATUS} status={item.status} />
-								<Link className="ev-link" to={routes.item(item.kind, item.name)}>
-									{KIND_NAMES[item.kind]} <span className="ev-ref">{item.name}</span>
-								</Link>
-								<span className="ev-muted">
-									{item.evidence.length} record{item.evidence.length === 1 ? "" : "s"}
-								</span>
+							<li key={`${item.kind}/${item.name}`}>
+								<div className="row">
+									<StatusBadge table={RELEASE_STATUS} status={item.status} />
+									<Link className="ev-link" to={routes.item(item.kind, item.name)}>
+										{KIND_NAMES[item.kind]} <span className="ev-ref">{item.name}</span>
+									</Link>
+									<span className="ev-muted">
+										{item.evidence.length} record{item.evidence.length === 1 ? "" : "s"}
+									</span>
+								</div>
+								{item.unsettled?.length ? (
+									<div className="items__unsettled">
+										<UnsettledBadge checks={item.unsettled} />
+										<UnsettledChecks checks={item.unsettled} />
+									</div>
+								) : null}
 							</li>
 						))}
 					</ul>
@@ -278,6 +286,12 @@ function PartBody({ data }: { data: PartResponse }): ReactNode {
 
 /* ---------- Item detail and attestation ---------- */
 
+const VERDICT_LOOK: Readonly<Record<VerificationRecord["verdict"], { tone: Tone; icon: IconName; title: string }>> = {
+	pass: { tone: "ok", icon: "check", title: "Every check passed" },
+	fail: { tone: "error", icon: "cross", title: "A check found a fault: the item is fixed and verified again" },
+	unsettled: { tone: "warning", icon: "person", title: "Every check passed except facts no stored document can settle: check those in person" },
+};
+
 function EvidenceCard({ record }: { record: EvidenceRecord }): ReactNode {
 	if (record.type === "attestation") {
 		return (
@@ -300,10 +314,11 @@ function EvidenceCard({ record }: { record: EvidenceRecord }): ReactNode {
 			</li>
 		);
 	}
+	const verdict = VERDICT_LOOK[record.verdict] ?? VERDICT_LOOK.fail;
 	return (
 		<li className="evidence">
 			<div className="row">
-				<Badge tone={record.verdict === "pass" ? "ok" : "error"} icon={record.verdict === "pass" ? "check" : "cross"}>
+				<Badge tone={verdict.tone} icon={verdict.icon} title={verdict.title}>
 					verification {record.verdict}
 				</Badge>
 				<span className="ev-ref">{record.id}</span>
@@ -326,38 +341,47 @@ function EvidenceCard({ record }: { record: EvidenceRecord }): ReactNode {
 					))}
 				</ul>
 			)}
-			<table className="ev-table">
-				<thead>
-					<tr>
-						<th>Check</th>
-						<th>Expected (datasheet)</th>
-						<th>Observed (item)</th>
-						<th>Result</th>
-					</tr>
-				</thead>
-				<tbody>
-					{record.checks.map((check) => (
-						<tr key={check.id}>
-							<td>
-								{check.description}
-								<div className="ev-muted ev-ref">{check.id}</div>
-							</td>
-							<td>
-								{check.expected}
-								<div>
-									<SourceLink source={check.source} />
-								</div>
-							</td>
-							<td>{check.observed}</td>
-							<td>
-								<Badge tone={check.pass ? "ok" : "error"} icon={check.pass ? "check" : "cross"}>
-									{check.pass ? "pass" : "fail"}
-								</Badge>
-							</td>
+			{/* A phone scrolls the four columns inside this box instead of the page. */}
+			<div className="table-scroll">
+				<table className="ev-table">
+					<thead>
+						<tr>
+							<th>Check</th>
+							<th>Expected (datasheet)</th>
+							<th>Observed (item)</th>
+							<th>Result</th>
 						</tr>
-					))}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{record.checks.map((check) => (
+							<tr key={check.id}>
+								<td>
+									{check.description}
+									<div className="ev-muted ev-ref">{check.id}</div>
+								</td>
+								<td>
+									{check.expected}
+									<div>
+										<SourceLink source={check.source} />
+									</div>
+								</td>
+								<td>{check.observed}</td>
+								<td>
+									{check.undeterminable === true && !check.pass ? (
+										<Badge tone="warning" icon="person" title="No stored document settles this: check it in person">
+											in person
+										</Badge>
+									) : (
+										<Badge tone={check.pass ? "ok" : "error"} icon={check.pass ? "check" : "cross"}>
+											{check.pass ? "pass" : "fail"}
+										</Badge>
+									)}
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
 			{record.notes ? <p className="ev-muted">{record.notes}</p> : null}
 		</li>
 	);
@@ -453,9 +477,19 @@ function ItemBody({ kind, name, data, onChanged }: { kind: LibraryItemKind; name
 				<div className="split__side stack">
 					<section className="section">
 						<h2 className="section__title">Status</h2>
-						<p>
+						<p className="row">
 							<StatusBadge table={RELEASE_STATUS} status={data.status.status} />
+							{data.status.unsettled?.length ? <UnsettledBadge checks={data.status.unsettled} /> : null}
 						</p>
+						{data.status.unsettled?.length ? (
+							<div className="stack unsettled-status">
+								<p className="ev-muted">
+									An independent verifier passed every other check; no stored document settles these. Designs may use the item as a draft. Check them on the first article, then attest
+									the item below.
+								</p>
+								<UnsettledChecks checks={data.status.unsettled} />
+							</div>
+						) : null}
 						<dl className="facts">
 							<dt>Updated</dt>
 							<dd>{formatTime(data.status.updatedAt)}</dd>

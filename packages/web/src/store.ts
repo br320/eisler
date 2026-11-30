@@ -1,11 +1,23 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
-import type { AgentActivity, AgentLive, Feedback, ProjectSummary, RunState, ServerEvent, StageState } from "@eisler/contracts";
+import type { AgentActivity, AgentLive, Feedback, ProgressRecord, ProjectSummary, RunState, ServerEvent, StageProgress, StageState, StallAction, UpstreamChange } from "@eisler/contracts";
 import { api, ApiError, urls } from "./api.js";
 
 export interface ActivityItem extends AgentActivity {
 	readonly seq: number;
 	readonly at: string;
 }
+
+/** Something the harness did by itself, listed in the activity feed between the agents' steps. */
+export type HarnessItem =
+	/** A stage asked for an earlier stage to change, and the run went back to it. */
+	| { readonly kind: "upstream"; readonly seq: number; readonly at: string; readonly change: UpstreamChange }
+	/** A round ended in a stall and the harness answered it (`record.action`). */
+	| { readonly kind: "stall"; readonly seq: number; readonly at: string; readonly record: ProgressRecord };
+
+export type FeedItem = ActivityItem | HarnessItem;
+
+/** The actions that answer a stall with new information; the others only continue or pass. */
+export const STALL_ACTIONS: readonly StallAction[] = ["critics", "change-method", "effort", "arbitrate", "upstream"];
 
 /** Counters that change when a kind of stored record may have changed; screens refetch when theirs moves. */
 export interface Versions {
@@ -22,8 +34,13 @@ export interface ProjectLive {
 	readonly project?: ProjectSummary;
 	readonly run?: RunState;
 	readonly connection: "connecting" | "live" | "reconnecting";
-	/** The most recent agent activity, oldest first (a ring of `ACTIVITY_LIMIT`). */
-	readonly activity: readonly ActivityItem[];
+	/** The most recent agent activity and harness actions, oldest first (a ring of `ACTIVITY_LIMIT`). */
+	readonly activity: readonly FeedItem[];
+	/**
+	 * Upstream changes requested while this page was open, oldest first. The run state does not carry them: after a
+	 * reload only the decision log has them.
+	 */
+	readonly upstream: readonly UpstreamChange[];
 	/**
 	 * What each working agent is doing now. A state, not a log: replaced as a whole by every run snapshot (first
 	 * message of each connection, every REST answer) and per conversation by `live` events.
@@ -42,7 +59,18 @@ const ACTIVITY_NOTIFY_MS = 80;
 /** Wait before reopening a stream the browser gave up on; doubles per failed attempt up to the maximum. */
 const REOPEN_MIN_MS = 2_000;
 const REOPEN_MAX_MS = 30_000;
-const EVENT_TYPES = ["run", "stage", "activity", "live", "artifacts", "decision", "feedback", "gate", "escalation", "metrics"] as const;
+const UPSTREAM_LIMIT = 50;
+const EVENT_TYPES = ["run", "stage", "activity", "live", "artifacts", "decision", "feedback", "gate", "escalation", "metrics", "progress", "upstream"] as const;
+
+/** The stage's progress as a progress record states it (the record also carries what only the log needs). */
+export function progressOf(record: ProgressRecord): StageProgress {
+	const { kind, defects, best, bestIteration, history, class: roundClass, flatRounds, injections, action } = record;
+	return { kind, defects, best, bestIteration, history, class: roundClass, flatRounds, injections, action };
+}
+
+function patchProgress(stages: readonly StageState[], record: ProgressRecord): StageState[] {
+	return stages.map((stage) => (stage.key === record.stageKey ? { ...stage, progress: progressOf(record) } : stage));
+}
 
 function upsertStage(stages: readonly StageState[], stage: StageState): StageState[] {
 	const index = stages.findIndex((entry) => entry.key === stage.key);
@@ -78,6 +106,7 @@ export class ProjectStore {
 			slug,
 			connection: "connecting",
 			activity: [],
+			upstream: [],
 			agents: [],
 			feedback: [],
 			changed: new Map(),
@@ -169,6 +198,8 @@ export class ProjectStore {
 		return {
 			run,
 			...(run.live === undefined ? {} : { agents: run.live }),
+			// The run state carries the reopenings, so their reasons survive a reload of the page.
+			...(run.upstream === undefined || run.upstream.length <= this.state.upstream.length ? {} : { upstream: run.upstream }),
 			lastActivityAt: later(run.lastActivityAt ?? run.updatedAt, run.live === undefined ? this.state.lastActivityAt : undefined),
 		};
 	}
@@ -223,7 +254,26 @@ export class ProjectStore {
 			case "metrics":
 				this.set({ versions: bump("metrics") });
 				break;
+			case "progress": {
+				// The round's figures replace the stage's at once; a `stage` event that follows says the same.
+				const { record } = event;
+				const run = state.run ? { ...state.run, stages: patchProgress(state.run.stages, record) } : state.run;
+				// An upstream action is listed by its own event, which says what was asked.
+				const listed = STALL_ACTIONS.includes(record.action) && record.action !== "upstream";
+				this.set({ run, ...(listed ? { activity: this.withItem({ kind: "stall", seq: event.seq, at: event.at, record }) } : {}) });
+				break;
+			}
+			case "upstream":
+				this.set({
+					activity: this.withItem({ kind: "upstream", seq: event.seq, at: event.at, change: event.change }),
+					upstream: [...state.upstream, event.change].slice(-UPSTREAM_LIMIT),
+				});
+				break;
 		}
+	}
+
+	private withItem(item: HarnessItem): FeedItem[] {
+		return [...this.state.activity, item].slice(-ACTIVITY_LIMIT);
 	}
 
 	private set(patch: Partial<ProjectLive>): void {

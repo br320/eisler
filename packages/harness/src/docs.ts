@@ -71,6 +71,8 @@ export type RunDocState = {
 	startedAt?: string;
 	updatedAt: string;
 	detail?: string;
+	/** Upstream changes that reopened earlier stages, newest last (at most 20); contract `RunState.upstream`. */
+	upstream?: UpstreamDocState[];
 	/** Task id of the `eisler.run` task that drives (or last drove) the run. Not part of `RunState`. */
 	runTaskId?: number;
 	escalationCount: number;

@@ -1,6 +1,9 @@
-import { AGENT_ROLES } from "@eisler/contracts";
+import { AGENT_ROLES, STAGE_IDS } from "@eisler/contracts";
 import type { AgentRole, AttestItemRequest, CreateProjectRequest, Feedback, GateDecision, ModelsStatus, NewFeedback, ProjectSummary, RunEvent, RunState, RoleModel, ServerEvent, ViewDescriptor } from "@eisler/contracts";
 import * as data from "./data.js";
+
+/** Where an approved gate leads. */
+const STAGE_AFTER_GATE = STAGE_IDS[STAGE_IDS.indexOf("gate") + 1] ?? "gate";
 
 export interface MockRequest {
 	readonly method: string;
@@ -96,6 +99,12 @@ export class MockBackend {
 		if (event.type === "stage") {
 			const run = this.run(project);
 			this.setRun(project, { ...run, stages: run.stages.some((stage) => stage.key === event.stage.key) ? run.stages.map((stage) => (stage.key === event.stage.key ? event.stage : stage)) : [...run.stages, event.stage] });
+		}
+		if (event.type === "progress") {
+			// As the harness does: the stage's state carries the latest round's progress.
+			const run = this.run(project);
+			const { stageKey: _stageKey, iteration: _iteration, closed: _closed, opened: _opened, changed: _changed, recurring: _recurring, at: _at, ...progress } = event.record;
+			this.setRun(project, { ...run, stages: run.stages.map((stage) => (stage.key === event.record.stageKey ? { ...stage, progress } : stage)) });
 		}
 		if (event.type === "feedback") {
 			const index = this.feedback.findIndex((item) => item.id === event.feedback.id);
@@ -288,7 +297,7 @@ export class MockBackend {
 		if (decision.round !== run.gate?.round) return fail(409, "conflict", `the gate is at round ${run.gate?.round}, not ${decision.round}`);
 		this.decisions.set(slug, { ...decision, decidedAt: new Date().toISOString() });
 		this.emit(slug, { type: "gate", open: false, round: decision.round });
-		this.emit(slug, { type: "run", state: { ...run, status: "running", gate: { open: false, round: decision.round }, currentStage: decision.action === "approve" ? "schematic" : "concept:power-stage" } });
+		this.emit(slug, { type: "run", state: { ...run, status: "running", gate: { open: false, round: decision.round }, currentStage: decision.action === "approve" ? STAGE_AFTER_GATE : "concept:power-stage" } });
 		return ok({ accepted: true });
 	}
 
@@ -309,8 +318,11 @@ export class MockBackend {
 			if (!status) return fail(404, "not_found", `No ${kind} named ${name}`);
 			if (method === "POST" && action === "attest") {
 				const request = body as AttestItemRequest;
-				if (status.status === "draft") return fail(409, "conflict", `${name} is a draft: it must be datasheet-verified before it can be attested`);
-				return ok({ ...status, status: request.grants, updatedAt: new Date().toISOString() }, 201);
+				// An unsettled draft is what an in-person check is for: it may be attested prototype-proven.
+				const settledInPerson = status.unsettled !== undefined && request.grants === "prototype-proven";
+				if (status.status === "draft" && !settledInPerson) return fail(409, "conflict", `${name} is a draft: it must be datasheet-verified before it can be attested`);
+				const { unsettled: _unsettled, ...settled } = status;
+				return ok({ ...settled, status: request.grants, updatedAt: new Date().toISOString() }, 201);
 			}
 			return ok({ status, evidence: data.itemEvidence.filter((record) => record.item.kind === kind && record.item.name === name), usedBy: data.parts.filter((part) => part[kind === "model3d" ? "model3d" : (kind as "symbol" | "footprint")] === name).map((part) => part.ipn) });
 		}

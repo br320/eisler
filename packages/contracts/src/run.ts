@@ -304,6 +304,8 @@ export interface RunState {
 	readonly updatedAt: IsoTime;
 	/** Why the run failed or stopped, when it did. */
 	readonly detail?: string;
+	/** Earlier stages reopened by `request_upstream_change`, oldest first (the newest 20). Absent: none. */
+	readonly upstream?: readonly UpstreamChange[];
 	/**
 	 * What each working agent conversation is doing right now, read from its live state when the run state is
 	 * asked for (never stored). Absent or empty: no agent has a model request in flight or a tool running.

@@ -6,8 +6,9 @@ import { api } from "../api.js";
 import { artifactLink } from "../links.js";
 import { navigate } from "../router.js";
 import { useProjectLive } from "../store.js";
+import { InPersonChecks, usesLibrary, type UnsettledItem } from "../unsettled.js";
 import { WaiverPanel } from "../waivers.js";
-import { Async, Badge, CHECK_STATUS, Empty, PageHeader, StatusBadge, VERDICT_STATUS, look, useAsync } from "../ui.js";
+import { Async, Badge, CHECK_STATUS, Empty, ErrorPanel, PageHeader, StatusBadge, VERDICT_STATUS, look, useAsync } from "../ui.js";
 
 interface Round {
 	readonly iteration: number;
@@ -85,7 +86,7 @@ function ReviewColumn({ review, responses, onOpen }: { review: Review | undefine
 	);
 }
 
-function RoundView({ slug, round, responses, latest }: { slug: string; round: Round; responses: ReviewsResponse["responses"]; latest: boolean }): ReactNode {
+function RoundView({ slug, round, responses, latest, unsettled }: { slug: string; round: Round; responses: ReviewsResponse["responses"]; latest: boolean; unsettled: readonly UnsettledItem[] }): ReactNode {
 	const open = (at: ArtifactRef): void => navigate(artifactLink(slug, at));
 	const failing = round.checks.filter((check) => check.status !== "pass");
 	const passing = round.checks.filter((check) => check.status === "pass");
@@ -97,7 +98,7 @@ function RoundView({ slug, round, responses, latest }: { slug: string; round: Ro
 					{failing.map((check) => (
 						<Fragment key={check.checkId}>
 							<CheckResultView result={check} onOpenIssue={open} />
-							{latest ? <WaiverPanel slug={slug} result={check} /> : null}
+							{latest ? <WaiverPanel slug={slug} result={check} unsettled={unsettled} /> : null}
 						</Fragment>
 					))}
 					{passing.map((check) => (
@@ -130,10 +131,10 @@ function roundSummary(round: Round): ReactNode {
 	const failed = round.checks.filter((check) => check.status !== "pass").length;
 	return (
 		<>
-			<strong>Iteration {round.iteration}</strong>
+			<strong>Round {round.iteration}</strong>
 			{round.checks.length > 0 ? (
 				<Badge tone={failed > 0 ? "error" : "ok"} icon={failed > 0 ? "cross" : "check"}>
-					{failed > 0 ? `${failed} of ${round.checks.length} checks failing` : `${round.checks.length} checks pass`}
+					{failed > 0 ? `${failed} of ${round.checks.length} checks failing` : round.checks.length === 1 ? "1 check passes" : `${round.checks.length} checks pass`}
 				</Badge>
 			) : null}
 			{round.reviews.map((review) => (
@@ -151,11 +152,17 @@ export default function Reviews({ slug }: { slug: string }): ReactNode {
 		const [checks, reviews] = await Promise.all([api.checks(slug, true), api.reviews(slug)]);
 		return { checks, reviews };
 	}, [slug, live.versions.records]);
+	// The design's library snapshot exists from the library stage on; before that the report has nothing to say.
+	const inUse = usesLibrary(live.run);
+	const report = useAsync(() => (inUse ? api.statusReport(slug) : Promise.resolve(undefined)), [slug, inUse, live.versions.records]);
+	const unsettled = report.data?.unsettled ?? [];
 	const order = useMemo(() => new Map((live.run?.stages ?? []).map((stage, index) => [stage.key, index])), [live.run?.stages]);
 
 	return (
 		<div className="page">
 			<PageHeader title="Checks and reviews" lead="Every round of every stage: the deterministic checks first, then the blind critic and the design-review critic side by side." />
+			{report.error ? <ErrorPanel compact title="Could not load the library status, so items that need an in-person check are not listed" error={report.error} onRetry={report.reload} /> : null}
+			<InPersonChecks items={unsettled} />
 			<Async state={state} what="the checks and reviews">
 				{({ checks, reviews }) => {
 					const stages = groupRounds(checks.results, reviews.reviews).sort((a, b) => (order.get(a.stageKey) ?? 999) - (order.get(b.stageKey) ?? 999) || a.stageKey.localeCompare(b.stageKey));
@@ -166,7 +173,7 @@ export default function Reviews({ slug }: { slug: string }): ReactNode {
 							{stage.rounds.map((round, index) => (
 								<details key={round.iteration} className="fold" open={index === 0}>
 									<summary className="fold__summary">{roundSummary(round)}</summary>
-									<RoundView slug={slug} round={round} responses={reviews.responses} latest={index === 0} />
+									<RoundView slug={slug} round={round} responses={reviews.responses} latest={index === 0} unsettled={unsettled} />
 								</details>
 							))}
 						</section>

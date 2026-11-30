@@ -14,10 +14,11 @@ npm run build -w @eisler/web            # vite build → packages/web/dist-stati
 npm run dev -w @eisler/web              # Vite on :5184, /api proxied to 127.0.0.1:8080 (EISLER_SERVER=<url> to change)
 npm run dev:mock -w @eisler/web         # the whole app with no backend: canned data and a scripted event stream
 npm run typecheck -w @eisler/web        # src (tsc -b) + tests + dev scripts + vite.config (tsconfig.dev.json)
-npx vitest run packages/web             # 16 tests, ~12 s (one file runs a production build)
+npx vitest run packages/web             # 30 tests, ~25 s (one file runs a production build)
 
-node packages/web/dev/serve-fixture.ts [--port 8090] [--token secret] [--script-after 15]
-                                        # the REAL @eisler/server + built site + fixture workspace (below)
+node packages/web/dev/serve-fixture.ts [--port 8090] [--token secret] [--script-after 15] [--reopen]
+                                        # the REAL @eisler/server + built site + fixture workspace (below);
+                                        # --reopen: after the routing round, routing reopens placement
 node packages/web/dev/check-app.mjs --url http://127.0.0.1:8090 --theme dark name=/path@waitMs ...
                                         # headless Chromium: screenshot per route, console errors, off-origin requests
 ```
@@ -40,10 +41,12 @@ app: it talks to the origin it was loaded from.
 | `src/theme.ts` | `system` / `light` / `dark`, stored under `eisler.theme`, applied as `data-theme` on `<html>` |
 | `src/screens/*.tsx` | one file per screen: Projects, Run, Gate, Artifacts, Reviews, Decisions, Analyses, Metrics, Feedback, Report, Transcript, Library |
 | `src/app.css` | layout only; no colour, size or font that is not an `--ev-*` variable (one exception: the modal scrim) |
-| `src/mock/data.ts` | canned data: three projects (running in routing, waiting at the gate, escalated), records, library, an event script |
+| `src/progress.tsx` | a stage's progress in words: `ROUND_CLASS`, `stallLook`, `figureLabel`, `historyRounds`, `Sparkline`, `StageProgressLine` (see "Harness v2" below) |
+| `src/unsettled.tsx` | library items that need an in-person check: `UnsettledBadge`, `UnsettledChecks`, `InPersonChecks`, `usesLibrary`, `KIND_NAMES` |
+| `src/mock/data.ts` | canned data: three projects (running in routing with a stall the critics diagnose, waiting at the gate, escalated on its cost limit), records, library (one unsettled footprint), the event `script` and a `reopenScript` |
 | `src/mock/backend.ts` | `MockBackend`: the server's routes in memory, `requests` log, `overrides`, `emit` |
 | `src/mock/install.ts` | `installMock` (replaces `fetch` for `/api/` and `EventSource`), `playScript`, `startBrowserMock` |
-| `test/app.test.tsx` | 13 component/integration tests against the mock API (acceptance 2) |
+| `test/app.test.tsx` | 25 component/integration tests against the mock API (acceptance 2) |
 | `test/build.test.ts` | builds the site and checks names, initial size and external references (acceptance 1) |
 | `dev/serve-fixture.ts` | real server + scripted controller + fixture workspace, for acceptance 3 and for looking at the app |
 | `dev/check-app.mjs`, `dev/flows.mjs` | browser check over the DevTools protocol; `flows.mjs` holds the interactive steps |
@@ -229,7 +232,7 @@ address".
   their note, read-only.
 - The activity feed pairs a tool end with the oldest open call of the same tool in the same conversation
   (`AgentActivity` has no call id). Parallel calls that finish out of order get each other's result line.
-- `LibraryStatus` in the header asks `status-report` once the schematic stage has started; when that call fails
+- `LibraryStatus` in the header asks `status-report` once a stage from `library` on has started (`usesLibrary`); when that call fails
   it shows "Library status unavailable" (the reason is the tooltip) rather than an error panel.
 - An activity burst older than the store's 500-item ring is gone from the feed; the transcript has everything.
 - A reconnect the browser does by itself (dropped connection) replaces run state from the snapshot but does not
@@ -507,7 +510,11 @@ from `result.data.belowMinimum` (results written before this change have none: t
 content). Items already waived show "accepted by the owner (D-nnnn)". Items are read from the issues' `at.path`
 (`library:footprints/…/<name>.kicad_mod`). Styles `.waiver*` in `app.css` wrap long names (no sideways scroll on
 a phone; the textarea and buttons use the existing 44 px / 16 px touch sizes). The top bar's library badge title
-lists the waivers. Not added to the mock backend (`src/mock/backend.ts`); not checked in a headless browser.
+lists the waivers. Not added to the mock backend (`src/mock/backend.ts`).
+
+**Changed 2026-11-30 (harness v2):** the waiver is no longer a step the run waits for. The panel says so, the button
+is a quiet "Accept for this design…", and an item the status report lists as `unsettled` shows "needs an in-person
+check" with its reasons instead of the button. See "Harness v2" below.
 
 ## Overlay toggles on the drawings (2026-11-29)
 
@@ -540,3 +547,130 @@ Run page, Stages list: every unfinished started stage (not intake or gate) has a
 Escalation sheet: an extra button "Retry and let the critics review despite failing checks" (not for `check-error`,
 not when the override is already on; then the sheet says it is on). It sends `reviewDespiteChecks: true` with the retry.
 Verified with `dev/check-app.mjs` on phone and desktop against a copy of a live project: no overflow, buttons wrap on phones.
+
+## Harness v2: no round limit, progress, library stage, unsettled items (2026-11-30)
+
+The owner's requirements of 2026-11-30 (contracts `b1e77c3`, `da87e80`): a stage runs until it passes or the owner
+stops it; stalls are answered by the harness ("stall actions"), not by the owner; a `library` stage runs after the
+gate; library facts no document can settle are `unsettled` and listed for an in-person check. **No server change**
+(the server already passes run state, every event type, metrics and stage requirements through).
+
+What the owner sees:
+
+- **Run, stage rows.** "round 12" while a stage works, "12 rounds" once it has finished, "paused at round 12" when it
+  waits again; no cap anywhere. Under the title, when `StageState.progress` exists (`StageProgressLine`): a sparkline
+  of `progress.history` (zero baseline, muted line, accent dot for the latest value, a ring at an earlier best; each
+  round a hover target "Round 9: 67 failing check items"), the figure ("67 failing check items" for a checkpoint
+  round, "1 open blocking issue" for a review round), "best 24 in round 19" or "best so far (round 9)", the round class
+  chip (`flat: nothing changed`, `flat: churning`, `flat: slow`, `no change made`, `worse than the best`, `improving`;
+  none for `first`) and the stall action chip (`critics diagnosing`, `change of method`, `effort raised`,
+  `arbitration`, `reopened placement`; none for `continue` / `pass`). Tooltips give the sentence behind each chip,
+  flat rounds and new-information steps. A finished stage shows the line only when its history has more than one round.
+- **Reopened stages.** A stage back at work after an `upstream` event says "Reopened by routing: <items>"; a stage
+  that went back to pending (with rounds behind it) says "Waiting: it asked for placement to change, and resumes after
+  it." or, without the event, "Waiting: the run went back to an earlier stage (<current>); …". Its chips are muted.
+- **Activity feed.** Harness rows between the agents' steps (warning-coloured edge, only under "All"): "Routing
+  reopened placement: <what>; <what>" from `upstream` events, and "Routing, round 13: 1 open blocking issue, flat:
+  churning → change of method; open for two rounds or more: blind critic's B1 (round 10), 2 rounds" from `progress`
+  events whose action is a stall action. A tap shows the full text (reasons, evidence, decision id).
+- **Escalations.** Banner: "Stage “x” cannot go on by itself and waits for you." Reasons: check-error,
+  agent-failure, budget ("reached the cost limit set for it"); `iteration-limit` still renders ("used every review
+  round an older run allowed"). The sheet's text no longer says retry "gives more rounds".
+- **Library stage** appears wherever stages are listed, from `GET /api/stages` and `STAGE_IDS` only (timeline, "Re-run
+  from" picker, whose default is now the first stage after the gate, Feedback re-run). The top bar's library badge
+  shows from the first started stage at or after `library` (`usesLibrary`), and its tooltip counts the items that
+  need an in-person check.
+- **Checks and reviews.** A "Needs an in-person check" section at the top from `StatusReport.unsettled` (each check id,
+  the verifier's reason, the record id, a link to the item page). The waiver panel no longer reads as a step the run
+  waits for (see the waiver section above); folds say "Round n".
+- **Library.** Part page: under an item with `unsettled`, the badge and its checks. Item page: the badge, a sentence
+  (designs may use it as a draft; check on the first article, then attest) and the checks. Evidence: verdict
+  `unsettled` is a warning badge; a check with `undeterminable` shows "in person" instead of "fail".
+- **Capability (metrics).** Columns "Rounds" (was Iterations) and "Tokens" (in · out, and "cache … read · … written"
+  when a usage line has cache figures; the per-role tooltip has every figure). "Progress" (sparkline + first → last),
+  "Stall actions" and "Compactions" appear only when some line has them, with totals.
+
+Code:
+
+| Where | What |
+|---|---|
+| `store.ts` | listens to `progress` and `upstream`; a `progress` record replaces the stage's `progress` at once (`progressOf`); `activity` is now `FeedItem[]` (`ActivityItem` or `HarnessItem`); `ProjectLive.upstream` keeps the last 50 upstream changes seen by this page; `STALL_ACTIONS` |
+| `progress.tsx` | `ROUND_CLASS`, `stallLook(action, reopened?)`, `figureLabel`, `inSentence`, `historyRounds`, `Sparkline`, `ProgressSparkline`, `StageProgressLine` |
+| `unsettled.tsx` | `usesLibrary(run)`, `UnsettledBadge`, `UnsettledChecks`, `InPersonChecks`, `KIND_NAMES` |
+| `screens/Run.tsx` | `stageTitles`, `roundLabel`, `reopenNote`, harness feed rows (`harnessText`), escalation texts, `FIRST_AFTER_GATE` |
+| `mock/data.ts` | no `maxIterations`; `library` requirement and state (passed, 4 rounds); routing stalled at 67 in round 10 with the critics diagnosing (`routingProgress`); `script` ends with `round11` (67 → 61, improving) as round 12 starts; `reopenScript` (routing reopens placement); led-driver escalated on `budget`, `oldEscalation` (`iteration-limit`); one unsettled footprint (`inductorPin1`) in items, evidence and the status report; metrics with cache tokens, progress, stall actions, compactions |
+| `mock/backend.ts`, `dev/serve-fixture.ts` | an approved gate leads to the stage after the gate; an unsettled draft may be attested `prototype-proven` (the library's rule in `packages/verification/src/records.ts`) |
+
+```tsx
+<StageProgressLine progress={state.progress} iteration={state.iteration} reopened="placement" />
+historyRounds({ ...progress, history: [9, 4, 4, 0], best: 0, bestIteration: 4 }, 4);   // [1, 2, 3, 4]
+<InPersonChecks items={report.unsettled ?? []} />
+```
+
+Decisions:
+
+- **Round numbers on the sparkline come from `bestIteration`.** The harness moves `bestIteration` only when the figure
+  falls below the best (`packages/harness/src/progress.ts`), so the first history entry equal to `best` is that round.
+  The placing is used only when the last entry lands on the current round or the one before (a round in progress has
+  no figure yet: the harness increments `iteration` when it sends the generator back); otherwise points are labelled
+  "Round k of this attempt".
+- **A `progress` event patches the stage's progress** so the row moves even if no `stage` event follows; a later
+  `stage` or `run` event replaces it as before.
+- **Upstream changes are kept per page.** `RunState` does not carry them and the server replays events only after a
+  `Last-Event-ID`, so after a reload a reopened stage shows only its status and the generic "went back to an earlier
+  stage" note; the request is in the decision log (`UpstreamChange.decisionId`).
+- **The status report is fetched on the Checks screen only once the library is in use** (`usesLibrary`); a failure
+  then shows a compact error saying the in-person list is missing, never a silent empty list.
+- **A stall row is not written for an `upstream` action**: the `upstream` event that comes with it says more.
+- **Metrics keep the old columns where they were**: Progress sits after Rounds; Stall actions, Compactions and Tokens
+  come last. The table already scrolled sideways inside its box at 1280 px before this change.
+
+Smaller changes on the way: the Gate's approve hint no longer says "Approving starts the schematic" (it says the run
+goes on by itself and comes back only if it cannot go on at all); the verification table of an evidence record now
+sits in a `.table-scroll` box (it made the item page scroll sideways on a phone once the mock had such a record);
+"1 check passes" instead of "1 checks pass"; `serve-fixture.ts --reopen` plays `reopenScript` after the routing
+round, and `dev/flows.mjs` has a `reopen` step for it (`live` still expects the routing round alone).
+
+### Verified (harness v2)
+
+- `npm run typecheck -w @eisler/web`: clean. `npm run build:web`: passes (viewers, then web; `tsc -b` clean).
+- `npx vitest run packages/web packages/viewers`: **59 passed** (web 30: `app.test.tsx` 25, `evidence.test.ts` 2,
+  `build.test.ts` 3; viewers 29). New in `app.test.tsx`: the routing row before and after the script (round,
+  figure, best, class, stall chip, the sparkline's accessible series) and "12 rounds" once passed; a reopen
+  (`reopenScript`): routing pending "paused at round 12" with "reopened placement" and the waiting note, placement
+  "Reopened by routing: …", the harness lines in the feed (upstream and a `change-method` stall with a recurring
+  issue) and their absence under one conversation's tab; an `iteration-limit` escalation still renders; the Checks
+  screen's in-person list and a failing `verification.status` (as the new check writes it: an `unsettled` warning
+  with `belowMinimum[].unsettled`) showing the unsettled item without an accept button and the other with one; the
+  item page's unsettled check and `unsettled` verdict; the metrics columns and figures.
+- Real server, built site, headless Chromium 158 (`dev/check-app.mjs` against `dev/serve-fixture.ts`, port 8095):
+  desktop 1440 × 900 light: Run, escalation (budget), Checks and reviews, Capability, part `IND-00004`, item
+  `footprint/L_Coilcraft_XAL7070`: no console error, no off-origin request, except the fixture's known
+  `GET /api/models` 404 on the Run screen. `flows.mjs live` (Stop, Start again, the script through the server's event
+  stream): routing ends "Generating · round 12 · 61 failing check items · best so far (round 11) · improving", 9
+  activity lines. `flows.mjs reopen` against `--reopen`: as in the unit test. Phone 390 × 844 dark (touch): Run
+  after the reopen, Checks, Capability, part, item, escalation: no sideways or document scroll (the item page did
+  scroll sideways before the evidence-table fix above; re-checked clean). Every screenshot was looked at.
+- Screenshots: `packages/web/docs/screenshots/v2/` (`run-stall-light`, `run-reopen-light`, `run-reopen-phone-dark`,
+  `checks-in-person-light`, `metrics-light`, `item-unsettled-light`, `escalation-budget-light`).
+- Not checked in a browser: the waiver panel with an unsettled item (the fixture has no failing
+  `verification.status`; the unit test covers it), tablet and landscape sizes.
+
+Not done / limits:
+
+- Not run against the v2 harness (it is being rewritten): `progress`, `upstream`, `unsettled` came from mock data
+  and the fixture. Check against the first real v2 run: that the harness emits `stage` with `progress` (or `progress`
+  events), the shape of `recurring[].issue` (`harnessText` reads `critic:round:findingId`, anything else verbatim),
+  and that `history` stays one kind of round (the anchor above assumes it).
+- The parts list cannot show unsettled items: `PartsListResponse` carries one status per part.
+- The arbiter's ruling (`reviews/<stage>/<NN>/arbitration.json`) and `Finding.restates` are not shown: the reviews
+  route does not return arbitrations, and the task did not ask for them.
+- `ProgressRecord.closed` / `opened` / `changed` are not shown (only `recurring`, in the feed's stall rows).
+
+Issues for other owners:
+
+- **integrator (contracts)**: a reload loses upstream changes. `RunState.upstream?: readonly UpstreamChange[]` (the
+  open requests) or `StageState.reopenedBy?: UpstreamChange` would let the Run screen say why a stage was reopened
+  after a reload. `PartsListResponse` could carry `unsettled: number` per part for the parts list.
+- **harness**: the web reads `StageState.progress` for the row and `progress` events for the feed's stall rows; an
+  action is listed when it is `critics`, `change-method`, `effort` or `arbitrate`.

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { CheckResult, LibraryItemKind } from "@eisler/contracts";
 import { api } from "./api.js";
 import { Badge, Button, ErrorPanel, Field, useOwnerName } from "./ui.js";
+import { UnsettledBadge, UnsettledChecks, type UnsettledItem } from "./unsettled.js";
 
 /** One library item `verification.status` found below the minimum status, as the owner may accept it. */
 export interface BelowMinimumItem {
@@ -12,6 +13,8 @@ export interface BelowMinimumItem {
 	readonly message: string;
 	/** The owner's decision id when the item is already accepted for this design. */
 	readonly waivedBy?: string;
+	/** Set when the check found the item `unsettled`: the checklist ids no stored document settles. */
+	readonly unsettled?: readonly string[];
 }
 
 const LIBRARY_PATH = /^library:(symbols\/(.+)\.kicad_sym|footprints\/[^/]+\.pretty\/(.+)\.kicad_mod|models\/(.+)\.step)$/;
@@ -25,8 +28,11 @@ function itemOfPath(path: string | undefined): { kind: LibraryItemKind; name: st
 }
 
 interface CheckData {
-	readonly belowMinimum?: readonly { kind: LibraryItemKind; name: string; contentHash: string; waivedBy?: string }[];
+	readonly belowMinimum?: readonly { kind: LibraryItemKind; name: string; contentHash: string; waivedBy?: string; unsettled?: readonly string[] }[];
 }
+
+/** Issue codes of `verification.status` that name one below-minimum item (`unsettled` since 2026-11-30). */
+const ITEM_CODES = new Set(["below-minimum-status", "owner-waiver", "unsettled"]);
 
 /** The below-minimum items of a `verification.status` result, with the check's message for each. */
 export function belowMinimumItems(result: CheckResult): BelowMinimumItem[] {
@@ -35,12 +41,19 @@ export function belowMinimumItems(result: CheckResult): BelowMinimumItem[] {
 	const known = new Map((data.belowMinimum ?? []).map((item) => [`${item.kind}:${item.name}`, item]));
 	const items: BelowMinimumItem[] = [];
 	for (const issue of result.issues) {
-		if (issue.code !== "below-minimum-status" && issue.code !== "owner-waiver") continue;
+		if (!ITEM_CODES.has(issue.code)) continue;
 		const item = itemOfPath(issue.at?.path);
 		if (!item) continue;
 		const listed = known.get(`${item.kind}:${item.name}`);
 		const waivedBy = listed?.waivedBy ?? (issue.code === "owner-waiver" ? "" : undefined);
-		items.push({ ...item, message: issue.message, ...(listed ? { contentHash: listed.contentHash } : {}), ...(waivedBy === undefined ? {} : { waivedBy }) });
+		const unsettled = listed?.unsettled ?? (issue.code === "unsettled" ? [] : undefined);
+		items.push({
+			...item,
+			message: issue.message,
+			...(listed ? { contentHash: listed.contentHash } : {}),
+			...(waivedBy === undefined ? {} : { waivedBy }),
+			...(unsettled === undefined ? {} : { unsettled }),
+		});
 	}
 	return items;
 }
@@ -94,9 +107,14 @@ function WaiverForm({ slug, item, onDone }: { slug: string; item: BelowMinimumIt
 	);
 }
 
-function WaiverRow({ slug, item }: { slug: string; item: BelowMinimumItem }): ReactNode {
+/**
+ * One below-minimum item. `unsettled`: the status report's entry for it, with the reasons. An item the check or the
+ * report calls unsettled needs an in-person check, so no acceptance is offered.
+ */
+function WaiverRow({ slug, item, unsettled }: { slug: string; item: BelowMinimumItem; unsettled?: UnsettledItem }): ReactNode {
 	const [open, setOpen] = useState(false);
 	const [accepted, setAccepted] = useState<string | undefined>(item.waivedBy);
+	const inPerson = unsettled !== undefined || item.unsettled !== undefined;
 	return (
 		<li className="waiver">
 			<div className="row waiver__head">
@@ -107,14 +125,17 @@ function WaiverRow({ slug, item }: { slug: string; item: BelowMinimumItem }): Re
 					<Badge tone="warning" icon="check">
 						accepted by the owner{accepted ? ` (${accepted})` : ""}
 					</Badge>
+				) : inPerson ? (
+					<UnsettledBadge checks={unsettled?.checks ?? (item.unsettled ?? []).map((id) => ({ id, reason: "no stored document settles it", recordId: "" }))} />
 				) : (
-					<Button aria-expanded={open} onClick={() => setOpen(!open)}>
-						{open ? "Cancel" : "Accept for this design"}
+					<Button variant="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
+						{open ? "Cancel" : "Accept for this design…"}
 					</Button>
 				)}
 			</div>
 			<p className="waiver__message">{item.message}</p>
-			{open && accepted === undefined ? (
+			{unsettled && accepted === undefined ? <UnsettledChecks checks={unsettled.checks} /> : null}
+			{open && accepted === undefined && !inPerson ? (
 				<WaiverForm
 					slug={slug}
 					item={item}
@@ -128,22 +149,30 @@ function WaiverRow({ slug, item }: { slug: string; item: BelowMinimumItem }): Re
 	);
 }
 
+/** The unsettled entry for a below-minimum item: same item, and the same content when the check recorded it. */
+function unsettledFor(item: BelowMinimumItem, unsettled: readonly UnsettledItem[]): UnsettledItem | undefined {
+	return unsettled.find((entry) => entry.kind === item.kind && entry.name === item.name && (item.contentHash === undefined || entry.contentHash === item.contentHash));
+}
+
 /**
- * The owner's way past a library item that cannot reach the minimum status for this design (a datasheet that is
- * silent on a checklist point): accept it, with a reason, for this project only.
+ * The library items a failing `verification.status` found below the minimum status. The run does not wait for the
+ * owner here: the agent fixes what its verifier found wrong, and an item no document can settle is `unsettled` (it
+ * needs an in-person check, not a waiver). Accepting an item for this design remains possible, as projects recorded
+ * before 2026-11-30 needed it.
  */
-export function WaiverPanel({ slug, result }: { slug: string; result: CheckResult }): ReactNode {
+export function WaiverPanel({ slug, result, unsettled = [] }: { slug: string; result: CheckResult; unsettled?: readonly UnsettledItem[] }): ReactNode {
 	const items = belowMinimumItems(result);
 	if (items.length === 0) return null;
 	return (
 		<div className="responses waivers">
 			<h4 className="ev-label">Library items below the minimum status</h4>
 			<p className="ev-muted">
-				The agent fixes items its verifier found wrong. Accept an item here only when its datasheet cannot settle a point (for example no pin 1 is assigned) and you will settle it yourself; the check then reports it as a warning for this design.
+				Nothing here waits for you. The agent fixes what its verifier found wrong; an item whose datasheet cannot settle a point (for example no pin 1 is assigned) is listed as
+				needing an in-person check. You can still accept an item for this design yourself; the check then reports it as a warning.
 			</p>
 			<ul className="plain-list">
 				{items.map((item) => (
-					<WaiverRow key={`${item.kind}:${item.name}`} slug={slug} item={item} />
+					<WaiverRow key={`${item.kind}:${item.name}`} slug={slug} item={item} unsettled={unsettledFor(item, unsettled)} />
 				))}
 			</ul>
 		</div>

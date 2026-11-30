@@ -2,12 +2,12 @@
 // KiCad's pic_programmer demo as the design, the mock data of `src/mock/data.ts` as run state and records.
 // For looking at the app end to end (acceptance 3) without the harness.
 //   npm run build:web                       (root; builds viewers, then dist-static/)
-//   node packages/web/dev/serve-fixture.ts  [--port 8090] [--token secret] [--script-after 15]
+//   node packages/web/dev/serve-fixture.ts  [--port 8090] [--token secret] [--script-after 15] [--reopen]
 // Node runs this file directly (type stripping), so it uses erasable TypeScript only.
 import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { libraryPaths, projectPaths, workspacePaths } from "@eisler/contracts";
+import { STAGE_IDS, libraryPaths, projectPaths, workspacePaths } from "@eisler/contracts";
 import type { AnalysisService, EscalationResolution, Feedback, GateDecision, LibraryService, NewFeedback, RunController, RunEvent, RunState } from "@eisler/contracts";
 import { createKicadRunner, kicadCorpus } from "@eisler/kicad-runner";
 import { startServer } from "@eisler/server";
@@ -22,6 +22,9 @@ const option = (name: string, fallback?: string): string | undefined => {
 const port = Number(option("port", "8090"));
 const token = option("token");
 const scriptAfterSeconds = Number(option("script-after", "15"));
+// `--reopen`: after the routing round, routing reopens placement (`data.reopenScript`). `dev/flows.mjs live` expects
+// the routing round alone, so it is run without this flag.
+const events = process.argv.includes("--reopen") ? [...data.script, ...data.reopenScript] : data.script;
 
 // Under the repository: the KiCad Flatpak cannot read /tmp.
 const workspace = workspacePaths(join(packageRoot, ".tmp", "fixture", "workspace"));
@@ -170,7 +173,8 @@ class FixtureController implements RunController {
 		if (decision.round !== run.gate?.round) return { accepted: false, reason: `the gate is at round ${run.gate?.round}, not ${decision.round}` };
 		json(join(projectPaths(workspace, project).gate, "decision.json"), { ...decision, decidedAt: new Date().toISOString() });
 		this.emit(project, { type: "gate", open: false, round: decision.round });
-		this.emit(project, { type: "run", state: { ...run, status: "running", gate: { open: false, round: decision.round }, currentStage: decision.action === "approve" ? "schematic" : "concept:power-stage" } });
+		const afterGate = STAGE_IDS[STAGE_IDS.indexOf("gate") + 1] ?? "gate";
+		this.emit(project, { type: "run", state: { ...run, status: "running", gate: { open: false, round: decision.round }, currentStage: decision.action === "approve" ? afterGate : "concept:power-stage" } });
 		return { accepted: true };
 	}
 	async resolveEscalation(project: string, resolution: EscalationResolution) {
@@ -219,8 +223,11 @@ const libraryService: LibraryService = {
 	attest: async (input) => {
 		const status = Object.values(data.partItems).flat().find((candidate) => candidate.kind === input.item.kind && candidate.name === input.item.name);
 		if (!status) throw new Error(`No ${input.item.kind} named ${input.item.name}`);
-		if (status.status === "draft") throw new Error(`${input.item.name} is a draft: it must be datasheet-verified before it can be attested`);
-		return { ...status, status: input.grants, updatedAt: new Date().toISOString() };
+		// An unsettled draft is what an in-person check is for: it may be attested prototype-proven.
+		const settledInPerson = status.unsettled !== undefined && input.grants === "prototype-proven";
+		if (status.status === "draft" && !settledInPerson) throw new Error(`${input.item.name} is a draft: it must be datasheet-verified before it can be attested`);
+		const { unsettled: _unsettled, ...settled } = status;
+		return { ...settled, status: input.grants, updatedAt: new Date().toISOString() };
 	},
 	statusReport: async (project) => ({ ...data.statusReport, project: project.slug }),
 };
@@ -261,7 +268,7 @@ function playScript(): void {
 	clearInterval(timer);
 	let step = 0;
 	timer = setInterval(() => {
-		const event = data.script[step];
+		const event = events[step];
 		if (!event) return clearInterval(timer);
 		controller.emit(data.SLUG, event);
 		step += 1;

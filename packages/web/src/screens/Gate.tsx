@@ -434,7 +434,7 @@ function GateBody({ slug, pkg, stored, onDecided, onConflict }: { slug: string; 
 								? missingNotes.length > 0
 									? "Say what to change for each item marked “Change”."
 									: "The concept is reworked for the features you changed, then comes back here."
-								: "Approving starts the schematic; the run then continues to the final report on its own."}
+								: "Approving lets the run go on to the final report by itself; it comes back to you only if it cannot go on at all."}
 						</span>
 						{approveBlocked || redirectBlocked ? <span className="ev-muted touch-reason">{[approveBlocked, redirectBlocked].filter(Boolean).join(". ")}.</span> : null}
 					</div>

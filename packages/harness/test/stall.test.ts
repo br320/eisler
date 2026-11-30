@@ -85,6 +85,8 @@ test("a stage blocked by an earlier one reopens it with the reason, and the run 
 	expect(reopened).toContain("MOVE-J1-EAST by 2 mm — because U3 pins 19-24 cannot escape under J1.2");
 	expect(seen.events.filter((event) => event.type === "escalation")).toHaveLength(0);
 	expect(state.stages.map((s) => [s.key, s.status])).toEqual([["pcb-setup", "passed"], ["placement", "passed"]]);
+	// The run state keeps the reopening, so a page loaded later still knows why pcb-setup ran twice.
+	expect(state.upstream).toEqual([expect.objectContaining({ from: "placement", to: "pcb-setup" })]);
 	const entries = (await readFile(project.decisionLog, "utf8")).trim().split("\n").map((line) => JSON.parse(line) as DecisionEntry);
 	expect(entries.find((entry) => entry.key === "upstream:placement:pcb-setup:1")).toMatchObject({ kind: "decision", stageKey: "placement" });
 	expect((await harness.listStageMetrics(slug)).map((m) => [m.stageKey, m.outcome])).toEqual([

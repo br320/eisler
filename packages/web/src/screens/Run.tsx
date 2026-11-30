@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { STAGE_IDS } from "@eisler/contracts";
-import type { AgentLive, AgentRole, ArtifactEntry, ArtifactRef, Escalation, EscalationResolution, RunState, StageId, StageRequirement, StageState } from "@eisler/contracts";
+import type { AgentLive, AgentRole, ArtifactEntry, ArtifactRef, Escalation, EscalationResolution, RunState, StageId, StageRequirement, StageState, UpstreamChange } from "@eisler/contracts";
 import { api } from "../api.js";
 import { FeedbackDialog, LimitWaitBanner, RefLink } from "../components.js";
 import { routes } from "../links.js";
 import { LiveAgents, ROLE_LABELS, agentStatus } from "../live.js";
+import { ROUND_CLASS, StageProgressLine, figureLabel, inSentence, stallLook } from "../progress.js";
 import { Link } from "../router.js";
-import { isRunActive, useProjectLive, useProjectStore, type ActivityItem } from "../store.js";
-import { Async, Badge, Button, CHECK_STATUS, Empty, ErrorPanel, Field, Icon, Modal, PageHeader, STAGE_STATUS, StatusBadge, VERDICT_STATUS, VirtualList, cx, formatTime, look, useAsync, useOwnerName } from "../ui.js";
+import { isRunActive, useProjectLive, useProjectStore, type FeedItem, type HarnessItem } from "../store.js";
+import { Async, Badge, Button, CHECK_STATUS, Empty, ErrorPanel, Field, Icon, Modal, PageHeader, STAGE_STATUS, StatusBadge, VERDICT_STATUS, VirtualList, cx, formatTime, look, useAsync, useOwnerName, type IconName } from "../ui.js";
 
 /* ---------- Review despite failing checks ---------- */
 
@@ -109,6 +110,45 @@ function ReviewOverride({ slug, state }: { slug: string; state: StageState }): R
 
 /* ---------- Timeline ---------- */
 
+/** Names a stage key (`concept:power-stage`) or a stage id (`placement`) by the title the run or the stage list gives it. */
+function stageTitles(run: RunState, requirements: readonly StageRequirement[]): (keyOrId: string) => string {
+	return (keyOrId) => run.stages.find((stage) => stage.key === keyOrId)?.title ?? requirements.find((entry) => entry.stage === keyOrId)?.title ?? keyOrId;
+}
+
+/** What a stage row needs to know about the rest of the run. */
+interface RowContext {
+	readonly titleOf: (keyOrId: string) => string;
+	/** Upstream changes seen while the page was open, oldest first. */
+	readonly upstream: readonly UpstreamChange[];
+	/** Title of the stage the run is working on. */
+	readonly current?: string;
+}
+
+const DONE: readonly StageState["status"][] = ["passed", "accepted", "skipped"];
+
+/** "round 12" while the stage works, "12 rounds" once it has finished, "paused at round 12" when it waits again. */
+function roundLabel(state: StageState): string | undefined {
+	if (state.iteration <= 0) return undefined;
+	if (state.status === "pending") return `paused at round ${state.iteration}`;
+	if (FINISHED.includes(state.status)) return `${state.iteration} round${state.iteration === 1 ? "" : "s"}`;
+	return `round ${state.iteration}`;
+}
+
+/**
+ * Why a stage is back at work or waiting again because of an upstream change: the reopened stage names the request
+ * while it works on it; a stage that went back to pending says what it waits for.
+ */
+function reopenNote(state: StageState, context: RowContext): string | undefined {
+	if (state.status === "pending" && state.iteration > 0) {
+		const asked = context.upstream.findLast((change) => change.from === state.key);
+		if (asked) return `Waiting: it asked for ${inSentence(context.titleOf(asked.to))} to change, and resumes after it.`;
+		return `Waiting: the run went back to an earlier stage${context.current ? ` (${context.current})` : ""}; this stage resumes after it.`;
+	}
+	if (FINISHED.includes(state.status)) return undefined;
+	const reopened = context.upstream.findLast((change) => change.to === state.stage);
+	return reopened ? `Reopened by ${inSentence(context.titleOf(reopened.from))}: ${reopened.items.map((item) => item.what).join("; ")}` : undefined;
+}
+
 /**
  * Centres `row` in the stage list when the list scrolls by itself (desktop). Below 1024 px the list scrolls with the
  * page, and `scrollIntoView` would scroll the whole page past its header, run controls and banners, so nothing moves.
@@ -120,7 +160,7 @@ function revealInStageList(row: HTMLElement): void {
 	list.scrollTop += offset - (list.clientHeight - row.offsetHeight) / 2;
 }
 
-function StageRow({ slug, state, nested, agents }: { slug: string; state: StageState; nested?: boolean; agents: readonly AgentLive[] }): ReactNode {
+function StageRow({ slug, state, requirement, context, nested, agents }: { slug: string; state: StageState; requirement?: StageRequirement; context: RowContext; nested?: boolean; agents: readonly AgentLive[] }): ReactNode {
 	const working = state.status === "generating" || state.status === "checking" || state.status === "reviewing";
 	const row = useRef<HTMLLIElement>(null);
 	// The stage being worked on is what the owner came to see: bring it into view when the screen opens.
@@ -128,17 +168,28 @@ function StageRow({ slug, state, nested, agents }: { slug: string; state: StageS
 		if (working && row.current) revealInStageList(row.current);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
+	const rounds = roundLabel(state);
+	// A finished stage shows its progress only when there is a history to tell.
+	const progress = state.progress !== undefined && (state.progress.history.length > 1 || !DONE.includes(state.status)) ? state.progress : undefined;
+	const asked = context.upstream.findLast((change) => change.from === state.key)?.to ?? (requirement?.upstream?.length === 1 ? requirement.upstream[0] : undefined);
+	const note = reopenNote(state, context);
 	return (
 		<li ref={row} className={cx("stage", nested && "stage--nested", working && "stage--current")} data-stage={state.key} data-status={state.status}>
 			<div className="stage__head">
 				<StatusBadge table={STAGE_STATUS} status={state.status} />
 				<span className="stage__title">{nested ? (state.item ?? state.title) : state.title}</span>
-				{state.iteration > 0 ? (
-					<span className="stage__iteration" title="Generator → checks → critics rounds; the limit moves when you retry or redirect">
-						iteration {state.iteration} / {state.maxIterations}
+				{rounds ? (
+					<span className="stage__iteration" title="Generator → checks → critics rounds; numbering continues across retries. A stage runs until it passes or you stop it.">
+						{rounds}
 					</span>
 				) : null}
 			</div>
+			{progress ? <StageProgressLine progress={progress} iteration={state.iteration} reopened={asked === undefined ? undefined : inSentence(context.titleOf(asked))} /> : null}
+			{note ? (
+				<p className="stage__note">
+					<Icon name="back" /> <span>{note}</span>
+				</p>
+			) : null}
 			{state.checks.length + state.reviews.length + state.conversations.length > 0 ? (
 				<div className="stage__chips">
 					{state.checks.map((check) => (
@@ -185,15 +236,17 @@ function PendingRow({ requirement }: { requirement: StageRequirement }): ReactNo
 	);
 }
 
-function Timeline({ slug, run, requirements, agents }: { slug: string; run: RunState; requirements: readonly StageRequirement[]; agents: readonly AgentLive[] }): ReactNode {
+function Timeline({ slug, run, requirements, agents, upstream }: { slug: string; run: RunState; requirements: readonly StageRequirement[]; agents: readonly AgentLive[]; upstream: readonly UpstreamChange[] }): ReactNode {
 	const known = new Set<string>(requirements.map((requirement) => requirement.stage));
 	const orphans = run.stages.filter((state) => !known.has(state.stage));
+	const titleOf = stageTitles(run, requirements);
+	const context: RowContext = { titleOf, upstream, ...(run.currentStage === undefined ? {} : { current: titleOf(run.currentStage) }) };
 	return (
 		<ol className="timeline" aria-label="Stages">
 			{requirements.map((requirement) => {
 				const states = run.stages.filter((state) => state.stage === requirement.stage);
 				if (states.length === 0) return <PendingRow key={requirement.stage} requirement={requirement} />;
-				if (!requirement.perFeature) return states.map((state) => <StageRow key={state.key} slug={slug} state={state} agents={agents} />);
+				if (!requirement.perFeature) return states.map((state) => <StageRow key={state.key} slug={slug} state={state} requirement={requirement} context={context} agents={agents} />);
 				return (
 					<li key={requirement.stage} className="stage stage--group">
 						<div className="stage__head">
@@ -204,14 +257,14 @@ function Timeline({ slug, run, requirements, agents }: { slug: string; run: RunS
 						</div>
 						<ol className="timeline timeline--nested">
 							{states.map((state) => (
-								<StageRow key={state.key} slug={slug} state={state} agents={agents} nested />
+								<StageRow key={state.key} slug={slug} state={state} requirement={requirement} context={context} agents={agents} nested />
 							))}
 						</ol>
 					</li>
 				);
 			})}
 			{orphans.map((state) => (
-				<StageRow key={state.key} slug={slug} state={state} agents={agents} />
+				<StageRow key={state.key} slug={slug} state={state} context={context} agents={agents} />
 			))}
 		</ol>
 	);
@@ -222,20 +275,56 @@ function Timeline({ slug, run, requirements, agents }: { slug: string; run: RunS
 type FeedRow =
 	| { readonly kind: "head"; readonly key: string; readonly conversationId: number; readonly role: AgentRole; readonly stageKey: string }
 	| { readonly kind: "text"; readonly key: string; readonly role: AgentRole; readonly at: string; readonly text: string }
-	| { readonly kind: "tool"; readonly key: string; readonly role: AgentRole; readonly at: string; readonly name: string; readonly summary?: string; readonly state: "running" | "done" | "error" };
+	| { readonly kind: "tool"; readonly key: string; readonly role: AgentRole; readonly at: string; readonly name: string; readonly summary?: string; readonly state: "running" | "done" | "error" }
+	/** Something the harness did by itself: reopened an earlier stage, or answered a stall. */
+	| { readonly kind: "harness"; readonly key: string; readonly at: string; readonly item: HarnessItem };
 
 const FEED_ROW_HEIGHT = 26;
 
+const isHarness = (item: FeedItem): item is HarnessItem => item.kind === "upstream" || item.kind === "stall";
+
+/** An issue key "blind:3:B1" (critic, round it was raised, finding id) in words; any other key as it is. */
+function issueName(issue: string): string {
+	const match = /^(blind|design-review):(\d+):(.+)$/.exec(issue);
+	return match ? `${match[1]} critic's ${match[3]} (round ${match[2]})` : issue;
+}
+
+/** One line for what the harness did; `full` adds the reasons and evidence (the detail a tap opens). */
+function harnessText(item: HarnessItem, titleOf: (keyOrId: string) => string, full = false): string {
+	if (item.kind === "upstream") {
+		const { change } = item;
+		const items = change.items.map((entry) => (full ? `${entry.what} (${entry.why})` : entry.what)).join("; ");
+		const more = full ? `${change.evidence.length > 0 ? ` Evidence: ${change.evidence.join(", ")}.` : ""} Decision ${change.decisionId}.` : "";
+		return `${titleOf(change.from)} reopened ${inSentence(titleOf(change.to))}: ${items}${more}`;
+	}
+	const { record } = item;
+	const action = stallLook(record.action)?.label ?? record.action;
+	const roundClass = ROUND_CLASS[record.class]?.label ?? record.class;
+	const recurring = record.recurring.length > 0 ? `; open for two rounds or more: ${record.recurring.map((entry) => `${issueName(entry.issue)}, ${entry.rounds} rounds`).join("; ")}` : "";
+	return `${titleOf(record.stageKey)}, round ${record.iteration}: ${figureLabel(record.kind, record.defects)}, ${roundClass} → ${action}${recurring}`;
+}
+
+function harnessIcon(item: HarnessItem): IconName {
+	return item.kind === "upstream" ? "back" : (stallLook(item.record.action)?.icon ?? "alert");
+}
+
 /**
- * One row per text block and per tool call (start and end folded together), with a heading where the speaker changes.
- * Activity carries no call id, so an end is paired with the oldest open call of the same tool in the same
- * conversation: right for sequential calls and for parallel calls that finish in the order they started.
+ * One row per text block and per tool call (start and end folded together), with a heading where the speaker changes,
+ * and one per harness action (shown with every conversation only). Activity carries no call id, so an end is paired
+ * with the oldest open call of the same tool in the same conversation: right for sequential calls and for parallel
+ * calls that finish in the order they started.
  */
-export function feedRows(activity: readonly ActivityItem[], conversation: number | undefined): FeedRow[] {
+export function feedRows(activity: readonly FeedItem[], conversation: number | undefined): FeedRow[] {
 	const rows: FeedRow[] = [];
 	const openTools = new Map<string, number[]>();
 	let speaker: number | undefined;
 	for (const item of activity) {
+		if (isHarness(item)) {
+			if (conversation !== undefined) continue;
+			rows.push({ kind: "harness", key: `e${item.seq}`, at: item.at, item });
+			speaker = undefined;
+			continue;
+		}
 		if (conversation !== undefined && item.conversationId !== conversation) continue;
 		if (item.kind === "idle") continue;
 		if (item.kind === "tool-end" && item.tool) {
@@ -270,13 +359,23 @@ function clock(iso: string): string {
 }
 
 /** The full text of a feed row, for its tooltip and for the detail line a tap opens. */
-function feedRowText(row: Exclude<FeedRow, { kind: "head" }>): string {
+function feedRowText(row: Exclude<FeedRow, { kind: "head" }>, titleOf: (keyOrId: string) => string): string {
 	if (row.kind === "text") return row.text;
+	if (row.kind === "harness") return harnessText(row.item, titleOf, true);
 	const state = { running: "running…", done: "done", error: "failed" }[row.state];
 	return `${row.name}${row.summary ? ` — ${row.summary}` : ""} (${state})`;
 }
 
-function FeedLine({ slug, row, selected, onSelect }: { slug: string; row: FeedRow; selected: boolean; onSelect: (key: string) => void }): ReactNode {
+function FeedLine({ slug, row, selected, onSelect, titleOf }: { slug: string; row: FeedRow; selected: boolean; onSelect: (key: string) => void; titleOf: (keyOrId: string) => string }): ReactNode {
+	if (row.kind === "harness") {
+		return (
+			<button type="button" className={cx("feed__row", "feed__row--harness", selected && "feed__row--selected")} title={feedRowText(row, titleOf)} aria-pressed={selected} onClick={() => onSelect(row.key)}>
+				<span className="feed__time">{clock(row.at)}</span>
+				<Icon name={harnessIcon(row.item)} />
+				<span className="feed__text">{harnessText(row.item, titleOf)}</span>
+			</button>
+		);
+	}
 	const side = row.role === "generator" ? "generator" : "critic";
 	if (row.kind === "head") {
 		return (
@@ -292,7 +391,7 @@ function FeedLine({ slug, row, selected, onSelect }: { slug: string; row: FeedRo
 	// A row is one line; a tap (or click, or Enter) shows its whole text below the list, so it never needs a hover.
 	const className = cx("feed__row", `feed__row--${side}`, row.kind === "tool" && row.state === "error" && "feed__row--error", selected && "feed__row--selected");
 	return (
-		<button type="button" className={className} title={feedRowText(row)} aria-pressed={selected} onClick={() => onSelect(row.key)}>
+		<button type="button" className={className} title={feedRowText(row, titleOf)} aria-pressed={selected} onClick={() => onSelect(row.key)}>
 			<span className="feed__time">{clock(row.at)}</span>
 			{row.kind === "tool" ? (
 				<>
@@ -310,7 +409,7 @@ function FeedLine({ slug, row, selected, onSelect }: { slug: string; row: FeedRo
 	);
 }
 
-function FeedDetail({ row, onClose }: { row: Exclude<FeedRow, { kind: "head" }>; onClose: () => void }): ReactNode {
+function FeedDetail({ row, onClose, titleOf }: { row: Exclude<FeedRow, { kind: "head" }>; onClose: () => void; titleOf: (keyOrId: string) => string }): ReactNode {
 	const box = useRef<HTMLDivElement>(null);
 	// On a phone the list fills the screen, so the text below it would open out of sight.
 	useEffect(() => {
@@ -319,7 +418,7 @@ function FeedDetail({ row, onClose }: { row: Exclude<FeedRow, { kind: "head" }>;
 	return (
 		<div ref={box} className="feed__detail" role="status" aria-label="Full text of the selected step">
 			<p className="feed__detail-text">
-				<span className="feed__time">{clock(row.at)}</span> <span className="ev-muted">{ROLE_LABELS[row.role]}</span> {feedRowText(row)}
+				<span className="feed__time">{clock(row.at)}</span> <span className="ev-muted">{row.kind === "harness" ? "Harness" : ROLE_LABELS[row.role]}</span> {feedRowText(row, titleOf)}
 			</p>
 			<Button variant="quiet" aria-label="Close the full text" onClick={onClose}>
 				<Icon name="cross" />
@@ -328,12 +427,12 @@ function FeedDetail({ row, onClose }: { row: Exclude<FeedRow, { kind: "head" }>;
 	);
 }
 
-function ActivityFeed({ slug, activity, running, now }: { slug: string; activity: readonly ActivityItem[]; running: boolean; now: ReactNode }): ReactNode {
+function ActivityFeed({ slug, activity, running, now, titleOf }: { slug: string; activity: readonly FeedItem[]; running: boolean; now: ReactNode; titleOf: (keyOrId: string) => string }): ReactNode {
 	const [conversation, setConversation] = useState<number>();
 	const [selectedKey, setSelectedKey] = useState<string>();
 	const speakers = useMemo(() => {
 		const seen = new Map<number, AgentRole>();
-		for (const item of activity) seen.set(item.conversationId, item.role);
+		for (const item of activity) if (!isHarness(item)) seen.set(item.conversationId, item.role);
 		return [...seen.entries()];
 	}, [activity]);
 	const rows = useMemo(() => feedRows(activity, conversation), [activity, conversation]);
@@ -358,22 +457,28 @@ function ActivityFeed({ slug, activity, running, now }: { slug: string; activity
 			</div>
 			{now}
 			{rows.length === 0 ? (
-				<Empty title={running ? "No finished step yet" : "Nothing yet"}>{running ? "Each answer an agent finishes and every tool it calls is listed here. What it is doing right now is shown above." : "Activity appears here while a run is working. Past conversations are linked from each stage."}</Empty>
+				<Empty title={running ? "No finished step yet" : "Nothing yet"}>
+					{running ? "Each answer an agent finishes, every tool it calls and what the harness does about a stall are listed here. What the agents are doing right now is shown above." : "Activity appears here while a run is working. Past conversations are linked from each stage."}
+				</Empty>
 			) : (
-				<VirtualList className="feed__list" label="Agent activity" items={rows} rowHeight={FEED_ROW_HEIGHT} stickToEnd render={(row) => <FeedLine key={row.key} slug={slug} row={row} selected={row.key === selectedKey} onSelect={select} />} />
+				<VirtualList className="feed__list" label="Agent activity" items={rows} rowHeight={FEED_ROW_HEIGHT} stickToEnd render={(row) => <FeedLine key={row.key} slug={slug} row={row} selected={row.key === selectedKey} onSelect={select} titleOf={titleOf} />} />
 			)}
-			{selected ? <FeedDetail row={selected} onClose={() => setSelectedKey(undefined)} /> : null}
+			{selected ? <FeedDetail row={selected} onClose={() => setSelectedKey(undefined)} titleOf={titleOf} /> : null}
 		</section>
 	);
 }
 
 /* ---------- Escalation ---------- */
 
+/**
+ * A run comes back to the owner only when it cannot go on by itself. `iteration-limit` is raised by runs recorded
+ * before rounds became unlimited (2026-11-30); it is still shown as it was meant then.
+ */
 const ESCALATION_REASONS: Readonly<Record<Escalation["reason"], string>> = {
-	"iteration-limit": "The stage used all its review rounds without passing",
+	"iteration-limit": "The stage used every review round an older run allowed, without passing",
 	"check-error": "A check could not be run",
 	"agent-failure": "An agent failed and could not continue",
-	budget: "The stage reached its cost limit",
+	budget: "The stage reached the cost limit set for it",
 };
 
 type EscalationChoice = EscalationResolution["action"] | "retry-review";
@@ -464,8 +569,8 @@ export function EscalationModal({ slug, escalation, stage, onClose }: { slug: st
 				) : null}
 				<p className="ev-muted">
 					{offerReview ? "Retry and let the critics review also turns on “review even when checks fail” for this stage, so the critics see the work and suggest fixes while checks still fail; the stage still passes only once every check passes. " : ""}
-					Retry gives the stage more rounds with your guidance. Accept as is lets the run continue with the open items recorded. Closing this window decides nothing: the run
-					keeps waiting.
+					Retry continues the stage with your guidance. Accept as is lets the run continue with the open items recorded. Closing this window decides nothing: the run keeps
+					waiting.
 				</p>
 				{error ? <ErrorPanel compact title="Your answer was not accepted" error={error} /> : null}
 			</div>
@@ -517,11 +622,14 @@ export function mainArtifact(requirements: readonly StageRequirement[], run: Run
 	return undefined;
 }
 
+/** A revision run starts after the gate unless the owner picks an earlier or later stage. */
+const FIRST_AFTER_GATE: StageId = STAGE_IDS[STAGE_IDS.indexOf("gate") + 1] ?? STAGE_IDS[0];
+
 function RunControls({ slug, run }: { slug: string; run: RunState }): ReactNode {
 	const store = useProjectStore();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<unknown>();
-	const [fromStage, setFromStage] = useState<StageId>("schematic");
+	const [fromStage, setFromStage] = useState<StageId>(FIRST_AFTER_GATE);
 	const active = isRunActive(run);
 
 	async function act(action: () => Promise<{ project: Parameters<typeof store.setProject>[0]; run: RunState }>): Promise<void> {
@@ -616,7 +724,7 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 				<div className="banner banner--warning" role="alert">
 					<Icon name="alert" />
 					<span>
-						<strong>Stage “{escalation.stageKey}” could not converge and waits for you.</strong> {ESCALATION_REASONS[escalation.reason] ?? escalation.reason}.
+						<strong>Stage “{escalation.stageKey}” cannot go on by itself and waits for you.</strong> {ESCALATION_REASONS[escalation.reason] ?? escalation.reason}.
 						{queued.length > 0 ? ` Then ${queued.length} more: ${queued.map((entry) => `“${entry.stageKey}”`).join(", ")}.` : ""}
 					</span>
 					<Button variant="primary" onClick={() => setDismissed(undefined)}>
@@ -631,7 +739,7 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 						Stages
 					</h2>
 					<Async state={stages} what="the stage list">
-						{(data) => <Timeline slug={slug} run={run} requirements={data.stages} agents={live.agents} />}
+						{(data) => <Timeline slug={slug} run={run} requirements={data.stages} agents={live.agents} upstream={live.upstream} />}
 					</Async>
 					<div className="row run__comment">
 						<Button disabled={!target} onClick={() => target && setCommentOn(target)} title={target ? `Comment on ${target.path}` : commentBlocked}>
@@ -649,6 +757,7 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 				<ActivityFeed
 					slug={slug}
 					activity={live.activity}
+					titleOf={stageTitles(run, stages.data?.stages ?? [])}
 					running={running}
 					now={<LiveAgents slug={slug} run={run} agents={live.agents} lastActivityAt={live.lastActivityAt} waits={models.data?.waiting} />}
 				/>

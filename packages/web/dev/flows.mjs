@@ -21,8 +21,27 @@ export default {
 		await sleep(24000);
 		const text = await evaluate(`document.querySelector('[data-stage="routing"]').innerText.replace(/\\s+/g, " ")`);
 		const lines = await evaluate(`document.querySelectorAll(".feed__row").length`);
-		const good = /Stopped/.test(stopped) && /Checking/.test(text) && /iteration 3 \/ 5/.test(text) && lines >= 9;
-		return `${good ? "" : "FAIL "}after Stop the header said "${stopped.slice(0, 50)}"; after Start again the routing row is "${text.slice(0, 44)}" with ${lines} activity lines`;
+		// The script ends with round 11's progress record (67 → 61 items) and round 12 starting.
+		const good = /Stopped/.test(stopped) && /Generating/.test(text) && /round 12/.test(text) && /61 failing check items/.test(text) && /improving/.test(text) && lines >= 9;
+		return `${good ? "" : "FAIL "}after Stop the header said "${stopped.slice(0, 50)}"; after Start again the routing row is "${text.slice(0, 120)}" with ${lines} activity lines`;
+	},
+	/**
+	 * Against `serve-fixture.ts --reopen`: Stop, Start again; after the routing round, routing reopens placement. The
+	 * reopened stage names the request, routing waits, and the activity has the harness's line.
+	 */
+	reopen: async ({ evaluate, sleep }) => {
+		const row = (key) => `(document.querySelector('[data-stage="${key}"]')?.innerText ?? "").replace(/\\s+/g, " ")`;
+		await evaluate(`${HELPERS} byText(".run-controls button", "Stop").click()`);
+		await sleep(1500);
+		await evaluate(`${HELPERS} byText(".run-controls button", "Start again").click()`);
+		await sleep(32000);
+		const routing = await evaluate(row("routing"));
+		const placement = await evaluate(row("placement"));
+		const harness = await evaluate(`[...document.querySelectorAll(".feed__row--harness")].map((line) => line.innerText.replace(/\\s+/g, " ")).join(" | ")`);
+		await evaluate(`document.querySelector('[data-stage="placement"]').scrollIntoView({ block: "start" })`);
+		await sleep(1000);
+		const good = /Pending/.test(routing) && /paused at round 12/.test(routing) && /reopened placement/.test(routing) && /Reopened by routing/.test(placement) && /reopened placement/.test(harness);
+		return `${good ? "" : "FAIL "}routing "${routing.slice(0, 160)}"; placement "${placement.slice(0, 110)}"; harness "${harness}"`;
 	},
 	/** A comment on a datasheet page from the viewer's own button: through the form, to the server, back as a pin. */
 	comment: async ({ evaluate, sleep }) => {

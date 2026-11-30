@@ -762,6 +762,88 @@ a.ev-button {
 	font-size: var(--ev-text-sm);
 }
 
+/* A stage's progress (progress.tsx): sparkline, figure, best round, round class, stall action. */
+.stage__progress {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ev-space-1) var(--ev-space-2);
+	font-size: var(--ev-text-sm);
+}
+
+.stage__figure {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.stage__best {
+	font-variant-numeric: tabular-nums;
+}
+
+.stage__note {
+	display: flex;
+	align-items: baseline;
+	gap: var(--ev-space-2);
+	margin: 0;
+	font-size: var(--ev-text-sm);
+	overflow-wrap: anywhere;
+}
+
+.stage__note .icon {
+	position: relative;
+	top: 2px;
+	width: 13px;
+	height: 13px;
+	color: var(--ev-warning);
+}
+
+.stage[data-status="pending"] .stage__progress,
+.stage[data-status="pending"] .stage__chips {
+	color: var(--ev-text-muted);
+}
+
+/* One series on a zero baseline: the line in the muted ink, the latest value as the accent dot with a ring in the
+   colour behind it, the best earlier value as a ring. */
+.spark {
+	--spark-ring: var(--ev-surface);
+	flex: none;
+	overflow: visible;
+}
+
+.stage--current .spark {
+	--spark-ring: var(--ev-accent-soft);
+}
+
+.spark__base {
+	stroke: var(--ev-border);
+	stroke-width: 1;
+}
+
+.spark__line {
+	fill: none;
+	stroke: var(--ev-text-muted);
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.spark__best {
+	fill: var(--spark-ring);
+	stroke: var(--ev-text-muted);
+	stroke-width: 1.5;
+}
+
+.spark__now {
+	fill: var(--ev-accent);
+	stroke: var(--spark-ring);
+	stroke-width: 4;
+	paint-order: stroke;
+}
+
+.spark__hit {
+	fill: transparent;
+}
+
 .stage[data-status="pending"] .stage__title,
 .stage[data-status="skipped"] .stage__title {
 	color: var(--ev-text-muted);
@@ -803,6 +885,17 @@ a.ev-button {
 .feed__row--critic {
 	border-left-color: var(--ev-border-strong);
 	background: var(--ev-surface-sunken);
+}
+
+/* What the harness did by itself (reopened a stage, answered a stall): between the agents' steps, set apart. */
+.feed__row--harness {
+	border-top: 1px solid var(--ev-border);
+	border-left-color: var(--ev-warning);
+	font-weight: 600;
+}
+
+.feed__row--harness .icon {
+	color: var(--ev-warning);
 }
 
 .feed__row--head {
@@ -2006,6 +2099,44 @@ a.ev-marker-list__row:hover {
 
 .metrics__stopped .ev-ref {
 	text-decoration: line-through;
+}
+
+.metrics__tokens {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* Library items that need an in-person check (unsettled.tsx). */
+.unsettled {
+	gap: var(--ev-space-1);
+	margin: 0;
+	font-size: var(--ev-text-sm);
+}
+
+.unsettled__check {
+	overflow-wrap: anywhere;
+}
+
+.unsettled-items {
+	gap: var(--ev-space-3);
+	margin: 0;
+}
+
+.unsettled-item,
+.items__unsettled {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--ev-space-1);
+	min-width: 0;
+}
+
+.unsettled-item .ev-ref {
+	overflow-wrap: anywhere;
+}
+
+.items__unsettled {
+	margin: var(--ev-space-1) 0 0 var(--ev-space-4);
 }
 
 .feedback__text {

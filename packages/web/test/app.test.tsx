@@ -130,14 +130,24 @@ describe("run", () => {
 		const stages = await screen.findByRole("list", { name: "Stages" });
 		const row = (key: string): HTMLElement => stages.querySelector<HTMLElement>(`[data-stage="${key}"]`) ?? expect.fail(`no row for ${key}`);
 		expect(within(row("pcb-setup")).getByText("Accepted by owner")).toBeTruthy();
+		expect(within(row("library")).getByText("Passed")).toBeTruthy();
 		expect(within(row("placement")).getByText("Passed")).toBeTruthy();
 		expect(within(row("routing")).getByText("Reviewing")).toBeTruthy();
-		expect(within(row("routing")).getByText("iteration 2 / 5")).toBeTruthy();
 		expect(within(row("release")).getByText("Pending")).toBeTruthy();
+		// Rounds have no cap; the stalled figure, its best round and what the harness did about the stall.
+		expect(within(row("routing")).getByText("round 10")).toBeTruthy();
+		expect(within(row("routing")).getByText("67 failing check items")).toBeTruthy();
+		expect(within(row("routing")).getByText("best so far (round 9)")).toBeTruthy();
+		expect(within(row("routing")).getByText("flat: nothing changed")).toBeTruthy();
+		expect(within(row("routing")).getByText("critics diagnosing")).toBeTruthy();
+		expect(within(row("routing")).getByRole("img", { name: /per round, oldest first: 201, 161, .*, 67, 67$/ })).toBeTruthy();
 
 		for (const event of data.script) backend.emit(data.SLUG, event);
-		await waitFor(() => expect(within(row("routing")).getByText("Checking")).toBeTruthy());
-		expect(within(row("routing")).getByText("iteration 3 / 5")).toBeTruthy();
+		await waitFor(() => expect(within(row("routing")).getByText("Generating")).toBeTruthy());
+		expect(within(row("routing")).getByText("round 12")).toBeTruthy();
+		expect(within(row("routing")).getByText("61 failing check items")).toBeTruthy();
+		expect(within(row("routing")).getByText("improving")).toBeTruthy();
+		expect(within(row("routing")).queryByText("critics diagnosing")).toBeNull();
 		// Activity: the generator's failed tool call is one line, marked as failed.
 		const feed = await screen.findByRole("log", { name: "Agent activity" });
 		await waitFor(() => expect(within(feed).getByText(/clearance violation near U2 pad 3 — failed/)).toBeTruthy());
@@ -147,8 +157,34 @@ describe("run", () => {
 		expect((await screen.findByRole("status", { name: "Full text of the selected step" })).textContent).toMatch(/pcb_route_track — .*clearance violation near U2 pad 3 \(failed\)/);
 
 		const routing = data.runStages.find((stage) => stage.key === "routing");
-		backend.emit(data.SLUG, { type: "stage", stage: { ...routing!, status: "passed", iteration: 3 } } satisfies RunEvent);
+		backend.emit(data.SLUG, { type: "stage", stage: { ...routing!, status: "passed", iteration: 12 } } satisfies RunEvent);
 		await waitFor(() => expect(within(row("routing")).getByText("Passed")).toBeTruthy());
+		expect(within(row("routing")).getByText("12 rounds")).toBeTruthy();
+	});
+
+	it("shows a stage reopened by a later one, the later one waiting, and what the harness did in the activity", async () => {
+		open(PROJECT);
+		const stages = await screen.findByRole("list", { name: "Stages" });
+		const row = (key: string): HTMLElement => stages.querySelector<HTMLElement>(`[data-stage="${key}"]`) ?? expect.fail(`no row for ${key}`);
+		await within(row("routing")).findByText("Reviewing");
+		for (const event of [...data.script, ...data.reopenScript]) backend.emit(data.SLUG, event);
+
+		await waitFor(() => expect(within(row("routing")).getByText("Pending")).toBeTruthy());
+		expect(within(row("routing")).getByText("paused at round 12")).toBeTruthy();
+		expect(within(row("routing")).getByText("reopened placement")).toBeTruthy();
+		expect(within(row("routing")).getByText("Waiting: it asked for placement to change, and resumes after it.")).toBeTruthy();
+		expect(within(row("placement")).getByText("Generating")).toBeTruthy();
+		expect(within(row("placement")).getByText("Reopened by routing: Move U3 2 mm towards the board edge; Rotate C21 by 90°")).toBeTruthy();
+
+		// A stall answered by the harness is a line of its own too.
+		const stall = { ...data.round11, iteration: 13, kind: "review", defects: 1, best: 1, class: "churning", action: "change-method", recurring: [{ issue: "blind:10:B1", rounds: 2 }] } as const;
+		backend.emit(data.SLUG, { type: "progress", record: stall } satisfies RunEvent);
+		const feed = await screen.findByRole("log", { name: "Agent activity" });
+		await waitFor(() => expect(within(feed).getByText("Routing reopened placement: Move U3 2 mm towards the board edge; Rotate C21 by 90°")).toBeTruthy());
+		await waitFor(() => expect(within(feed).getByText(/^Routing, round 13: 1 open blocking issue, flat: churning → change of method; .*blind critic's B1 \(round 10\), 2 rounds$/)).toBeTruthy());
+		// Only with every conversation shown: the harness belongs to none of them.
+		fireEvent.click(within(screen.getByRole("tablist", { name: "Conversation" })).getByRole("tab", { name: "Generator #22" }));
+		expect(within(feed).queryByText(/reopened placement/)).toBeNull();
 	});
 
 	it("shows what an agent is doing from the run state it loads and from live events, with no activity arriving", async () => {
@@ -182,12 +218,69 @@ describe("run", () => {
 	] as const)("the escalation window sends “%s”", async (button, action) => {
 		open("/projects/led-driver");
 		const dialog = await screen.findByRole("dialog");
-		expect(within(dialog).getByText(/used all its review rounds/)).toBeTruthy();
+		expect(within(dialog).getByText(/reached the cost limit set for it/)).toBeTruthy();
 		expect(within(dialog).getByText(data.escalation.summary)).toBeTruthy();
 		fireEvent.change(within(dialog).getByLabelText(/^Guidance for the generator/), { target: { value: "move the connector 2 mm" } });
 		fireEvent.click(within(dialog).getByRole("button", { name: button }));
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		expect(bodyOf(backend.last("POST", "/api/projects/led-driver/escalation"))).toEqual({ escalationId: "ESC-0001", action, note: "move the connector 2 mm" });
+	});
+
+	it("still shows an escalation of a run recorded when stages had a round limit", async () => {
+		backend.setRun("led-driver", { ...backend.run("led-driver"), escalation: data.oldEscalation });
+		open("/projects/led-driver");
+		const dialog = await screen.findByRole("dialog");
+		expect(within(dialog).getByText("iteration-limit")).toBeTruthy();
+		expect(within(dialog).getByText(/used every review round an older run allowed/)).toBeTruthy();
+		expect(within(dialog).getByText(data.oldEscalation.summary)).toBeTruthy();
+		expect(document.querySelector(".banner--warning")?.textContent).toMatch(/cannot go on by itself and waits for you/);
+	});
+});
+
+describe("library items that need an in-person check", () => {
+	it("lists them on the checks screen, and marks them in a failing status check instead of offering a waiver", async () => {
+		// As `verification.status` reports them: an unsettled item is a warning, an unverified one an error.
+		const below = (name: string, kind: "footprint" | "symbol", path: string, unsettledIds?: string[]) => ({
+			issue: { code: unsettledIds ? "unsettled" : "below-minimum-status", severity: unsettledIds ? "warning" : "error", message: `${kind} ${name} is draft, below the required datasheet-verified`, at: { path: `library:${path}` } },
+			item: { kind, name, contentHash: data.statusReport.unsettled?.[0]?.contentHash, status: "draft", ...(unsettledIds ? { unsettled: unsettledIds } : {}) },
+		});
+		const unsettled = below("L_Coilcraft_XAL7070", "footprint", "footprints/eisler.pretty/L_Coilcraft_XAL7070.kicad_mod", ["footprint.pin1"]);
+		const other = below("XT30", "symbol", "symbols/XT30.kicad_sym");
+		const failing = { ...data.checks[0]!.result, checkId: "verification.status", stageKey: "routing", iteration: 10, title: "Library release status", summary: "2 problem(s)", issues: [unsettled.issue, other.issue], data: { belowMinimum: [unsettled.item, other.item] } };
+		backend.overrides.push((request) => (request.path.endsWith("/checks") ? { status: 200, body: { results: [{ stageKey: "routing", iteration: 10, result: failing }] } } : undefined));
+		open(`${PROJECT}/reviews`);
+
+		const listed = (await screen.findByRole("heading", { name: /Needs an in-person check/ })).closest("section") ?? expect.fail("no section");
+		expect(within(listed).getByText("footprint.pin1")).toBeTruthy();
+		expect(within(listed).getByText(data.inductorPin1.reason)).toBeTruthy();
+		expect(within(listed).getByRole("link", { name: /Footprint L_Coilcraft_XAL7070/ }).getAttribute("href")).toBe("/library/items/footprint/L_Coilcraft_XAL7070");
+
+		const items = (await screen.findByText("Library items below the minimum status")).closest(".waivers") ?? expect.fail("no waiver panel");
+		const row = (name: string): HTMLElement => [...items.querySelectorAll<HTMLElement>(".waiver")].find((entry) => entry.textContent?.includes(name)) ?? expect.fail(`no row for ${name}`);
+		expect(within(row("L_Coilcraft_XAL7070")).getByText("needs an in-person check")).toBeTruthy();
+		expect(within(row("L_Coilcraft_XAL7070")).getByText(data.inductorPin1.reason)).toBeTruthy();
+		expect(within(row("L_Coilcraft_XAL7070")).queryByRole("button")).toBeNull();
+		expect(within(row("XT30")).getByRole("button", { name: "Accept for this design…" })).toBeTruthy();
+	});
+
+	it("shows the item's unsettled check, and the verification that recorded it, on the item page", async () => {
+		open("/library/items/footprint/L_Coilcraft_XAL7070");
+		await screen.findByText("verification unsettled");
+		expect(screen.getAllByText("needs an in-person check").length).toBeGreaterThan(0);
+		expect(screen.getAllByText(data.inductorPin1.reason).length).toBe(2); // the status list and the record's observation
+		expect(screen.getByText("in person")).toBeTruthy();
+	});
+});
+
+describe("metrics", () => {
+	it("shows cache tokens, the progress per round, stall actions and compactions", async () => {
+		open(`${PROJECT}/metrics`);
+		const table = await screen.findByRole("table");
+		for (const heading of ["Rounds", "Progress", "Tokens", "Stall actions", "Compactions"]) expect(within(table).getByRole("columnheader", { name: heading })).toBeTruthy();
+		const library = within(table).getByText("library").closest("tr") ?? expect.fail("no library row");
+		expect(within(library).getByText("9 → 0")).toBeTruthy();
+		expect(within(library).getByText("cache 432 k read · 92 k written")).toBeTruthy();
+		expect(within(library).getByRole("img", { name: /oldest first: 9, 4, 4, 0$/ })).toBeTruthy();
 	});
 });
 
@@ -226,7 +319,6 @@ describe("run helpers", () => {
 			artifacts: artifacts.map((artifact) => ({ ...artifact, description: "" })),
 			checks: [],
 			critics: [],
-			maxIterations: 3,
 		});
 		const requirements = [
 			stage("gate", [{ pattern: "gate/decision.json", kind: "gate-package" }]),

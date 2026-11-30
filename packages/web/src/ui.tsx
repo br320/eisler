@@ -38,6 +38,13 @@ const ICON_PATHS = {
 	library: "M3 2.5v11M6 2.5v11M9 3l3.5 10.2",
 	projects: "M2.5 4.5h4l1.5 1.5h5.5v6.5h-11z",
 	menu: "M2.5 4h11M2.5 8h11M2.5 12h11",
+	/* Progress of a stage: fewer items (down), more (up), unchanged (equal), fixed-and-broken (cycle). */
+	down: "M8 3v9.5M4.5 9L8 12.5 11.5 9",
+	up: "M8 13V3.5M4.5 7L8 3.5 11.5 7",
+	equal: "M3.5 6.5h9M3.5 9.5h9",
+	cycle: "M13 8a5 5 0 0 1-8.6 3.5M3 8a5 5 0 0 1 8.6-3.5M11.8 2v2.6H9.2M4.2 14v-2.6h2.6",
+	back: "M13 8H3.5M7 4.5L3.5 8 7 11.5",
+	scale: "M8 3v10.5M5.5 13.5h5M3 4.5h10M3 4.5L1.5 8.5h3zM13 4.5l-1.5 4h3z",
 } as const;
 export type IconName = keyof typeof ICON_PATHS;
 
