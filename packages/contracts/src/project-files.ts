@@ -41,6 +41,11 @@ export interface FeatureEntry {
 	 * feature is independent. Unknown ids and cycles are refused by `harness.spec-shape`.
 	 */
 	readonly dependsOn?: readonly string[];
+	/**
+	 * False for a feature with no circuit of its own (board outline, mounting, enclosure fit): it gets a concept but
+	 * no schematic sheet. Absent means true.
+	 */
+	readonly circuit?: boolean;
 }
 
 /** `concept/<feature>/components.json` is an array of these: the core components of one feature. */
