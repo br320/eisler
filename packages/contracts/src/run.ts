@@ -5,12 +5,16 @@ import type { Feedback, NewFeedback } from "./feedback.js";
 import type { IsoTime } from "./json.js";
 import type { AgentRole, CriticKind, FindingSeverity, ReviewVerdict } from "./review.js";
 
-/** The stages of a design run, in order. `gate` is the single human gate. */
+/**
+ * The stages of a design run, in order. `gate` is the single human gate. `library` creates and verifies every
+ * symbol, footprint and 3D model the approved BOM needs before the schematic is drawn.
+ */
 export const STAGE_IDS = [
 	"intake",
 	"concept",
 	"concept-integration",
 	"gate",
+	"library",
 	"schematic",
 	"pcb-setup",
 	"placement",
@@ -52,8 +56,71 @@ export interface StageRequirement {
 	readonly critics: readonly CriticKind[];
 	/** Role (model and prompt) the blind critic runs under; default `blind-critic`. The report stage uses `report-critic`. */
 	readonly blindRole?: AgentRole;
-	/** Review iterations before the stage escalates to a person. */
-	readonly maxIterations: number;
+	/**
+	 * Earlier stages this stage's generator may reopen with `request_upstream_change` (for example routing →
+	 * placement). The run goes back to that stage with the request as its guidance and comes forward again.
+	 */
+	readonly upstream?: readonly StageId[];
+}
+
+/**
+ * How one gate round moved the stage, from its failing checks (checkpoint round) or its open blocking issues
+ * (review round). `improving`: the best figure fell by at least max(1, 5 %). `frozen`: no failing item changed.
+ * `churning`: items were fixed and others broke, no net gain. `slow`: a net gain below the threshold. `gave-up`: the
+ * stage's files did not change at all. `regressed`: worse than the best so far. `first`: nothing to compare with.
+ */
+export type RoundClass = "first" | "improving" | "frozen" | "churning" | "slow" | "gave-up" | "regressed";
+
+/**
+ * What the harness did after a round. Rounds never run out: a stall is answered with new information instead of a
+ * person. `continue`: back to the generator. `critics`: the critics diagnose the failing state. `change-method`: the
+ * generator must try a different approach. `effort`: the generator's thinking level was raised. `arbitrate`: an
+ * independent arbiter ruled on an issue open for three rounds. `upstream`: an earlier stage was reopened.
+ */
+export type StallAction = "continue" | "critics" | "change-method" | "effort" | "arbitrate" | "upstream" | "pass";
+
+/** The progress of a stage, as shown with its state. */
+export interface StageProgress {
+	readonly kind: "checkpoint" | "review";
+	/** Failing-check items (checkpoint) or open blocking issues (review) after the latest round. */
+	readonly defects: number;
+	readonly best: number;
+	readonly bestIteration: number;
+	/** `defects` per round of the current attempt, oldest first. */
+	readonly history: readonly number[];
+	readonly class: RoundClass;
+	/** Consecutive rounds without improvement. */
+	readonly flatRounds: number;
+	/** New-information actions taken since the last improving round. */
+	readonly injections: number;
+	readonly action: StallAction;
+}
+
+/** One line of `metrics/progress.jsonl`: one gate round of one stage. */
+export interface ProgressRecord extends StageProgress {
+	readonly stageKey: StageKey;
+	readonly iteration: number;
+	/** Items fixed and items newly failing since the previous round. */
+	readonly closed: number;
+	readonly opened: number;
+	/** The stage's files changed since the previous round. */
+	readonly changed: boolean;
+	/** Blocking issues open for two or more rounds: issue key and rounds open. */
+	readonly recurring: readonly { readonly issue: string; readonly rounds: number }[];
+	readonly at: IsoTime;
+}
+
+/** `request_upstream_change`: what an earlier stage must change for this one to finish. */
+export interface UpstreamChange {
+	/** The stage that asks, and the earlier stage that must change. */
+	readonly from: StageKey;
+	readonly to: StageId;
+	readonly items: readonly { readonly what: string; readonly why: string }[];
+	/** Check results, renders and decisions that show the need. */
+	readonly evidence: readonly string[];
+	/** The decision-log entry that records the request. */
+	readonly decisionId: string;
+	readonly requestedAt: IsoTime;
 }
 
 export interface StageMetrics {
@@ -67,8 +134,22 @@ export interface StageMetrics {
 	readonly findings: { readonly [C in CriticKind]?: { readonly [S in FindingSeverity]?: number } };
 	readonly toolCalls: number;
 	readonly toolErrors: number;
-	/** Token and cost totals per `provider/model`, per role. */
-	readonly usage: readonly { readonly role: AgentRole; readonly model: string; readonly inputTokens: number; readonly outputTokens: number; readonly costUsd: number }[];
+	/** Token and cost totals per `provider/model`, per role. Cache figures are absent when the provider reports none. */
+	readonly usage: readonly {
+		readonly role: AgentRole;
+		readonly model: string;
+		readonly inputTokens: number;
+		readonly outputTokens: number;
+		readonly cacheReadTokens?: number;
+		readonly cacheWriteTokens?: number;
+		readonly costUsd: number;
+	}[];
+	/** Failing-check items or open blocking issues per round of this attempt (`StageProgress.history`). */
+	readonly progress?: readonly number[];
+	/** Stall actions the harness took in this attempt (critics, change of method, effort, arbitration). */
+	readonly stallActions?: number;
+	/** Context compactions of the generator conversation in this attempt. */
+	readonly compactions?: number;
 	readonly costUsd: number;
 	readonly wallMs: number;
 	readonly feedbackItems: number;
@@ -84,8 +165,10 @@ export interface StageState {
 	readonly item?: string;
 	readonly title: string;
 	readonly status: StageStatus;
+	/** Gate rounds so far; numbering continues across attempts. There is no limit: a stage runs until it passes or the owner stops it. */
 	readonly iteration: number;
-	readonly maxIterations: number;
+	/** Progress after the latest round. Absent before the first round. */
+	readonly progress?: StageProgress;
 	readonly checks: readonly { readonly checkId: string; readonly status: CheckStatus | "pending"; readonly summary?: string }[];
 	readonly reviews: readonly { readonly critic: CriticKind; readonly verdict: ReviewVerdict | "pending"; readonly blocking: number; readonly total: number }[];
 	/** Conversations a UI can attach to. */
@@ -160,7 +243,11 @@ export interface GateDecision {
 	readonly decidedAt?: IsoTime;
 }
 
-/** Raised when a stage cannot converge. The only way a run returns to a person after the gate. */
+/**
+ * Raised only when the run cannot go on by itself: a check that cannot run, a model that keeps failing, or a cost
+ * cap the owner configured. Design problems never escalate; stalls are answered with new information instead.
+ * `iteration-limit` is no longer raised; it remains so runs recorded before 2026-11-30 still read.
+ */
 export interface Escalation {
 	readonly id: string;
 	readonly stageKey: StageKey;
@@ -283,7 +370,9 @@ export type RunEvent =
 	| { readonly type: "feedback"; readonly feedback: Feedback }
 	| { readonly type: "gate"; readonly open: boolean; readonly round: number }
 	| { readonly type: "escalation"; readonly escalation: Escalation }
-	| { readonly type: "metrics"; readonly metrics: StageMetrics };
+	| { readonly type: "metrics"; readonly metrics: StageMetrics }
+	| { readonly type: "progress"; readonly record: ProgressRecord }
+	| { readonly type: "upstream"; readonly change: UpstreamChange };
 
 export interface TranscriptItem {
 	readonly entryId: number;

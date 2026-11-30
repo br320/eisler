@@ -29,6 +29,21 @@ export interface LibraryItemStatus extends LibraryItemRef {
 	/** Record ids (verification or attestation) that justify the status, newest last. */
 	readonly evidence: readonly string[];
 	readonly updatedAt: IsoTime;
+	/**
+	 * Set while the item is `draft` because its newest verification for the current content is `unsettled`: every
+	 * checklist item passed except these, which no stored document can settle. Absent otherwise.
+	 */
+	readonly unsettled?: readonly UnsettledCheck[];
+}
+
+/** A checklist item an independent verifier could not settle from any stored document, and why. */
+export interface UnsettledCheck {
+	/** Checklist item id; only items the checklist marks `mayBeUndeterminable` qualify. */
+	readonly id: string;
+	/** What was searched and why it cannot be settled, e.g. "the datasheet assigns no pin 1 (pages 3, 7 searched)". */
+	readonly reason: string;
+	/** Verification record that recorded it. */
+	readonly recordId: string;
 }
 
 /** Part classes; the first segment of an internal part number. */
@@ -128,6 +143,12 @@ export interface VerificationCheck {
 	readonly observed: string;
 	readonly source: SourceRef;
 	readonly pass: boolean;
+	/**
+	 * The fact cannot be settled from any stored document (for example the datasheet assigns no pin 1). Only allowed
+	 * on checklist items marked `mayBeUndeterminable`, with `pass: false` and `observed` saying what was searched. A
+	 * record whose only non-passing checks are undeterminable has verdict `unsettled`.
+	 */
+	readonly undeterminable?: boolean;
 }
 
 /** `library/verification/<kind>/<name>/<nnnn>.json`: an independent datasheet check of one item. */
@@ -141,7 +162,12 @@ export interface VerificationRecord {
 	/** The datasheet the checks were made against. `document: ""` for an item whose checklist needs none (power symbols). */
 	readonly datasheet: SourceRef;
 	readonly checks: readonly VerificationCheck[];
-	readonly verdict: "pass" | "fail";
+	/**
+	 * `pass`: every check passed. `fail`: a check found a fault. `unsettled`: every check passed except
+	 * undeterminable ones; the item stays `draft`, the design may use it, and every report lists it for an
+	 * in-person check.
+	 */
+	readonly verdict: "pass" | "fail" | "unsettled";
 	/** Why a stored record did not promote the item: every promotion rule it did not meet. Absent when all were met. */
 	readonly refusedBecause?: readonly string[];
 	readonly notes?: string;
@@ -215,6 +241,11 @@ export interface StatusReport {
 	readonly counts: { readonly [S in ReleaseStatus]: number };
 	/** Items below the minimum status that the owner accepted for this design, for their current content. Absent when none. */
 	readonly waivers?: readonly OwnerWaiver[];
+	/**
+	 * Items the design uses at `draft` because an independent verifier recorded them `unsettled` for their current
+	 * content: what must be checked in person on the first article. Absent when none.
+	 */
+	readonly unsettled?: readonly (LibraryItemRef & { readonly contentHash: Sha256; readonly checks: readonly UnsettledCheck[] })[];
 }
 
 /** An owner's acceptance of one below-minimum library item for one design (a human `exclusion` decision). */

@@ -23,6 +23,36 @@ export interface Finding {
 	readonly evidence?: readonly SourceRef[];
 	/** Requirement, assumption or design-rule id this finding relates to. */
 	readonly relatesTo?: readonly string[];
+	/**
+	 * Set when this finding restates one of the same critic's earlier blocking findings that is not resolved: the
+	 * iteration and id of that earlier finding. The harness follows these links to count how many rounds an issue has
+	 * stayed open (two: the generator must change method; three: an independent arbiter rules on it).
+	 */
+	readonly restates?: { readonly iteration: number; readonly findingId: string };
+}
+
+/**
+ * `reviews/<stageKey>/<iteration>/arbitration.json`: an independent arbiter's binding ruling on blocking issues
+ * that stayed open for three rounds. `uphold`: the generator must meet `requirement`; no deviation is accepted.
+ * `overrule`: the finding is closed for this stage and the critics may not raise it again.
+ */
+export interface Arbitration {
+	readonly schema: 1;
+	readonly stageKey: string;
+	readonly iteration: number;
+	readonly rulings: readonly {
+		/** The issue: the critic and the id of the finding in its first round. */
+		readonly critic: CriticKind;
+		readonly iteration: number;
+		readonly findingId: string;
+		readonly ruling: "uphold" | "overrule";
+		/** Why, with the evidence the arbiter checked. */
+		readonly reason: string;
+		/** For `uphold`: what the design must meet, stated so it can be checked. */
+		readonly requirement?: string;
+	}[];
+	readonly arbiter: AgentIdentity;
+	readonly createdAt: IsoTime;
 }
 
 export type ReviewVerdict = "accept" | "revise";
