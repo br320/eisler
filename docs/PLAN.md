@@ -284,18 +284,24 @@ Stages declare **what must exist and which checks must pass** — not how to get
 (`StageRequirement` in contracts; the instance lives in `harness`), so adding a stage or a check is an edit to one
 table.
 
-| # | Stage | Required artifacts (project-relative) | Deterministic checks (owner package) | Critics | Max iterations |
+| # | Stage | Required artifacts (project-relative) | Deterministic checks (owner package) | Critics | Upstream (v2) |
 |---|---|---|---|---|---|
-| 1 | `intake` | `spec/spec.md`, `spec/assumptions.json` (`SpecAssumption[]`), `spec/questions.json` (`IntakeQuestion[]`, ≤ 3, each with the default the harness will assume), `spec/features.json` (`FeatureEntry[]`) | `harness.artifacts`, `harness.spec-shape` | blind, design-review | 3 |
-| 2 | `concept` (once per feature) | `concept/<feature>/proposal.md`, `block-diagram.mmd`, `components.json` (`ConceptComponent[]`); analyses the proposal relies on | `harness.artifacts`, `sim.analyses`, `parts.selection` | blind, design-review | 3 |
-| 3 | `concept-integration` | `concept/block-diagram.mmd`, `concept/bom.json` (`ProjectBom`), `concept/budgets.json` (`Budgets`: cost, area, thermal), `gate/package.json` | `harness.artifacts`, `parts.bom`, `sim.analyses`, `harness.budgets`, `harness.gate-package` | blind, design-review | 3 |
+| 1 | `intake` | `spec/spec.md`, `spec/assumptions.json` (`SpecAssumption[]`), `spec/questions.json` (`IntakeQuestion[]`, ≤ 3, each with the default the harness will assume), `spec/features.json` (`FeatureEntry[]`) | `harness.artifacts`, `harness.spec-shape` | blind, design-review | — |
+| 2 | `concept` (once per feature) | `concept/<feature>/proposal.md`, `block-diagram.mmd`, `components.json` (`ConceptComponent[]`); analyses the proposal relies on | `harness.artifacts`, `sim.analyses`, `parts.selection` | blind, design-review | — |
+| 3 | `concept-integration` | `concept/block-diagram.mmd`, `concept/bom.json` (`ProjectBom`), `concept/budgets.json` (`Budgets`: cost, area, thermal), `gate/package.json` | `harness.artifacts`, `parts.bom`, `sim.analyses`, `harness.budgets`, `harness.gate-package` | blind, design-review | — |
 | 4 | **`gate`** | `gate/decision.json` (written from the owner's answer) | — | — (human) | — |
-| 5 | `schematic` | `kicad/<slug>.kicad_pro`, `kicad/<slug>.kicad_sch` (+ sheets), `kicad/lib/` snapshot + `lock.json` | `kicad.sch-loads`, `kicad.erc`, `parts.bom-match`, `parts.library-sync`, `library.lint`, `verification.status` (symbols), `sim.analyses` | blind, design-review | 4 |
-| 6 | `pcb-setup` | `kicad/<slug>.kicad_pcb` with closed outline, mounting holes and stackup; `kicad/<slug>.kicad_dru`; `pcb/plan.md` (layer use, critical current loops, placement and routing order) | `kicad.pcb-loads`, `pcb.outline`, `pcb.stackup`, `pcb.fab-rules`, `sim.analyses` | blind, design-review | 3 |
-| 7 | `placement` | every schematic part placed; `pcb/placement.md` | `kicad.erc`, `kicad.drc-placement` (parity included, unconnected ignored), `pcb.fab-rules`, `verification.status` (footprints, models), `sim.analyses` | blind, design-review | 4 |
-| 8 | `routing` | fully routed board, zones filled | `kicad.erc`, `kicad.drc` (full, with parity, zero unconnected; refills zones), `pcb.fab-rules`, `sim.analyses` | blind, design-review | 6 |
-| 9 | `release` | `release/<rev>/` gerbers, drill, position, BOM, fab + assembly drawings, schematic PDF, STEP, `manifest.json` (`ReleaseManifest`), `status-report.json` | `kicad.drc`, `release.complete`, `verification.status` (all, report file matches), `parts.usage-recorded` | blind, design-review | 3 |
-| 10 | `report` | `report/report.json`, `report/index.html` | `report.valid` | blind (role `report-critic`) | 3 |
+| 4a | `library` (v2) | `kicad/lib/lock.json`: every BOM part's symbol, footprint and 3D model made from its datasheet, verified independently, snapshotted with the board features | `library.lint`, `verification.status` (all kinds), `library.coverage` | blind | — |
+| 5 | `schematic` | `kicad/<slug>.kicad_pro`, `kicad/<slug>.kicad_sch` (+ sheets), `kicad/lib/` snapshot + `lock.json` | `kicad.sch-loads`, `kicad.erc`, `parts.bom-match`, `parts.library-sync`, `library.lint`, `verification.status` (symbols), `sch.layout`, `sim.analyses` | blind, design-review | library |
+| 6 | `pcb-setup` | `kicad/<slug>.kicad_pcb` with closed outline, mounting holes and stackup; `kicad/<slug>.kicad_dru`; `pcb/plan.md` (layer use, critical current loops, placement and routing order) | `kicad.pcb-loads`, `pcb.outline`, `pcb.stackup`, `pcb.fab-rules`, `sim.analyses` | blind, design-review | schematic |
+| 7 | `placement` | every schematic part placed; `pcb/placement.md` | `kicad.erc`, `kicad.drc-placement` (parity included, unconnected ignored), `pcb.fab-rules`, `pcb.escape`, `kicad.silkscreen`, `verification.status` (footprints, models), `sim.analyses` | blind, design-review | schematic, pcb-setup |
+| 8 | `routing` | fully routed board, zones filled | `kicad.erc`, `kicad.drc` (full, with parity, zero unconnected; refills zones), `kicad.silkscreen`, `pcb.fab-rules`, `sim.analyses` | blind, design-review | placement, schematic |
+| 9 | `release` | `release/<rev>/` gerbers, drill, position, BOM, fab + assembly drawings, schematic PDF, STEP, `manifest.json` (`ReleaseManifest`), `status-report.json` | `kicad.drc`, `release.complete`, `kicad.silkscreen`, `verification.status` (all, report file matches), `parts.usage-recorded` | blind, design-review | routing |
+| 10 | `report` | `report/report.json`, `report/index.html` | `report.valid` | blind (role `report-critic`) | — |
+
+**v2 (2026-11-30):** there is no round limit (the former "max iterations" column is gone). Every stage but the gate
+also runs `harness.progress-note`. A generator may reopen the stages in its "Upstream" column with
+`request_upstream_change`. How stalls are handled instead of escalating: `docs/reviews/context-and-progress-rules.md`
+and `docs/notes/harness.md` ("Harness v2").
 
 Every stage with a design-review critic also runs `harness.review-package` (the generator's review package exists
 and cites at least one logged decision). The file shapes named in the table are contracts types
@@ -324,7 +330,7 @@ sequenceDiagram
   participant D as Design-review critic
   S->>G: submit(stage brief, notify)
   S-->>S: sleep on SubmissionSettled
-  loop until pass or iteration limit
+  loop until pass (no round limit; stalls get new information, see v2)
     G->>G: tool calls (edit files, run analyses, log decisions, write review package)
     G-->>R: yields an answer
     R->>C: required artifacts + all checks for the stage
@@ -351,7 +357,7 @@ Rules the gate applies, in order:
 
 1. **Artifacts and checks before critics** (owner requirement). All checks run, not fail-fast, so the generator
    gets the whole list. Results go to `checks/<stageKey>/<iteration>/<checkId>.json`. `status: "error"` (a check that
-   could not run) is never a pass; two consecutive errors of the same check escalate with `check-error`.
+   could not run) is never a pass; three consecutive errors of the same check escalate with `check-error` (v2).
 2. **Blind first, then design-review** (design decision in REQUIREMENTS). They run sequentially; the design-review
    critic is *not* shown the blind findings, so the two reviews are independent and the blind report is on disk
    before the other starts. Both always run, so one round returns every finding.
@@ -370,13 +376,14 @@ Rules the gate applies, in order:
 6. **Compaction.** Generator conversations run with pi durable's automatic compaction on (settings in
    `specs/harness.md`). Every `continue` message restates the stage requirement summary, the open findings and the
    current check status, so nothing the stage depends on lives only in summarised history.
-7. **Iteration cap.** When `iteration > maxIterations`, the gate lets the answer stand, marks the stage `escalated`
-   and the run returns to the owner with an `Escalation` listing what is unresolved. Resolution is a signal:
-   `retry` (with guidance and a fresh budget of iterations — the numbering continues, nothing is overwritten),
-   `accept-as-is` (recorded as a human decision; the stage is shown as `accepted`), or `stop`.
+7. **No iteration cap (v2, owner 2026-11-30).** A stage runs until it passes or the owner stops the run. Two rounds
+   without improvement are a stall, answered with new information: critics diagnose the failing state, the
+   generator must change method, its thinking effort is raised. A blocking issue open two review rounds demands a
+   change of method; three rounds, an independent arbiter rules on it. Escalations remain for infrastructure only;
+   their resolution is still `retry`, `accept-as-is` or `stop`.
 8. **Agent failure escalates.** A generator whose model request keeps failing is continued twice, then the stage
    escalates with reason `agent-failure` and the model error in the summary; the run fails only when a task itself
-   faults. A check that returns `error` twice running escalates `check-error`.
+   faults. A check that returns `error` three rounds running escalates `check-error`.
 
 Context given to each participant ("sufficient but limited"):
 

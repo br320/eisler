@@ -7,7 +7,7 @@ import type { Call, TranscriptView, Turn } from "./script.js";
  * read-only tools, then finish with `submit_review` / `verification_submit`. What they conclude is computed from
  * what the tools returned, not fixed in advance.
  */
-const STAGE_OF_BRIEF = /stage "[^"]*" \(([a-z-]+(?::[a-z0-9-]+)?)\), iteration (\d+)/;
+const STAGE_OF_BRIEF = /stage "[^"]*" \(([a-z-]+(?::[a-z0-9-]+)?)\), round (\d+)/;
 
 const accept = (summary: string): Call => ["submit_review", { verdict: "accept", summary, findings: [] }];
 

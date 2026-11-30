@@ -355,3 +355,90 @@ would be the issue's stable identity (KiCad DRC: violation type plus the sorted 
 changed item is no longer waived. `runStageChecks` would then mark matching issues `excluded: true` with the decision id
 and recount, so a check whose remaining errors are all waived passes; the stored result and the report show each waived
 issue and who waived it. The web would offer "Waive this issue" beside each issue on the checks screen, with a reason.
+
+## Harness v2: no round limits, stall handling, upstream reopen, context policy (2026-11-30)
+
+The owner's requirements of 2026-11-30 (REQUIREMENTS §1, §2, §6): no maximum rounds, a person only at the gate,
+library work earlier, human-readable files. The design is `docs/reviews/context-and-progress-rules.md`; this is
+what was built.
+
+| File | Holds |
+|---|---|
+| `src/progress.ts` | pure: `defectKey`, `defectsOf`, `classifyRound`, `isStall`, `stallAction`, `afterAction`, `trackIssues`, `issueOf`, `recurring`, `raisedEffort` |
+| `src/context.ts` | pure: `maskStaleContext` (the `beforeRequest` masking), `maskCut`, `messageTokens`, `DEFAULT_CONTEXT_TARGET_TOKENS` |
+| `src/gate-task.ts` | the review gate: progress per round, the stall ladder, review modes, recurrence, the `arbiter*` phases, reopen |
+| `src/run-task.ts` | `reopenQueue`: an upstream change puts the earlier stage, the stages between and the asking stage back on the queue |
+| `src/builtin-tools.ts` | `request_review`, `request_upstream_change`, `submit_arbitration`; `restates` on `submit_review` findings |
+| `src/checks.ts` | `harness.progress-note` (listed explicitly in every stage of `DEFAULT_STAGES` except the gate) |
+
+### How a round ends now
+
+1. **The checks run.** An upstream request recorded with `request_upstream_change` ends the stage first: the
+   agent's status becomes `reopened`, the stage task returns `outcome: "reopened"` with the `UpstreamChange`, and
+   the run task queues `[target (force, note), …stages between, asking stage (force, note), …rest]`.
+2. **Progress is classified.** The failing items of the round are keyed (`defectKey`: coordinates, lengths, UUIDs
+   removed) and compared with the previous round's. A stage fingerprint (sha256 of the required artifacts plus every
+   file the stage's tools changed) tells "gave up" (nothing changed) apart from "frozen".
+3. **Who reviews.**
+   - All checks pass: the critics run (mode `full`).
+   - Checks fail (`fail`, not `error`) and either the owner's override is on (`override`), the generator called
+     `request_review` (`milestone`), or the stage stalled and has critics (`diagnose`): the critics run with a brief
+     saying why.
+   - Otherwise the generator continues. A stall's action comes from the ladder: critics → change method → effort
+     (thinking raised once, to `high`) → around again.
+4. **After the critics** (`concludeReview`), blocking findings are tracked as issues across rounds (a finding with
+   `restates` joins its issue).
+   - Open two review rounds: the continue message demands a change of method.
+   - Open three rounds: an arbiter runs. It is a fresh `design-review-critic` conversation with
+     `EislerAgentState.arbitration` set, `arbitrationBrief`, finishing with `submit_arbitration` into
+     `reviews/<stage>/<NN>/arbitration.json`. An overruled issue stops blocking and is never open again; an upheld
+     one carries the arbiter's requirement into every later continue message.
+   - Review rounds that stop improving climb the same ladder (without critics).
+5. **Continue messages** carry the round (no cap), the progress line, the action's instructions, and the state block
+   (`stateBlock`: decisions of this stage, files changed, distinct failed tool calls, the progress note). When the
+   generator's latest request was over 150k tokens, the gate asks pi durable to compact it with
+   `COMPACTION_INSTRUCTIONS` (through `ProjectContext.compact`).
+6. **Escalation** remains only for:
+   - a check whose result is `error` three rounds in a row (`check-error`);
+   - a critic or the generator producing nothing (`agent-failure`);
+   - the configured cost cap (`budget`).
+
+Every round appends a `ProgressRecord` to `metrics/progress.jsonl`, sets `StageState.progress`, and emits
+`{ type: "progress" }`. `StageMetrics` gains cache tokens, `progress`, `stallActions` and `compactions`.
+
+### Context
+
+- **Compaction thresholds:** for every catalog model whose window is larger than the target plus 32k, compaction
+  runs at the target (default 250 000, `limits.contextTargetTokens`) with a background start 50k earlier. Configured
+  `compactionModelOverrides` win. `keepRecentTokens` stays 40 000.
+- **Masking** (`maskStaleContext` in the generator extension's `beforeRequest`, stored history untouched):
+  - nothing happens below 150k;
+  - above it, at ratchet levels of 100k, everything older than the newest ~60k is eligible: images become a stub;
+    a result superseded by a later call with the same arguments (judged among the masked part only) becomes a stub;
+    results over 16k characters keep their first 2k;
+  - error results, user messages and the model's own text are never touched;
+  - between two ratchet levels the masked prefix is identical, so the prompt cache holds (tested).
+- **Failed calls and changed files** go into `EislerAgentState.recentErrors` / `written` (`noteToolResult`). The
+  adapter's `onResult` passes the first 400 characters of an error.
+
+### Facts discovered (pi durable 1.7.0)
+
+- Documents must be plain JSON types: an `interface`, or a contract type with `readonly` arrays, in a document
+  field fails `JsonObject` with dozens of follow-on errors. The progress and upstream types are `type` aliases
+  (`ProgressState`, `IssueTrack`, `UpstreamDocState`).
+- `TaskRuntime.conversation()` returns a `ConversationHandle` (submit/admit/abort/waitForIdle) without `compact()`
+  or `reset()`. Those are on `Harness.conversation()`'s `Conversation`, so the project context exposes
+  `compact(conversationId, instructions)` over the opened harness.
+- `beforeRequest(request: { messages }) → { messages } | undefined` replaces one request's messages.
+- After a round is tracked, an issue's `latest` moves to that round's finding. Resolve a finding by "is it already
+  some issue's latest?" first, or it splits from its issue when looked up again (the arbitration test found this).
+
+### Tests
+
+`npx vitest run packages/harness` (25 tests, ~45 s):
+
+- `progress.test.ts` replays the first run's routing series: stalls at rounds 10, 12 and 17. It also covers the
+  ladder, round classes, defect keys, recurrence and masking cache stability.
+- `stall.test.ts`: arbitration, and an upstream reopen.
+- `review-override.test.ts`: an automatic stall diagnosis, and the owner override.
+- `run.test.ts`: escalation only through `check-error`, retry with open findings, stop and resume.

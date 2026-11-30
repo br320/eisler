@@ -10,7 +10,12 @@ may be changed with a recorded reason.
 - **(owner)** Output: files ready to send to a manufacturer (gerbers, drill, position, BOM, drawings, STEP), in
   KiCad-compatible formats. KiCad compatibility is crucial.
 - **(owner)** As autonomous as possible. Exactly one human gate: after the concept + BOM phase. After that it runs to
-  the final report and returns to the human only if it cannot converge.
+  the final report. **(owner, 2026-11-30)** The human is in the loop only at gates: design problems never go to a
+  person. **(design)** A stage that stops making progress is given new information instead (critics diagnose the
+  failing state, the generator must change method, its effort is raised, an independent arbiter rules on a finding
+  open for three rounds, or an earlier stage is reopened). Only infrastructure escalates: a check whose tool cannot
+  run, a model that keeps failing, or a cost cap the owner configured.
+- **(owner, 2026-11-30)** No maximum number of review rounds: a stage continues until it is done or the owner stops it.
 - **(owner)** Intake is like a customer meeting. The human gives a loose brief and never writes requirement IDs or a
   formal spec. The harness derives the spec, records every assumption as an assumption, and asks at most a few
   questions that would change the design.
@@ -25,12 +30,14 @@ may be changed with a recorded reason.
 2. **Concept, per feature**: block diagram, proposal, core components; calculations/simulations that prove what is
    needed; part selection with BOM, cost and availability *before* schematic; area and thermal budget.
 3. **Human gate** (the only one): presents decisions and assumptions to approve or redirect. No open-ended questions.
-4. **Schematic**: every component on the board connected; ERC clean.
-5. **PCB**: board outline and stackup first; then placement from most critical (connectors, mounting) to least;
+4. **Library** **(owner, 2026-11-30: library checks happen earlier)**: every symbol, footprint and 3D model of the
+   approved BOM is made from its datasheet, verified independently and snapshotted before the schematic is drawn.
+5. **Schematic**: every component on the board connected; ERC clean.
+6. **PCB**: board outline and stackup first; then placement from most critical (connectors, mounting) to least;
    a recorded plan for critical current loops and layer usage; routing from most critical nets (power) down;
    simulations/analysis as needed; DRC clean, schematic parity.
-6. **Release**: drawings, fabrication and assembly outputs.
-7. **Report**: easy to digest, step by step, a web slideshow with visuals/animation. Every result is verifiable and
+7. **Release**: drawings, fabrication and assembly outputs.
+8. **Report**: easy to digest, step by step, a web slideshow with visuals/animation. Every result is verifiable and
    shows where it came from (script, inputs, datasheet page).
 
 Throughout:
@@ -91,6 +98,11 @@ same area/shape as a "30x30" drone flight controller (30.5 mm M3 hole pattern).
 
 ## 6. Quality bar
 - **(owner)** Professional and polished.
+- **(owner, 2026-11-30)** Every file the agents produce is human-readable and follows best practice. Schematics follow
+  visual design rules (`kb:design.schematic-layout`) and are checked visually, from renders, by the models that draw
+  and review them. **(design)** `sch.layout` measures what can be measured; critics answer the layout checklist.
+- **(owner, 2026-11-30)** The harness should produce the best possible electrical and PCB designs for most problems,
+  not only the first project.
 - **(owner)** Tests exist to make progress safe, not for their own sake. No time sunk into unnecessary tests.
 
 ## 7. Environment facts (2026-11-27)

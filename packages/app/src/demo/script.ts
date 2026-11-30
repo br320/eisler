@@ -101,7 +101,7 @@ function trace(turn: FauxTurn, what: string): void {
 
 const describeCalls = (calls: readonly Call[]): string => `calls ${calls.map(([name]) => name).join(", ")}`;
 
-const BRIEF_MARK = /## What the gate will require \(([a-z-]+(?::[a-z0-9-]+)?), iterations/;
+const BRIEF_MARK = /## What the gate will require \(([a-z-]+(?::[a-z0-9-]+)?), starting at round/;
 const CONTINUE_MARK = /^# Stage "[^"]*" \(([a-z-]+(?::[a-z0-9-]+)?)\) is not accepted yet/;
 const FEEDBACK_ID = /\bF-\d{4}\b/g;
 
@@ -145,6 +145,14 @@ export function generatorBrain(scriptFor: (stage: string, item: string | undefin
 				trace(turn, `${stageKey}: feedback ${id}: ${describeCalls(calls)}`);
 				return callTools(calls);
 			}
+		}
+		// Every round ends with the progress note the gate requires (harness.progress-note): what was done this round.
+		const notePath = `reviews/${stageKey.replace(/[^a-z0-9._-]+/gi, "_")}/progress.md`;
+		if (!made.some(([name, args]) => name === "write_file" && args.path === notePath)) {
+			const done = [...new Set(made.map(([name]) => name))].join(", ") || "no tool calls";
+			const content = `# Progress: ${stageKey}\n\n## Now\nRound ${round + 1}: the scripted work of this round is done (${done}).\n\n## Tried and abandoned\nNothing.\n\n## Next\nFinish and let the checks and critics judge the round.\n\n## For the critics\nThe demo follows its script; see the review package.\n`;
+			trace(turn, `${stageKey} round ${round}: progress note`);
+			return callTools([["write_file", { path: notePath, content }]]);
 		}
 		trace(turn, `${stageKey} round ${round}: answers`);
 		return say(`Stage ${stageKey}: the work for this round is complete.`);

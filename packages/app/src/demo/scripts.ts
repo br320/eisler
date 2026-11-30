@@ -315,6 +315,18 @@ function conceptIntegration(): StageScript {
 	};
 }
 
+// ── library ──────────────────────────────────────────────────────────
+
+/**
+ * The library stage: every item of the approved BOM exists and was verified in concept (the LED and the header were
+ * made from their datasheets there; the resistor is reused), so it snapshots them with the board features and power
+ * symbols the schematic will place.
+ */
+function library(): StageScript {
+	const extras = { extraSymbols: [...NAMES.powerSymbols, NAMES.holeSymbol], extraFootprints: [NAMES.holeFootprint] };
+	return { work: [[["library_status", { ipn: NAMES.ledIpn }], ["library_status", { ipn: NAMES.headerIpn }]], [["library_sync", extras]]] };
+}
+
 // ── schematic ────────────────────────────────────────────────────────
 
 const SCH = {
@@ -544,6 +556,7 @@ export function generatorScripts(fixtures: FixtureServer): (stage: string, item:
 		intake,
 		concept: concept(fixtures),
 		"concept-integration": conceptIntegration(),
+		library: library(),
 		schematic: schematic(),
 		"pcb-setup": pcbSetup(),
 		placement: placement(),
