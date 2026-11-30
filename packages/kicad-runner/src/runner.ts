@@ -361,10 +361,10 @@ export function createKicadRunner(options: KicadRunnerOptions = {}): KicadRunner
 
 		boardStats,
 
-		async schematicSvg(input, outDir) {
+		async schematicSvg(input, outDir, svgOptions = {}) {
 			const schematic = existingInput(input, "schematic");
 			const dir = outputDir(outDir);
-			const files = await exportFiles(["sch", "export", "svg", "-o", dir, schematic], dir, ".svg");
+			const files = await exportFiles(["sch", "export", "svg", ...(svgOptions.excludeDrawingSheet ? ["--exclude-drawing-sheet"] : []), "-o", dir, schematic], dir, ".svg");
 			const rootName = basename(schematic, ".kicad_sch");
 			return files
 				.map((file) => {

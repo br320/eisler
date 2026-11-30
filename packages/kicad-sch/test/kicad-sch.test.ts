@@ -113,12 +113,13 @@ withKicad("building a schematic from nothing", () => {
 		}
 	});
 
-	test("a wire across a component body is refused and nothing is written", async () => {
+	test("a wire forced across a component body is refused and nothing is written", async () => {
 		const before = schematicTexts(project);
-		const attempt = editor.connect({ from: { x: 76.2, y: 66.04 }, to: { x: 76.2, y: 81.28 } });
+		// Via points fix the route, so the router does not look for a way around.
+		const attempt = editor.connect({ from: { x: 76.2, y: 66.04 }, to: { x: 76.2, y: 81.28 }, via: [{ x: 76.2, y: 73.66 }] });
 		await expect(attempt).rejects.toBeInstanceOf(ObstructionError);
 		await expect(attempt).rejects.toMatchObject({ obstruction: { kind: "body", what: "R1" } });
-		await expect(editor.connect({ from: { x: 55.88, y: 68.58 }, to: { x: 55.88, y: 83.82 } })).rejects.toMatchObject({ obstruction: { kind: "pin", what: "J1.1" } });
+		await expect(editor.connect({ from: { x: 55.88, y: 68.58 }, to: { x: 55.88, y: 83.82 }, via: [{ x: 55.88, y: 76.2 }] })).rejects.toMatchObject({ obstruction: { kind: "pin", what: "J1.1" } });
 		expect(schematicTexts(project)).toEqual(before);
 	});
 
@@ -152,11 +153,11 @@ withKicad("building a schematic from nothing", () => {
 		const tools = createToolPackage(environment).tools;
 		const context = { project, signal: new AbortController().signal, progress: () => undefined } as unknown as ToolContext;
 		const call = (name: string, args: unknown) => (tools.find((tool) => tool.name === name) as { execute(args: unknown, context: ToolContext): Promise<{ text: string; isError?: boolean; images?: { path: string }[]; changed?: { path: string }[] }> }).execute(args, context);
-		expect(tools.map((tool) => tool.name)).toHaveLength(19);
+		expect(tools.map((tool) => tool.name)).toHaveLength(21);
 		const missing = await call("sch_add_power", { net: "+3V3", at: { x: 25.4, y: 25.4 } });
 		expect(missing.isError).toBe(true);
 		expect(missing.text).toContain('library_sync({ extraSymbols: ["+3V3"] })');
-		const refused = await call("sch_connect", { from: { x: 76.2, y: 66.04 }, to: { x: 76.2, y: 81.28 } });
+		const refused = await call("sch_connect", { from: { x: 76.2, y: 66.04 }, to: { x: 76.2, y: 81.28 }, via: [{ x: 76.2, y: 73.66 }] });
 		expect(refused).toMatchObject({ isError: true, data: { obstruction: { what: "R1" } } });
 		const moved = await call("sch_move_symbol", { ref: "R9", at: { x: 157.48, y: 127 }, render: true });
 		expect(moved.isError).toBeUndefined();

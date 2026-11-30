@@ -3,8 +3,10 @@ export { ITEM_CLASSES, KICAD_CONSTRAINT_KEYS, PROVENANCES, RULE_SCOPES } from ".
 export { allCitations, checklist, DEFAULT_FAB_PROFILE, fabProfile, fabProfileIds, fabRuleFor, inchToMm, isEnforceable, ruleAppliesTo, ruleScope, styleRules } from "./content.js";
 export type { Citation, StyleRuleFilter } from "./content.js";
 export { customRuleKeys, describeFabProfile, designRuleName, minDrillForThickness, projectRuleOrigins, projectRulePatch, renderDesignRules } from "./fab.js";
-export { rolePrompt, stageBrief, stageBriefVariables } from "./prompts.js";
+export { criticStageNotes, rolePrompt, stageBrief, stageBriefVariables } from "./prompts.js";
 export { describeChecklist, describeStyleRule, describeStyleRules, search, section, sectionRule, sections } from "./sections.js";
 export { checkQuote, findSource, importSources, readSourceRegistry, ruleCandidates, sourceText } from "./sources.js";
 export type { ImportReport, QuoteCheck, SourceEntry, SourceStatus } from "./sources.js";
 export { toolPackage } from "./tools.js";
+export type { Polarity, SchematicReference } from "./references.js";
+export { findReferences, schematicReferences, viewReference } from "./references.js";
