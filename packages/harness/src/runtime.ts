@@ -54,6 +54,11 @@ export interface ProjectContext {
 	maxParallelAgents(): number;
 	/** The newest run document seen by the project's runtime (for synchronous access rules). */
 	latestRun(): Readonly<RunDocState> | undefined;
+	/**
+	 * Asks pi durable to compact a conversation with these instructions; the summary is placed at its next boundary.
+	 * Resolves false when the conversation does not exist or the harness is not open yet.
+	 */
+	compact(conversationId: number, instructions: string): Promise<boolean>;
 	/** Filled during assembly, before anything runs. */
 	readonly extensions: { workflow?: Extension; domain?: Extension; generator?: Extension };
 }
@@ -83,7 +88,6 @@ export function stageEntry(run: Draft<RunDocState>, requirement: StageRequiremen
 		title: item === undefined ? requirement.title : `${requirement.title}: ${item}`,
 		status: "pending",
 		iteration: 0,
-		maxIterations: requirement.maxIterations,
 		checks: [],
 		reviews: [],
 		conversations: [],
@@ -95,6 +99,34 @@ export function stageEntry(run: Draft<RunDocState>, requirement: StageRequiremen
 
 export function findStage(run: Draft<RunDocState>, key: string): Draft<StageDocState> | undefined {
 	return run.stages.find((stage) => stage.key === key);
+}
+
+const MAX_RECENT_ERRORS = 30;
+const MAX_WRITTEN = 300;
+
+/**
+ * Counts one finished tool call on the calling agent's document and remembers what it says about the stage: a
+ * failed call (tool and message, deduplicated) and the project paths it changed. Both go into the continue
+ * message's state block, so they survive context compaction.
+ */
+export function noteToolResult(doc: Draft<EislerAgentState>, call: { readonly tool: string; readonly isError: boolean; readonly message?: string; readonly changed?: readonly string[] }): void {
+	doc.toolCalls += 1;
+	if (call.isError) {
+		doc.toolErrors += 1;
+		const message = (call.message ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+		const errors = doc.recentErrors ?? (doc.recentErrors = []);
+		const known = errors.findIndex((entry) => entry.tool === call.tool && entry.message.slice(0, 120) === message.slice(0, 120));
+		if (known >= 0) {
+			const [entry] = errors.splice(known, 1);
+			if (entry !== undefined) errors.push({ tool: entry.tool, message, count: entry.count + 1 });
+		} else errors.push({ tool: call.tool, message, count: 1 });
+		if (errors.length > MAX_RECENT_ERRORS) errors.splice(0, errors.length - MAX_RECENT_ERRORS);
+	}
+	if (call.changed !== undefined && call.changed.length > 0) {
+		const written = doc.written ?? (doc.written = []);
+		for (const path of call.changed) if (!written.includes(path)) written.push(path);
+		if (written.length > MAX_WRITTEN) written.splice(0, written.length - MAX_WRITTEN);
+	}
 }
 
 export function identityOf(agent: Readonly<EislerAgentState>, conversationId: number): AgentIdentity {

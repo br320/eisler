@@ -23,6 +23,9 @@ const LIBRARY_AND_ANALYSIS = [
 	"model_create",
 ] as const;
 
+/** The library stage makes, verifies and snapshots every item of the approved BOM before the schematic is drawn. */
+const LIBRARY = [...LIBRARY_AND_ANALYSIS, "library_sync"] as const;
+
 const SCHEMATIC = [...LIBRARY_AND_ANALYSIS, "sch_*", "library_sync"] as const;
 
 /** Copper is not drawn before the placement is reviewed. */
@@ -33,6 +36,7 @@ export const STAGE_WRITE_TOOLS: Readonly<Record<StageId, readonly string[]>> = {
 	concept: LIBRARY_AND_ANALYSIS,
 	"concept-integration": LIBRARY_AND_ANALYSIS,
 	gate: [],
+	library: LIBRARY,
 	schematic: SCHEMATIC,
 	"pcb-setup": [...SCHEMATIC, "pcb_*"],
 	placement: [...SCHEMATIC, "pcb_*"],

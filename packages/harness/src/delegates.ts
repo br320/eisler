@@ -70,7 +70,6 @@ export function toDelegateTool(delegate: AnyAgentDelegate, project: ProjectConte
 					round: caller.round,
 					iteration: caller.iteration,
 					firstIteration: caller.firstIteration,
-					maxIterations: caller.maxIterations,
 					generator,
 					delegatedBy: { role: caller.role, model: caller.model, conversationId: api.conversationId },
 				});

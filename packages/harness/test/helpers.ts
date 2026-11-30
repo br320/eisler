@@ -149,7 +149,6 @@ export function simpleStage(stage: StageRequirement["stage"], pattern: string, e
 		artifacts: [{ pattern, kind: "other", description: `${stage} artifact` }],
 		checks: ["harness.artifacts"],
 		critics: [],
-		maxIterations: 3,
 		...extra,
 	};
 }
@@ -169,7 +168,7 @@ export function fakeCheck(id: string, run: () => "pass" | "fail" | "error"): Che
 
 /** The stage key a generator brief or continue message is about. */
 export function stageKeyOf(text: string): string {
-	return /\(([a-z-]+(?::[a-z0-9-]+)?), iterations/.exec(text)?.[1] ?? /\(([a-z-]+(?::[a-z0-9-]+)?)\) is not accepted/.exec(text)?.[1] ?? "";
+	return /\(([a-z-]+(?::[a-z0-9-]+)?), starting at round/.exec(text)?.[1] ?? /\(([a-z-]+(?::[a-z0-9-]+)?)\) is not accepted/.exec(text)?.[1] ?? "";
 }
 
 export type { ToolPackage };

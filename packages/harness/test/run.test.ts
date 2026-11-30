@@ -42,7 +42,7 @@ test("the run stops at the single human gate; approve continues, redirect re-ent
 		simpleStage("intake", "spec/features.json"),
 		simpleStage("concept", "concept/{item}/proposal.md", { perFeature: true }),
 		simpleStage("concept-integration", "gate/package.json"),
-		{ stage: "gate", title: "Gate", artifacts: [], checks: [], critics: [], maxIterations: 1 },
+		{ stage: "gate", title: "Gate", artifacts: [], checks: [], critics: [] },
 		simpleStage("pcb-setup", "pcb/plan.md"),
 	];
 	harness = await makeHarness(workspace, fauxModels({ generator }), { stages });
@@ -119,7 +119,7 @@ test("a redirect survives a stop and start during the rework: every redirected s
 		simpleStage("intake", "spec/features.json"),
 		simpleStage("concept", "concept/{item}/proposal.md", { perFeature: true }),
 		simpleStage("concept-integration", "gate/package.json"),
-		{ stage: "gate", title: "Gate", artifacts: [], checks: [], critics: [], maxIterations: 1 },
+		{ stage: "gate", title: "Gate", artifacts: [], checks: [], critics: [] },
 	];
 	harness = await makeHarness(workspace, fauxModels({ generator }), { stages });
 	const { slug } = await harness.createProject({ name: "Redirect stop", brief: "b" });
@@ -154,7 +154,7 @@ test("a run resumes after the SQLite storage is closed while the blind critic is
 	const workspace = await freshWorkspace("restart");
 	const stages: StageRequirement[] = [
 		simpleStage("intake", "spec/spec.md", { critics: ["blind", "design-review"] }),
-		{ stage: "gate", title: "Gate", artifacts: [], checks: [], critics: [], maxIterations: 1 },
+		{ stage: "gate", title: "Gate", artifacts: [], checks: [], critics: [] },
 		simpleStage("pcb-setup", "pcb/plan.md"),
 	];
 	const generator: Brain = (turn) =>
@@ -203,43 +203,45 @@ test("a run resumes after the SQLite storage is closed while the blind critic is
 	expect(faux3.seen.generator.length).toBeGreaterThan(0);
 });
 
-test("a stage that never passes escalates at its cap; retry runs it again, accept-as-is moves on", async () => {
+test("only a check that cannot run escalates: retry runs the stage again, accept-as-is moves on", async () => {
 	const workspace = await freshWorkspace("escalation");
-	let intakeOk = false;
+	let intakeBroken = true;
 	const briefs: string[] = [];
 	const generator: Brain = (turn) => {
 		if (turn.last.role === "toolResult") return say("done");
 		const key = stageKeyOf(turn.text);
 		briefs.push(turn.text);
-		return call(["write_file", key === "intake" ? { path: "spec/spec.md", content: "# Spec\n" } : { path: "pcb/plan.md", content: "# Plan\n" }]);
+		return call(["write_file", key === "intake" ? { path: "spec/spec.md", content: `# Spec ${turn.call}\n` } : { path: "pcb/plan.md", content: `# Plan ${turn.call}\n` }]);
 	};
 	harness = await makeHarness(workspace, fauxModels({ generator }), {
 		stages: [
-			simpleStage("intake", "spec/spec.md", { checks: ["harness.artifacts", "test.intake"], maxIterations: 2 }),
-			simpleStage("pcb-setup", "pcb/plan.md", { checks: ["harness.artifacts", "test.never"], maxIterations: 1 }),
+			simpleStage("intake", "spec/spec.md", { checks: ["harness.artifacts", "test.intake"] }),
+			simpleStage("pcb-setup", "pcb/plan.md", { checks: ["harness.artifacts", "test.never"] }),
 		],
-		checks: [fakeCheck("test.intake", () => (intakeOk ? "pass" : "fail")), fakeCheck("test.never", () => "fail")],
+		checks: [fakeCheck("test.intake", () => (intakeBroken ? "error" : "pass")), fakeCheck("test.never", () => "error")],
 	});
 	const { slug } = await harness.createProject({ name: "Escalation", brief: "b" });
 	const project = projectPaths(workspace, slug);
 	const seen = watch(harness, slug);
 	await harness.startRun(slug);
 
+	// A check whose tool cannot run is not a design problem: three such rounds in a row need the owner.
 	const stuck = await seen.until((s) => s.status === "awaiting-human", "the first escalation");
-	expect(stuck.escalation).toMatchObject({ id: "E-0001", stageKey: "intake", reason: "iteration-limit" });
-	expect(stuck.escalation?.open.map((ref) => ref.path)).toEqual(["checks/intake/02/test.intake.json"]);
-	expect(stuck.stages[0]).toMatchObject({ status: "escalated", iteration: 2, maxIterations: 2 });
+	expect(stuck.escalation).toMatchObject({ id: "E-0001", stageKey: "intake", reason: "check-error" });
+	expect(stuck.escalation?.summary).toContain("could not run three rounds in a row");
+	expect(stuck.escalation?.open.map((ref) => ref.path)).toEqual(["checks/intake/03/test.intake.json"]);
+	expect(stuck.stages[0]).toMatchObject({ status: "escalated", iteration: 3 });
 	expect(await harness.resolveEscalation(slug, { escalationId: "E-9999", action: "retry" })).toMatchObject({ accepted: false });
-	intakeOk = true;
+	intakeBroken = false;
 	expect(await harness.resolveEscalation(slug, { escalationId: "E-0001", action: "retry", note: "RETRY-GUIDANCE" })).toEqual({ accepted: true });
 
 	const stuckAgain = await seen.until((s) => s.status === "awaiting-human" && s.escalation?.id === "E-0002", "the second escalation");
-	expect(stuckAgain.stages[0]).toMatchObject({ status: "passed", iteration: 3, maxIterations: 4 });
+	expect(stuckAgain.stages[0]).toMatchObject({ status: "passed", iteration: 4 });
 	const retryBrief = briefs.find((text) => text.includes("RETRY-GUIDANCE"));
-	expect(retryBrief).toContain("The previous attempt was escalated (iteration-limit)");
-	expect(retryBrief).toContain("Still open: checks/intake/02/test.intake.json");
-	expect(await listDir(`${project.checks}/intake`)).toEqual(["01", "02", "03"]);
-	expect(stuckAgain.escalation).toMatchObject({ stageKey: "pcb-setup", reason: "iteration-limit" });
+	expect(retryBrief).toContain("The previous attempt was escalated (check-error)");
+	expect(retryBrief).toContain("Still open: checks/intake/03/test.intake.json");
+	expect(await listDir(`${project.checks}/intake`)).toEqual(["01", "02", "03", "04"]);
+	expect(stuckAgain.escalation).toMatchObject({ stageKey: "pcb-setup", reason: "check-error" });
 	expect(await harness.resolveEscalation(slug, { escalationId: "E-0002", action: "accept-as-is", note: "Good enough" })).toEqual({ accepted: true });
 	const done = await seen.until((s) => s.status === "completed", "the run to complete");
 	expect(done.escalation).toBeUndefined();
@@ -248,44 +250,50 @@ test("a stage that never passes escalates at its cap; retry runs it again, accep
 	const decisions = (await readFile(project.decisionLog, "utf8")).trim().split("\n").map((line) => JSON.parse(line) as DecisionEntry);
 	expect(decisions.map((d) => [d.kind, d.stageKey])).toEqual([["human", "intake"], ["human", "pcb-setup"]]);
 	expect(decisions[1]?.rationale).toBe("Good enough");
-	// Each line counts the rounds of its own attempt; the stage's iteration numbering continues (3 above).
-	expect((await harness.listStageMetrics(slug)).map((m) => [m.stageKey, m.outcome, m.iterations])).toEqual([["intake", "escalated", 2], ["intake", "passed", 1], ["pcb-setup", "escalated", 1]]);
+	// Each line counts the rounds of its own attempt; the stage's round numbering continues (4 above).
+	expect((await harness.listStageMetrics(slug)).map((m) => [m.stageKey, m.outcome, m.iterations])).toEqual([["intake", "escalated", 3], ["intake", "passed", 1], ["pcb-setup", "escalated", 3]]);
 	expect(seen.events.filter((e) => e.type === "escalation")).toHaveLength(2);
 });
 
 test("a retried stage is told the blocking findings the escalated attempt left open", async () => {
 	const workspace = await freshWorkspace("retry-findings");
 	const briefs: string[] = [];
+	let broken = false;
 	const generator: Brain = (turn) => {
 		if (turn.last.role === "toolResult") return say("done");
 		briefs.push(turn.text);
-		return call(["write_file", { path: "spec/spec.md", content: "# Spec\n" }]);
+		return call(["write_file", { path: "spec/spec.md", content: `# Spec ${turn.call}\n` }]);
 	};
 	let reviews = 0;
 	const blind: Brain = () => {
 		reviews += 1;
+		// The first review raises a finding; then the check's tool breaks, so the attempt escalates with it open.
+		if (reviews === 1) broken = true;
 		const findings = reviews === 1 ? [{ id: "B1", severity: "major", title: "OPEN-FINDING-TITLE", detail: "The input is unprotected." }] : [];
 		return call(["submit_review", { verdict: reviews === 1 ? "revise" : "accept", summary: "s", findings }]);
 	};
-	harness = await makeHarness(workspace, fauxModels({ generator, "blind-critic": blind }), { stages: [simpleStage("intake", "spec/spec.md", { critics: ["blind"], maxIterations: 1 })] });
+	harness = await makeHarness(workspace, fauxModels({ generator, "blind-critic": blind }), {
+		stages: [simpleStage("intake", "spec/spec.md", { checks: ["harness.artifacts", "test.tool"], critics: ["blind"] })],
+		checks: [fakeCheck("test.tool", () => (broken ? "error" : "pass"))],
+	});
 	const { slug } = await harness.createProject({ name: "Retry findings", brief: "b" });
 	const seen = watch(harness, slug);
 	await harness.startRun(slug);
 	const stuck = await seen.until((s) => s.status === "awaiting-human", "the escalation");
-	expect(stuck.escalation?.summary).toContain("did not converge in 1 iteration(s)");
+	expect(stuck.escalation).toMatchObject({ reason: "check-error" });
 	expect(briefs[0]).not.toContain("Blocking findings left by the previous attempt");
 
+	broken = false;
 	expect(await harness.resolveEscalation(slug, { escalationId: stuck.escalation?.id ?? "", action: "retry" })).toEqual({ accepted: true });
 	const done = await seen.until((s) => s.status === "completed", "the run to complete");
-	expect(done.stages[0]).toMatchObject({ status: "passed", iteration: 2, maxIterations: 2 });
-	expect(briefs).toHaveLength(2);
-	expect(briefs[1]).toContain("Blocking findings left by the previous attempt (full reviews: reviews/intake/01/)");
-	expect(briefs[1]).toContain("blind B1 (major, iteration 1) OPEN-FINDING-TITLE");
-	expect(briefs[1]).toContain("reviews/intake/responses.json");
-	expect(briefs[1]).toContain("Still open: reviews/intake/01/blind.json");
+	expect(done.stages[0]).toMatchObject({ status: "passed", iteration: 5 });
+	const retry = briefs.find((text) => text.includes("Blocking findings left by the previous attempt")) ?? "";
+	expect(retry).toContain("Blocking findings left by the previous attempt (full reviews: reviews/intake/01/)");
+	expect(retry).toContain("blind B1 (major, round 1) OPEN-FINDING-TITLE");
+	expect(retry).toContain("reviews/intake/responses.json");
 });
 
-test("a check that cannot run twice in a row escalates as check-error, and a stopped run resumes", async () => {
+test("a check that cannot run three rounds in a row escalates as check-error, and a stopped run resumes", async () => {
 	const workspace = await freshWorkspace("stop");
 	let broken = true;
 	let hang = true;
@@ -295,7 +303,7 @@ test("a check that cannot run twice in a row escalates as check-error, and a sto
 	};
 	const faux = fauxModels({ generator });
 	harness = await makeHarness(workspace, faux, {
-		stages: [simpleStage("intake", "spec/spec.md", { checks: ["harness.artifacts", "test.broken"], maxIterations: 5 })],
+		stages: [simpleStage("intake", "spec/spec.md", { checks: ["harness.artifacts", "test.broken"] })],
 		checks: [fakeCheck("test.broken", () => (broken ? "error" : "pass"))],
 	});
 	const { slug } = await harness.createProject({ name: "Stop", brief: "b" });
@@ -313,14 +321,14 @@ test("a check that cannot run twice in a row escalates as check-error, and a sto
 
 	const stuck = await seen.until((s) => s.status === "awaiting-human", "the escalation");
 	expect(stuck.escalation).toMatchObject({ reason: "check-error" });
-	expect(stuck.stages[0]?.iteration).toBe(3);
+	expect(stuck.stages[0]?.iteration).toBe(4);
 
 	expect((await harness.stopRun(slug)).status).toBe("stopped");
 	expect(await harness.resolveEscalation(slug, { escalationId: stuck.escalation?.id ?? "", action: "retry" })).toMatchObject({ accepted: false });
 	broken = false;
 	await harness.startRun(slug);
 	const done = await seen.until((s) => s.status === "completed", "the resumed run to complete");
-	expect(done.stages[0]).toMatchObject({ status: "passed", iteration: 4 });
+	expect(done.stages[0]).toMatchObject({ status: "passed", iteration: 5 });
 	expect((await harness.startRun(slug)).status).toBe("completed");
 });
 

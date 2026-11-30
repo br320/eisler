@@ -4,15 +4,15 @@ import type { Context } from "@earendil-works/chord/context";
 import { defineTool } from "@earendil-works/pi-durable";
 import type { ToolExecutionApi, ToolExecutionResult, ToolRegistration } from "@earendil-works/pi-durable";
 import { arr, int, num, obj, oneOf, opt, str, unknown } from "@earendil-works/pi-schema";
-import type { AgentRole, DecisionEntry, Finding, Review, StageId } from "@eisler/contracts";
+import type { AgentRole, Arbitration, CriticKind, DecisionEntry, Finding, Review, StageId, UpstreamChange } from "@eisler/contracts";
 import { WAIVER_KEY_PREFIX } from "@eisler/contracts";
 import { resolveInside, writeFileAtomic, writeJson } from "@eisler/store";
 import { loadToolImage } from "./adapter.js";
 import { runStageChecks, stageCheckIds } from "./checks.js";
 import { EislerAgentDoc } from "./docs.js";
 import type { EislerAgentState } from "./docs.js";
-import { checksRel, listFeedback, logDecision, reviewPath, reviewsRel, updateFeedback } from "./project-files.js";
-import { agentDoc, identityOf } from "./runtime.js";
+import { checksRel, listFeedback, logDecision, readDecisions, reviewPath, reviewsDir, reviewsRel, updateFeedback } from "./project-files.js";
+import { agentDoc, identityOf, noteToolResult } from "./runtime.js";
 import type { ProjectContext } from "./runtime.js";
 import { artifactPresence, hasPassed, isUnder, itemArtifactRoots, iterationName, matchesPattern } from "./stages.js";
 
@@ -64,11 +64,12 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 		return agent;
 	}
 
-	async function count(api: ToolExecutionApi, context: Context, result: ToolExecutionResult): Promise<ToolExecutionResult> {
+	async function count(api: ToolExecutionApi, context: Context, tool: string, result: ToolExecutionResult): Promise<ToolExecutionResult> {
+		const first = result.output?.[0];
+		const message = result.isError === true && first !== undefined && first.type === "text" ? first.text.slice(0, 400) : undefined;
+		const changed = ((result.details as { changed?: { path?: unknown }[] } | undefined)?.changed ?? []).map((ref) => ref.path).filter((path): path is string => typeof path === "string");
 		await api.commit(async (tx) => {
-			const doc = await agentDoc(tx, api.conversationId);
-			doc.toolCalls += 1;
-			if (result.isError === true) doc.toolErrors += 1;
+			noteToolResult(await agentDoc(tx, api.conversationId), { tool, isError: result.isError === true, ...(message === undefined ? {} : { message }), changed });
 		}, context);
 		return result;
 	}
@@ -160,7 +161,7 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 				} catch (error) {
 					result = text(`${spec.name}: ${(error as Error).message}`, true);
 				}
-				return count(api, context, result);
+				return count(api, context, spec.name, result);
 			},
 		}) as unknown as ToolRegistration;
 	}
@@ -226,7 +227,7 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 	);
 
 	function writableReason(agent: Readonly<EislerAgentState>, relative: string): string | undefined {
-		const own = [reviewsRel(agent.stageKey, "package.md"), reviewsRel(agent.stageKey, "responses.json")];
+		const own = [reviewsRel(agent.stageKey, "package.md"), reviewsRel(agent.stageKey, "responses.json"), reviewsRel(agent.stageKey, "progress.md")];
 		const allowed = ["spec/**", "concept/**", "gate/package.json", "pcb/*.md", ...own];
 		if (allowed.some((pattern) => matchesPattern(pattern, relative))) return undefined;
 		const foreign = FOREIGN_AREAS.find(([prefix]) => relative.startsWith(prefix));
@@ -239,7 +240,7 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 		{
 			name: "write_file",
 			description:
-				"Write a text artifact of the project: spec/**, concept/**, gate/package.json, pcb/*.md, and this stage's reviews/<stage>/package.md and responses.json. KiCad, analysis, release and report files have their own tools.",
+				"Write a text artifact of the project: spec/**, concept/**, gate/package.json, pcb/*.md, and this stage's reviews/<stage>/package.md, responses.json and progress.md. KiCad, analysis, release and report files have their own tools. Files are read by people: clear structure, units on every number, sources for every fact.",
 			parameters: obj({ path: str(), content: str() }),
 			roles: ["generator"],
 			write: true,
@@ -259,7 +260,7 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 		{
 			name: "log_decision",
 			description:
-				"Record a design decision in decisions/log.jsonl and get its id (D-nnnn). `key` is your own stable name for it: logging the same key again returns the first entry. Kinds: decision, assumption, exclusion (a waived check issue), deviation (a finding you do not follow). An exclusion you log does not accept a library item below the minimum release status: only the owner can, from the web UI, so write what the owner must decide in your review package instead.",
+				"Record a design decision in decisions/log.jsonl and get its id (D-nnnn). `key` is your own stable name for it: logging the same key again returns the first entry. Kinds: decision, assumption, exclusion (a waived check issue), deviation (a finding you do not follow). An exclusion does not lift a library item below the minimum release status: have it verified (library_verify); a fact no document can settle is recorded by the verifier as unsettled.",
 			parameters: obj({
 				key: str({ minLength: 1 }),
 				kind: opt(oneOf(["decision", "assumption", "exclusion", "deviation"])),
@@ -274,7 +275,7 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 			write: true,
 		},
 		async (args, agent, api) => {
-			if (args.key.startsWith(WAIVER_KEY_PREFIX)) return text(`log_decision refused: keys starting "${WAIVER_KEY_PREFIX}" are the owner's library waivers, which only a person can give (web UI, Checks page). Write what the owner must decide in your review package.`, true);
+			if (args.key.startsWith(WAIVER_KEY_PREFIX)) return text(`log_decision refused: keys starting "${WAIVER_KEY_PREFIX}" are reserved for the owner's library waivers. Have the item verified with library_verify instead.`, true);
 			const { entry, created } = await logDecision(
 				project.project,
 				{
@@ -315,7 +316,7 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 
 	async function stageSummary(agent: Readonly<EislerAgentState>): Promise<string[]> {
 		const requirement = project.requirement(agent.stage as StageId);
-		const lines = [`Stage ${agent.stageKey}, iteration ${agent.iteration} / ${agent.maxIterations}`, "Required artifacts:"];
+		const lines = [`Stage ${agent.stageKey}, round ${agent.iteration} (no round limit)`, "Required artifacts:"];
 		for (const artifact of await artifactPresence(project.project, requirement, agent.item)) {
 			lines.push(`- ${artifact.files.length > 0 ? "present" : "MISSING"}: ${artifact.pattern} — ${artifact.description}`);
 		}
@@ -387,6 +388,7 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 		at: opt(arr(obj({ path: str(), anchor: opt(unknown()) }))),
 		evidence: opt(arr(obj({ document: str(), sha256: opt(str()), page: opt(num()), locator: opt(str()), quote: opt(str()) }))),
 		relatesTo: opt(arr(str())),
+		restates: opt(obj({ iteration: int({ minimum: 1 }), findingId: str({ minLength: 1 }) })),
 	});
 
 	const submitReviewTool = builtin<object, { verdict: "accept" | "revise"; summary: string; findings: Finding[] }>(
@@ -399,6 +401,7 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 		},
 		async (args, agent, api) => {
 			if (agent.critic === undefined) return text("This conversation is not a critic of a review round", true);
+			if (agent.arbitration !== undefined) return text("You are the arbiter of this round: record your rulings with submit_arbitration", true);
 			const ids = new Set(args.findings.map((finding) => finding.id));
 			if (ids.size !== args.findings.length) return text("Finding ids must be unique within the review", true);
 			// A per-feature stage's review binds to that feature's own files, not to the other features in progress.
@@ -424,6 +427,133 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 		},
 	);
 
-	const tools = [readFileTool, listFilesTool, viewImageTool, writeFileTool, logDecisionTool, resolveFeedbackTool, stageStatusTool, runChecksTool, submitReviewTool];
+	const requestReviewTool = builtin<object, { focus: string }>(
+		{
+			name: "request_review",
+			description:
+				"Ask for a critic review at your next finish although deterministic checks still fail: use it at a milestone (for example power and critical nets routed, the power stage placed) so the work that matters most is reviewed early. Say exactly what the critics should review.",
+			parameters: obj({ focus: str({ minLength: 1 }) }),
+			roles: ["generator"],
+			write: true,
+		},
+		async (args, _agent, api, context) => {
+			await api.commit(async (tx) => {
+				(await agentDoc(tx, api.conversationId)).reviewRequest = args.focus;
+			}, context);
+			return text("The critics will review at your next finish, even if checks still fail. Finish once the milestone is complete; list the failures you expect at this point in your progress note.");
+		},
+	);
+
+	const requestUpstreamTool = builtin<object, { stage: string; items: { what: string; why: string }[]; evidence?: string[] }>(
+		{
+			name: "request_upstream_change",
+			description:
+				"When what blocks this stage lies in an earlier stage (for example pads that cannot escape because of the placement), record what that stage must change and why, with evidence (check results, renders, decisions). Your next finish ends this stage; the harness reopens the earlier stage with these items as its guidance, re-runs the stages between, and brings the run back here.",
+			parameters: obj({
+				stage: str({ minLength: 1 }),
+				items: arr(obj({ what: str({ minLength: 1 }), why: str({ minLength: 1 }) })),
+				evidence: opt(arr(str())),
+			}),
+			roles: ["generator"],
+			write: true,
+		},
+		async (args, agent, api, context) => {
+			const requirement = project.requirement(agent.stage as StageId);
+			const allowed = requirement.upstream ?? [];
+			if (!allowed.includes(args.stage as StageId)) {
+				return text(`Stage ${agent.stage} can reopen ${allowed.length === 0 ? "no earlier stage" : allowed.join(" or ")}; "${args.stage}" is not one of them`, true);
+			}
+			if (args.items.length === 0) return text("Name at least one item: what the earlier stage must change, and why", true);
+			const earlier = (await readDecisions(project.project)).filter((entry) => entry.key.startsWith(`upstream:${agent.stageKey}:${args.stage}:`)).length;
+			const { entry, created } = await logDecision(
+				project.project,
+				{
+					key: `upstream:${agent.stageKey}:${args.stage}:${agent.iteration}`,
+					kind: "decision",
+					stageKey: agent.stageKey,
+					title: `Reopen ${args.stage}: ${args.items[0]?.what ?? ""}`.slice(0, 200),
+					decision: args.items.map((item) => `- ${item.what}`).join("\n"),
+					rationale: args.items.map((item) => `- ${item.what}: ${item.why}`).join("\n"),
+					...(args.evidence === undefined ? {} : { evidence: args.evidence.map((path) => ({ path })) }),
+					author: identityOf(agent, api.conversationId),
+				},
+				project.iso(),
+			);
+			if (created) project.emit({ type: "decision", entry });
+			const change: UpstreamChange = { from: agent.stageKey, to: args.stage as StageId, items: args.items, evidence: args.evidence ?? [], decisionId: entry.id, requestedAt: project.iso() };
+			await api.commit(async (tx) => {
+				(await agentDoc(tx, api.conversationId)).upstream = { ...change, items: change.items.map((item) => ({ ...item })), evidence: [...change.evidence] };
+			}, context);
+			const again = earlier > 0 ? ` This stage has reopened ${args.stage} ${earlier} time(s) before: make sure the items say what is different now.` : "";
+			return text(`Recorded ${entry.id}. Finish now: at your finish the harness ends ${agent.stageKey}, reopens ${args.stage} with these items, and brings the run back here once it passes.${again}`);
+		},
+	);
+
+	const submitArbitrationTool = builtin<object, { rulings: { critic: CriticKind; iteration: number; findingId: string; ruling: "uphold" | "overrule"; reason: string; requirement?: string }[] }>(
+		{
+			name: "submit_arbitration",
+			description:
+				"Arbiters only: record one binding ruling per issue of your brief and finish. `uphold` needs a `requirement` the design must meet, stated so it can be checked; `overrule` closes the issue for this stage.",
+			parameters: obj({
+				rulings: arr(
+					obj({
+						critic: oneOf(["blind", "design-review"]),
+						iteration: int({ minimum: 1 }),
+						findingId: str({ minLength: 1 }),
+						ruling: oneOf(["uphold", "overrule"]),
+						reason: str({ minLength: 1 }),
+						requirement: opt(str()),
+					}),
+				),
+			}),
+			roles: ["design-review-critic"],
+			write: true,
+		},
+		async (args, agent, api) => {
+			const issues = agent.arbitration;
+			if (issues === undefined) return text("submit_arbitration is for an arbiter's conversation; a critic finishes with submit_review", true);
+			const problems: string[] = [];
+			for (const ruling of args.rulings) {
+				if (!issues.some((issue) => issue.critic === ruling.critic && issue.iteration === ruling.iteration && issue.findingId === ruling.findingId)) {
+					problems.push(`${ruling.critic}:${ruling.iteration}:${ruling.findingId} is not one of the issues of your brief`);
+				}
+				if (ruling.ruling === "uphold" && (ruling.requirement ?? "").trim() === "") problems.push(`${ruling.critic}:${ruling.iteration}:${ruling.findingId}: uphold needs a checkable requirement`);
+			}
+			for (const issue of issues) {
+				if (!args.rulings.some((ruling) => ruling.critic === issue.critic && ruling.iteration === issue.iteration && ruling.findingId === issue.findingId)) {
+					problems.push(`no ruling for ${issue.critic}:${issue.iteration}:${issue.findingId}`);
+				}
+			}
+			if (problems.length > 0) return text(`Arbitration not recorded: ${problems.join("; ")}`, true);
+			const arbitration: Arbitration = {
+				schema: 1,
+				stageKey: agent.stageKey,
+				iteration: agent.iteration,
+				rulings: args.rulings,
+				arbiter: identityOf(agent, api.conversationId),
+				createdAt: project.iso(),
+			};
+			await writeJson(`${reviewsDir(project.project, agent.stageKey)}/${iterationName(agent.iteration)}/arbitration.json`, arbitration);
+			const relative = reviewsRel(agent.stageKey, iterationName(agent.iteration), "arbitration.json");
+			project.emit({ type: "artifacts", changed: [{ path: relative }] });
+			return { ...text(`Arbitration recorded at ${relative} (${args.rulings.length} ruling(s)).`), control: { terminate: true } };
+		},
+	);
+
+	const tools = [
+		readFileTool,
+		listFilesTool,
+		viewImageTool,
+		writeFileTool,
+		logDecisionTool,
+		resolveFeedbackTool,
+		stageStatusTool,
+		runChecksTool,
+		submitReviewTool,
+		requestReviewTool,
+		requestUpstreamTool,
+		submitArbitrationTool,
+	];
+
 	return { tools, rolesOf: (name) => roles.get(name) ?? [] };
 }

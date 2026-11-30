@@ -43,6 +43,7 @@ import { PROJECT_GITIGNORE, openVersionStore, writeJson } from "@eisler/store";
 import { defaultToolPolicy, toPiTool } from "./adapter.js";
 import type { ToolContextResolver } from "./adapter.js";
 import { createBuiltinTools } from "./builtin-tools.js";
+import { DEFAULT_CONTEXT_TARGET_TOKENS, maskStaleContext } from "./context.js";
 import { createHarnessChecks } from "./checks.js";
 import { toDelegateTool } from "./delegates.js";
 import { EislerAgentDoc, EscalationSignal, GateSignal, RunDoc } from "./docs.js";
@@ -53,7 +54,7 @@ import { LiveTracker } from "./live.js";
 import { createFeedback, describeFeedback, logDecision, updateFeedback } from "./project-files.js";
 import { createRunTask } from "./run-task.js";
 import type { QueuedStage, RunTaskInput } from "./run-task.js";
-import { HARNESS_IDENTITY, agentDoc, findStage, identityOf, isoTime, runDoc } from "./runtime.js";
+import { HARNESS_IDENTITY, agentDoc, findStage, identityOf, isoTime, noteToolResult, runDoc } from "./runtime.js";
 import type { ProjectContext } from "./runtime.js";
 import { createStageTask } from "./stage-task.js";
 import { createFeatureTask } from "./feature-task.js";
@@ -181,6 +182,26 @@ export class ProjectRuntime {
 		const extensions: ProjectContext["extensions"] = {};
 		let builtinRoles: (name: string) => readonly AgentRole[] = () => [];
 		let runtime: ProjectRuntime | undefined;
+		let openedHarness: Harness | undefined;
+
+		/**
+		 * Compaction of a generator conversation: back to the configured target size on every large-window model (any
+		 * model a role may be switched to), keeping the last 40k tokens verbatim. Configured overrides win.
+		 */
+		const generatorCompaction = (): NonNullable<AgentChange["compaction"]> => {
+			const target = options.limits?.contextTargetTokens ?? DEFAULT_CONTEXT_TARGET_TOKENS;
+			const computed: Record<string, { reserveTokens: number; backgroundTokens: number }> = {};
+			try {
+				const models = typeof options.models === "function" ? options.models() : options.models;
+				for (const model of models.getModels()) {
+					if (model.contextWindow > target + 32_768) computed[`${model.provider}/${model.id}`] = { reserveTokens: model.contextWindow - target, backgroundTokens: 50_000 };
+				}
+			} catch (error) {
+				report("compaction-settings", `The model catalog could not be read for compaction thresholds: ${(error as Error).message}`);
+			}
+			const modelOverrides = { ...computed, ...(options.limits?.compactionModelOverrides ?? {}) };
+			return { enabled: true, keepRecentTokens: 40_000, ...(Object.keys(modelOverrides).length > 0 ? { modelOverrides } : {}) };
+		};
 
 		const context: ProjectContext = {
 			options,
@@ -226,10 +247,7 @@ export class ProjectRuntime {
 					tools: selected,
 					extensions: role === "generator" ? [workflow, domain, generator] : [workflow, domain],
 					instructions: rolePrompt(role),
-					compaction:
-						role === "generator"
-							? { enabled: true, keepRecentTokens: 40_000, ...(options.limits?.compactionModelOverrides ? { modelOverrides: options.limits.compactionModelOverrides } : {}) }
-							: null,
+					compaction: role === "generator" ? generatorCompaction() : null,
 				};
 				return change;
 			},
@@ -254,6 +272,12 @@ export class ProjectRuntime {
 				return Number.isFinite(value) && value >= 1 ? Math.floor(value) : 1;
 			},
 			latestRun: () => runtime?.document,
+			compact: async (conversationId, instructions) => {
+				const conversation = await openedHarness?.conversation(conversationId as ConversationId, ctx);
+				if (conversation === undefined) return false;
+				await conversation.compact(instructions, ctx);
+				return true;
+			},
 			extensions,
 		};
 
@@ -268,12 +292,10 @@ export class ProjectRuntime {
 					caller: identityOf(agent, api.conversationId),
 					...(agent.delegatedBy === undefined ? {} : { delegatedBy: agent.delegatedBy }),
 				},
-				onResult: async ({ isError, changed }) => {
+				onResult: async ({ tool, isError, message, changed }) => {
 					if (changed.length > 0) emit({ type: "artifacts", changed });
 					await api.commit(async (tx) => {
-						const doc = await agentDoc(tx, api.conversationId);
-						doc.toolCalls += 1;
-						if (isError) doc.toolErrors += 1;
+						noteToolResult(await agentDoc(tx, api.conversationId), { tool, isError, ...(message === undefined ? {} : { message }), changed: changed.map((ref) => ref.path) });
 					}, callContext);
 				},
 			};
@@ -298,6 +320,11 @@ export class ProjectRuntime {
 			name: "eisler-generator",
 			hooks: [
 				hook(GenerationTask, {
+					// Stale, re-fetchable tool output is masked per request; the stored history is unchanged.
+					beforeRequest: (request) => {
+						const messages = maskStaleContext(request.messages);
+						return messages === request.messages ? undefined : { messages };
+					},
 					onYield: async () => ({ kind: "tasks", tasks: [hookTask(ReviewGateTask, null)] }),
 					afterTools: async (_assistant, _results, api, hookContext) => {
 						const limit = context.limits.stageCostUsd;
@@ -336,6 +363,7 @@ export class ProjectRuntime {
 			},
 			ctx,
 		);
+		openedHarness = harness;
 		const root = await harness.root(ctx);
 		await versions.init();
 		const latest = await harness.commit(async (tx) => {

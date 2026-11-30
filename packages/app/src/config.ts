@@ -24,7 +24,12 @@ export interface EislerConfig {
 		port?: number;
 	};
 	models: "faux" | Record<AgentRole, RoleModelConfig>;
-	limits?: { stageCostUsd?: number; criticAttempts?: number; generatorContinues?: number };
+	/**
+	 * Optional safety limits. There is no round limit: a stage runs until it passes or the owner stops it.
+	 * `stageCostUsd` stops a stage at that cost (off unless set); `contextTargetTokens` is the size a generator
+	 * conversation is compacted back from (default 250 000).
+	 */
+	limits?: { stageCostUsd?: number; criticAttempts?: number; generatorContinues?: number; contextTargetTokens?: number };
 	/** Per-feature concept stages (design agents) working at once; integer >= 1, default 1. Editable on the Models page. */
 	maxParallelAgents?: number;
 	/** Lowest library status a design may use. Default `datasheet-verified`. */
@@ -129,11 +134,13 @@ export function parseConfig(value: unknown, file: string = CONFIG_FILE): EislerC
 	}
 	if (value.limits !== undefined) {
 		if (!isRecord(value.limits)) fail(file, `"limits" must be an object`);
-		knownKeys(file, "limits.", value.limits, ["stageCostUsd", "criticAttempts", "generatorContinues"]);
+		knownKeys(file, "limits.", value.limits, ["stageCostUsd", "criticAttempts", "generatorContinues", "contextTargetTokens"]);
 		const stageCostUsd = optionalNumber(file, "limits.stageCostUsd", value.limits.stageCostUsd, 0);
 		const criticAttempts = optionalNumber(file, "limits.criticAttempts", value.limits.criticAttempts, 1);
 		const generatorContinues = optionalNumber(file, "limits.generatorContinues", value.limits.generatorContinues, 0);
+		const contextTargetTokens = optionalNumber(file, "limits.contextTargetTokens", value.limits.contextTargetTokens, 50_000);
 		config.limits = {
+			...(contextTargetTokens === undefined ? {} : { contextTargetTokens: Math.floor(contextTargetTokens) }),
 			...(stageCostUsd === undefined ? {} : { stageCostUsd }),
 			...(criticAttempts === undefined ? {} : { criticAttempts }),
 			...(generatorContinues === undefined ? {} : { generatorContinues }),

@@ -24,8 +24,13 @@ export interface HarnessLimits {
 	criticAttempts?: number;
 	/** How often an unanswered generator run is continued before the stage escalates. Default 2. */
 	generatorContinues?: number;
-	/** Per-model compaction overrides for generator conversations, keyed by `provider/modelId`. */
+	/** Per-model compaction overrides for generator conversations, keyed by `provider/modelId`; they win over the computed ones. */
 	compactionModelOverrides?: Readonly<Record<string, { reserveTokens?: number; keepRecentTokens?: number; backgroundTokens?: number }>>;
+	/**
+	 * Size a generator conversation is compacted back from (default 250 000 tokens). On every model whose context
+	 * window is larger, compaction starts 50 000 tokens before it, instead of near the end of the window.
+	 */
+	contextTargetTokens?: number;
 }
 
 export type ToolPolicy = (role: AgentRole, stage: StageId, tool: AnyEislerTool) => boolean;

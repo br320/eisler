@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import { countIssues } from "@eisler/contracts";
 import type {
@@ -16,6 +17,7 @@ import type {
 } from "@eisler/contracts";
 import { readJson } from "@eisler/store";
 import {
+	checksRel,
 	listFeedback,
 	previousBlockingFindings,
 	readDecisions,
@@ -351,9 +353,46 @@ const feedbackResolvedCheck: CheckDefinition = {
 		}),
 };
 
+/** Sections of a progress note (`reviews/<stage>/progress.md`); a missing one is a warning. */
+export const PROGRESS_NOTE_SECTIONS = ["## Now", "## Tried and abandoned", "## Next", "## For the critics"] as const;
+
+/**
+ * The generator's progress note: present, and changed since the previous round. It carries what context
+ * compaction would lose (above all what was tried and why it failed), and the critics read it.
+ */
+const progressNoteCheck: CheckDefinition = {
+	id: "harness.progress-note",
+	title: "Progress note is current",
+	description: "reviews/<stage>/progress.md exists, has the sections Now, Tried and abandoned, Next and For the critics, and changed since the previous round.",
+	run: async (context) => {
+		const rel = reviewsRel(context.stageKey, "progress.md");
+		let sha256: string | undefined;
+		const result = await runCheck("harness.progress-note", "Progress note is current", async (issue) => {
+			const text = await readText(`${context.project.root}/${rel}`);
+			if (text === undefined || text.trim() === "") {
+				issue("progress-note-missing", `${rel} is missing or empty. Write it with write_file before you finish: ${PROGRESS_NOTE_SECTIONS.join(", ")}.`, rel);
+				return undefined;
+			}
+			sha256 = createHash("sha256").update(text).digest("hex");
+			for (const section of PROGRESS_NOTE_SECTIONS) {
+				if (!text.includes(section)) issue("progress-note-section", `${rel} has no "${section}" section`, rel, "warning");
+			}
+			if (context.iteration !== undefined && context.iteration > 1) {
+				const previous = await readJson<CheckResult>(`${context.project.root}/${checksRel(context.stageKey, context.iteration - 1, "harness.progress-note.json")}`).catch(() => undefined);
+				const before = (previous?.data as { sha256?: unknown } | undefined)?.sha256;
+				if (before === sha256) {
+					issue("progress-note-unchanged", `${rel} is unchanged since round ${context.iteration - 1}. Update it: what you did this round, what you tried and abandoned and why, what comes next.`, rel);
+				}
+			}
+			return `${rel} is current (${text.length} characters)`;
+		});
+		return sha256 === undefined ? result : { ...result, data: { sha256 } };
+	},
+};
+
 /** The harness's own checks for a given stage table. */
 export function createHarnessChecks(stages: readonly StageRequirement[]): readonly CheckDefinition[] {
-	return [artifactsCheck(stages), specShapeCheck, budgetsCheck, gatePackageCheck, reviewPackageCheck, feedbackResolvedCheck];
+	return [artifactsCheck(stages), specShapeCheck, budgetsCheck, gatePackageCheck, reviewPackageCheck, feedbackResolvedCheck, progressNoteCheck];
 }
 
 /** The harness checks for `DEFAULT_STAGES`. */
@@ -365,7 +404,7 @@ export interface StageCheckRun {
 	readonly missing: readonly string[];
 }
 
-/** Check ids a stage instance runs, in order: the stage's own, then the two the harness always adds. */
+/** Check ids a stage instance runs, in order: the stage's own, then those the harness always adds. */
 export function stageCheckIds(requirement: StageRequirement): string[] {
 	const ids = [...requirement.checks];
 	if (requirement.critics.includes("design-review") && !ids.includes("harness.review-package")) ids.push("harness.review-package");

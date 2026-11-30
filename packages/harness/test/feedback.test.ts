@@ -60,7 +60,7 @@ test("feedback is steered while generating, held while reviewing, and blocks the
 	};
 	const faux = fauxModels({ generator, "blind-critic": critic });
 	harness = await makeHarness(workspace, faux, {
-		stages: [simpleStage("intake", "spec/spec.md", { critics: ["blind"], maxIterations: 4 }), simpleStage("pcb-setup", "pcb/plan.md")],
+		stages: [simpleStage("intake", "spec/spec.md", { critics: ["blind"] }), simpleStage("pcb-setup", "pcb/plan.md")],
 		toolPackages: [tools],
 	});
 	const { slug } = await harness.createProject({ name: "Feedback", brief: "b" });

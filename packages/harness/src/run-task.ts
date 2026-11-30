@@ -4,7 +4,7 @@ import { defineTask } from "@earendil-works/pi-durable";
 import type { Draft } from "@earendil-works/chord/delta";
 import type { TaskId, TaskRuntime, Tx } from "@earendil-works/pi-durable";
 import { stageKey as makeStageKey } from "@eisler/contracts";
-import type { FeatureEntry, GateDecision, GatePackage, ReleaseManifest, StageId } from "@eisler/contracts";
+import type { FeatureEntry, GateDecision, GatePackage, ReleaseManifest, StageId, UpstreamChange } from "@eisler/contracts";
 import { readJson, writeJson } from "@eisler/store";
 import { EscalationSignal, GateSignal } from "./docs.js";
 import type { QueuedStage, RunDocState } from "./docs.js";
@@ -173,6 +173,29 @@ export function createRunTask(project: ProjectContext, StageTask: ReturnType<typ
 		return [...features];
 	}
 
+	/** What the reopened stage is told: who asked, what must change, and the evidence. */
+	function upstreamNote(change: UpstreamChange): string {
+		const lines = [`Stage ${change.from} could not finish and reopened this stage (${change.decisionId}). Change what it needs, keep everything else:`];
+		for (const item of change.items) lines.push(`- ${item.what} — because ${item.why}`);
+		if (change.evidence.length > 0) lines.push(`Evidence: ${change.evidence.join(", ")}`);
+		lines.push(`When this stage passes, the run goes forward again to ${change.from}.`);
+		return lines.join("\n");
+	}
+
+	/** The queue after an upstream change: the earlier stage, every stage between, then the stage that asked. */
+	function reopenQueue(change: UpstreamChange, current: QueuedStage, queue: readonly QueuedStage[]): QueuedStage[] {
+		const order = project.stages.map((stage) => stage.stage);
+		const from = order.indexOf(change.to);
+		const to = order.indexOf(current.stage);
+		if (from < 0 || to < 0 || from >= to) throw new Error(`Stage ${current.stage} cannot reopen ${change.to}: it is not an earlier stage`);
+		const between = order
+			.slice(from + 1, to)
+			.filter((stage) => stage !== "gate" && project.stages.find((s) => s.stage === stage)?.perFeature !== true)
+			.map((stage): QueuedStage => ({ stage, force: true, note: `Re-run because ${change.from} reopened ${change.to} (${change.decisionId}); the earlier stage's changes may affect this one.` }));
+		const back: QueuedStage = { ...current, force: true, note: `${change.to} was reopened at this stage's request (${change.decisionId}) and has passed again. Continue from the new ${change.to} result.` };
+		return [{ stage: change.to, force: true, note: upstreamNote(change) }, ...between, back, ...queue];
+	}
+
 	function redirectNote(decision: GateDecision): string {
 		const lines = [`The owner redirected the design at the gate (round ${decision.round}).`];
 		if (decision.note !== undefined) lines.push(`Note: ${decision.note}`);
@@ -302,6 +325,17 @@ export function createRunTask(project: ProjectContext, StageTask: ReturnType<typ
 						return { status: "running", checkpoint: { phase: "next", queue, round } };
 					}, context);
 				}
+				if (result.outcome === "reopened" && result.upstream !== undefined) {
+					const change = result.upstream;
+					const next = reopenQueue(change, current, queue);
+					project.emit({ type: "upstream", change });
+					return runtime.commit(async (tx) => {
+						const run = await runDoc(tx, project);
+						run.status = "running";
+						remember(run, next, round);
+						return { status: "running", checkpoint: { phase: "next", queue: next, round } };
+					}, context);
+				}
 				const raised = result.escalation ?? { reason: "agent-failure" as const, summary: `Stage ${key} did not pass`, open: [] };
 				await runtime.commit(async (tx) => {
 					const run = await runDoc(tx, project);
@@ -331,7 +365,7 @@ export function createRunTask(project: ProjectContext, StageTask: ReturnType<typ
 					`escalation:${runtime.taskId}:${escalationId}`,
 					key,
 					`Escalation ${escalationId}: ${retry ? "retry" : "accepted as is"}`,
-					retry ? `Retry stage ${key} with a fresh iteration budget.` : `Stage ${key} is accepted as it is; the run continues.`,
+					retry ? `Retry stage ${key}.` : `Stage ${key} is accepted as it is; the run continues.`,
 					resolution.note ?? "No note given.",
 				);
 				if (!retry && current.stage === "release") await stampRelease();

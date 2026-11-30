@@ -2,7 +2,7 @@ import type { Context } from "@earendil-works/chord/context";
 import { SubmissionSettled, UsageDoc, configure, defineTask } from "@earendil-works/pi-durable";
 import type { ConversationId, TaskRuntime } from "@earendil-works/pi-durable";
 import { stageKey as makeStageKey } from "@eisler/contracts";
-import type { AgentRole, CriticKind, Escalation, FindingSeverity, StageId, StageMetrics, StageStatus } from "@eisler/contracts";
+import type { AgentRole, CriticKind, Escalation, FindingSeverity, StageId, StageMetrics, StageStatus, UpstreamChange } from "@eisler/contracts";
 import { appendJsonl, buildManifest, readJsonl, writeJson } from "@eisler/store";
 import { stageBrief, stageBriefVariables } from "@eisler/knowledge";
 import { stageBriefMessage } from "./briefs.js";
@@ -11,7 +11,7 @@ import type { EislerAgentState } from "./docs.js";
 import { listFeedback, previousBlockingFindings, readGateDecision, readText, updateFeedback } from "./project-files.js";
 import { agentDoc, findStage, runDoc, stageEntry } from "./runtime.js";
 import type { ProjectContext } from "./runtime.js";
-import { hasPassed, owningStage } from "./stages.js";
+import { hasPassed, owningStage, stageDirName } from "./stages.js";
 
 export interface StageTaskInput {
 	stage: StageId;
@@ -22,10 +22,12 @@ export interface StageTaskInput {
 }
 
 export interface StageTaskResult {
-	outcome: "passed" | "escalated";
+	/** `reopened`: the generator asked for an upstream change; `upstream` says which stage must change and how. */
+	outcome: "passed" | "escalated" | "reopened";
 	conversationId: number;
 	iteration: number;
 	escalation?: { reason: Escalation["reason"]; summary: string; open: string[] };
+	upstream?: UpstreamChange;
 }
 
 type StageCheckpoint =
@@ -40,7 +42,13 @@ export function createStageTask(project: ProjectContext) {
 	async function buildBrief(input: StageTaskInput, agent: Readonly<EislerAgentState>): Promise<{ text: string; feedbackIds: string[] }> {
 		const requirement = project.requirement(input.stage);
 		const key = makeStageKey(input.stage, input.item);
-		const available: Record<string, string> = { slug: project.project.slug, stageKey: key, ...(input.item === undefined ? {} : { item: input.item }) };
+		const available: Record<string, string> = {
+			slug: project.project.slug,
+			stageKey: key,
+			// The stage's directory under checks/ and reviews/: where its progress note and review package live.
+			stageDir: stageDirName(key),
+			...(input.item === undefined ? {} : { item: input.item }),
+		};
 		const vars: Record<string, string> = {};
 		for (const name of stageBriefVariables(input.stage)) {
 			const value = available[name];
@@ -59,7 +67,6 @@ export function createStageTask(project: ProjectContext) {
 			stageKey: key,
 			...(input.item === undefined ? {} : { item: input.item }),
 			iteration: agent.iteration,
-			maxIterations: agent.maxIterations,
 			...(specSummary === undefined ? {} : { specSummary }),
 			...(gateDecision === undefined ? {} : { gateDecision }),
 			feedback,
@@ -71,18 +78,20 @@ export function createStageTask(project: ProjectContext) {
 
 	/** Usage of the stage's conversations, per role and model. */
 	async function collectUsage(runtime: StageRuntime, conversationId: number, agent: Readonly<EislerAgentState>, context: Context): Promise<StageMetrics["usage"]> {
-		const usage: { role: AgentRole; model: string; inputTokens: number; outputTokens: number; costUsd: number }[] = [];
+		const usage: { role: AgentRole; model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; costUsd: number }[] = [];
 		const conversations = [{ role: "generator" as AgentRole, conversationId }, ...agent.conversations];
 		for (const conversation of conversations) {
 			const doc = await runtime.snapshot(UsageDoc, conversation.conversationId as ConversationId, context);
 			for (const [model, totals] of Object.entries(doc?.models ?? {})) {
 				let entry = usage.find((u) => u.role === conversation.role && u.model === model);
 				if (entry === undefined) {
-					entry = { role: conversation.role, model, inputTokens: 0, outputTokens: 0, costUsd: 0 };
+					entry = { role: conversation.role, model, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0 };
 					usage.push(entry);
 				}
 				entry.inputTokens += totals.input ?? 0;
 				entry.outputTokens += totals.output ?? 0;
+				entry.cacheReadTokens += totals.cacheRead ?? 0;
+				entry.cacheWriteTokens += totals.cacheWrite ?? 0;
 				entry.costUsd += totals.cost?.total ?? 0;
 			}
 		}
@@ -121,6 +130,9 @@ export function createStageTask(project: ProjectContext) {
 			costUsd: usage.reduce((sum, u) => sum + u.costUsd, 0),
 			wallMs: Date.parse(endedAt) - Date.parse(startedAt),
 			feedbackItems: agent.delivered.length,
+			...(agent.progress === undefined ? {} : { progress: [...agent.progress.history] }),
+			stallActions: agent.stallActions ?? 0,
+			compactions: agent.compactions ?? 0,
 			outcome,
 			startedAt,
 			endedAt,
@@ -159,19 +171,25 @@ export function createStageTask(project: ProjectContext) {
 			}, context);
 		}
 		const agent = await runtime.snapshot(EislerAgentDoc, conversationId as ConversationId, context);
-		const outcome: StageTaskResult["outcome"] = agent?.status === "passed" ? "passed" : "escalated";
+		const outcome: StageTaskResult["outcome"] = agent?.status === "passed" ? "passed" : agent?.status === "reopened" && agent.upstream !== undefined ? "reopened" : "escalated";
 		const escalation = agent?.escalation ?? { reason: "agent-failure" as const, summary: `Stage ended in state "${agent?.status}" without a verdict`, open: [] };
-		const metrics = await recordStage(runtime, conversationId, outcome, context);
+		const metrics = await recordStage(runtime, conversationId, outcome === "reopened" ? "pending" : outcome, context);
 		await runtime.commit(async (tx) => {
 			const run = await runDoc(tx, project);
 			run.costUsd += metrics.costUsd;
 			const stage = findStage(run, metrics.stageKey);
 			if (stage !== undefined) {
-				stage.status = outcome;
+				stage.status = outcome === "reopened" ? "pending" : outcome;
 				stage.endedAt = metrics.endedAt ?? project.iso();
 				for (const conversation of stage.conversations) conversation.active = false;
 			}
-			const result: StageTaskResult = { outcome, conversationId, iteration: agent?.iteration ?? 0, ...(outcome === "escalated" ? { escalation: { ...escalation, open: [...escalation.open] } } : {}) };
+			const result: StageTaskResult = {
+				outcome,
+				conversationId,
+				iteration: agent?.iteration ?? 0,
+				...(outcome === "escalated" ? { escalation: { ...escalation, open: [...escalation.open] } } : {}),
+				...(outcome === "reopened" && agent?.upstream !== undefined ? { upstream: { ...agent.upstream, items: agent.upstream.items.map((item) => ({ ...item })), evidence: [...agent.upstream.evidence] } } : {}),
+			};
 			return { status: "terminal", outcome: { status: "completed", result } };
 		}, context);
 	}
@@ -191,9 +209,9 @@ export function createStageTask(project: ProjectContext) {
 					const run = await runDoc(tx, project);
 					const entry = stageEntry(run, requirement, key, item);
 					const iteration = entry.iteration + 1;
-					const maxIterations = entry.iteration + requirement.maxIterations;
 					const startedAt = project.iso();
-					Object.assign(entry, { status: "generating", iteration, maxIterations, checks: [], reviews: [], startedAt });
+					Object.assign(entry, { status: "generating", iteration, checks: [], reviews: [], startedAt });
+					delete entry.progress;
 					delete entry.endedAt;
 					for (const conversationEntry of entry.conversations) conversationEntry.active = false;
 					entry.conversations.push({ role: "generator", conversationId: conversation.id, active: true });
@@ -201,7 +219,7 @@ export function createStageTask(project: ProjectContext) {
 					// While another feature's escalation is open the run keeps waiting for the owner; this stage works on.
 					if (run.escalation === undefined) run.status = "running";
 					const doc = await agentDoc(tx, conversation.id);
-					Object.assign(doc, { role: "generator", model: project.modelOf("generator"), stage, stageKey: key, round, iteration, firstIteration: iteration, maxIterations, status: "generating", startedAt });
+					Object.assign(doc, { role: "generator", model: project.modelOf("generator"), stage, stageKey: key, round, iteration, firstIteration: iteration, status: "generating", startedAt });
 					if (item !== undefined) doc.item = item;
 					return { status: "running", checkpoint: { phase: "submit", conversationId: conversation.id } };
 				}, context);

@@ -7,20 +7,22 @@ export function hasPassed(status: StageStatus): boolean {
 	return status === "passed" || status === "accepted";
 }
 
-/** The stage table of PLAN section 3.2. Adding a stage or a check is an edit here. */
+/**
+ * The stage table (PLAN section 3.2). Adding a stage or a check is an edit here. No stage has a round limit: a stage
+ * runs until its checks and critics pass or the owner stops the run; stalls are answered by the review gate.
+ */
 export const DEFAULT_STAGES: readonly StageRequirement[] = [
 	{
 		stage: "intake",
 		title: "Intake",
 		artifacts: [
-			{ pattern: "spec/spec.md", kind: "spec", description: "Derived specification" },
+			{ pattern: "spec/spec.md", kind: "spec", description: "Derived specification with its requirements table" },
 			{ pattern: "spec/assumptions.json", kind: "spec", description: "Assumptions (SpecAssumption[])" },
 			{ pattern: "spec/questions.json", kind: "spec", description: "At most three questions, each with a default" },
 			{ pattern: "spec/features.json", kind: "spec", description: "Feature list (FeatureEntry[])" },
 		],
-		checks: ["harness.artifacts", "harness.spec-shape"],
+		checks: ["harness.artifacts", "harness.spec-shape", "harness.progress-note"],
 		critics: ["blind", "design-review"],
-		maxIterations: 3,
 	},
 	{
 		stage: "concept",
@@ -31,9 +33,8 @@ export const DEFAULT_STAGES: readonly StageRequirement[] = [
 			{ pattern: "concept/{item}/block-diagram.mmd", kind: "block-diagram", description: "Feature block diagram" },
 			{ pattern: "concept/{item}/components.json", kind: "bom", description: "Core components (ConceptComponent[])" },
 		],
-		checks: ["harness.artifacts", "sim.analyses", "parts.selection"],
+		checks: ["harness.artifacts", "sim.analyses", "parts.selection", "harness.progress-note"],
 		critics: ["blind", "design-review"],
-		maxIterations: 3,
 	},
 	{
 		stage: "concept-integration",
@@ -44,9 +45,8 @@ export const DEFAULT_STAGES: readonly StageRequirement[] = [
 			{ pattern: "concept/budgets.json", kind: "budget", description: "Cost, area and thermal budgets" },
 			{ pattern: "gate/package.json", kind: "gate-package", description: "Gate package for the owner" },
 		],
-		checks: ["harness.artifacts", "parts.bom", "sim.analyses", "harness.budgets", "harness.gate-package"],
+		checks: ["harness.artifacts", "parts.bom", "sim.analyses", "harness.budgets", "harness.gate-package", "harness.progress-note"],
 		critics: ["blind", "design-review"],
-		maxIterations: 3,
 	},
 	{
 		stage: "gate",
@@ -54,7 +54,15 @@ export const DEFAULT_STAGES: readonly StageRequirement[] = [
 		artifacts: [{ pattern: "gate/decision.json", kind: "gate-package", description: "The owner's decision" }],
 		checks: [],
 		critics: [],
-		maxIterations: 1,
+	},
+	{
+		// Before the schematic: every symbol, footprint and 3D model of the approved BOM is made, verified
+		// independently and snapshotted, so the schematic is drawn with checked parts and its review is not held up.
+		stage: "library",
+		title: "Library",
+		artifacts: [{ pattern: "kicad/lib/lock.json", kind: "other", description: "Library snapshot lock of every BOM part and board feature" }],
+		checks: ["harness.artifacts", "library.lint", "verification.status", "library.coverage", "harness.progress-note"],
+		critics: ["blind"],
 	},
 	{
 		stage: "schematic",
@@ -74,21 +82,22 @@ export const DEFAULT_STAGES: readonly StageRequirement[] = [
 			"library.lint",
 			"verification.status",
 			"sim.analyses",
+			"harness.progress-note",
 		],
 		critics: ["blind", "design-review"],
-		maxIterations: 4,
+		upstream: ["library"],
 	},
 	{
 		stage: "pcb-setup",
 		title: "PCB setup",
 		artifacts: [
 			{ pattern: "kicad/{slug}.kicad_pcb", kind: "board", description: "Board with outline, mounting holes and stackup" },
-			{ pattern: "kicad/{slug}.kicad_dru", kind: "other", description: "Custom design rules" },
-			{ pattern: "pcb/plan.md", kind: "other", description: "Layer use, critical loops, placement and routing order" },
+			{ pattern: "kicad/{slug}.kicad_dru", kind: "other", description: "Custom design rules, net-class widths from the calculations" },
+			{ pattern: "pcb/plan.md", kind: "other", description: "Layer use, critical loops, fan-out plan, placement and routing order" },
 		],
-		checks: ["harness.artifacts", "kicad.pcb-loads", "pcb.outline", "pcb.stackup", "pcb.fab-rules", "sim.analyses"],
+		checks: ["harness.artifacts", "kicad.pcb-loads", "pcb.outline", "pcb.stackup", "pcb.fab-rules", "sim.analyses", "harness.progress-note"],
 		critics: ["blind", "design-review"],
-		maxIterations: 3,
+		upstream: ["schematic"],
 	},
 	{
 		stage: "placement",
@@ -97,18 +106,17 @@ export const DEFAULT_STAGES: readonly StageRequirement[] = [
 			{ pattern: "kicad/{slug}.kicad_pcb", kind: "board", description: "Board with every part placed" },
 			{ pattern: "pcb/placement.md", kind: "other", description: "Placement record" },
 		],
-		checks: ["harness.artifacts", "kicad.erc", "kicad.drc-placement", "pcb.fab-rules", "verification.status", "sim.analyses"],
+		checks: ["harness.artifacts", "kicad.erc", "kicad.drc-placement", "pcb.escape", "kicad.silkscreen", "pcb.fab-rules", "verification.status", "sim.analyses", "harness.progress-note"],
 		critics: ["blind", "design-review"],
-		maxIterations: 4,
+		upstream: ["schematic", "pcb-setup"],
 	},
 	{
 		stage: "routing",
 		title: "Routing",
 		artifacts: [{ pattern: "kicad/{slug}.kicad_pcb", kind: "board", description: "Fully routed board, zones filled" }],
-		checks: ["harness.artifacts", "kicad.erc", "kicad.drc", "pcb.fab-rules", "sim.analyses"],
+		checks: ["harness.artifacts", "kicad.erc", "kicad.drc", "kicad.silkscreen", "pcb.fab-rules", "sim.analyses", "harness.progress-note"],
 		critics: ["blind", "design-review"],
-		// Raised from 6 by the owner (2026-11-29): routing a dense board by hand takes more review rounds.
-		maxIterations: 15,
+		upstream: ["placement", "schematic"],
 	},
 	{
 		stage: "release",
@@ -117,9 +125,9 @@ export const DEFAULT_STAGES: readonly StageRequirement[] = [
 			{ pattern: "release/*/manifest.json", kind: "release-manifest", description: "Release manifest" },
 			{ pattern: "release/*/status-report.json", kind: "other", description: "Library status report" },
 		],
-		checks: ["harness.artifacts", "kicad.drc", "release.complete", "verification.status", "parts.usage-recorded"],
+		checks: ["harness.artifacts", "kicad.drc", "kicad.silkscreen", "release.complete", "verification.status", "parts.usage-recorded", "harness.progress-note"],
 		critics: ["blind", "design-review"],
-		maxIterations: 3,
+		upstream: ["routing"],
 	},
 	{
 		stage: "report",
@@ -128,10 +136,9 @@ export const DEFAULT_STAGES: readonly StageRequirement[] = [
 			{ pattern: "report/report.json", kind: "report", description: "Report data" },
 			{ pattern: "report/index.html", kind: "report", description: "Slideshow" },
 		],
-		checks: ["harness.artifacts", "report.valid"],
+		checks: ["harness.artifacts", "report.valid", "harness.progress-note"],
 		critics: ["blind"],
 		blindRole: "report-critic",
-		maxIterations: 3,
 	},
 ];
 

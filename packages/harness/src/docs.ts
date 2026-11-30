@@ -1,6 +1,20 @@
 import { defineDoc, defineSignal } from "@earendil-works/pi-durable";
 import { arr, int, obj, oneOf, opt, str } from "@earendil-works/pi-schema";
 import type { AgentRole, CriticKind, Escalation, RunStatus, StageId, StageStatus } from "@eisler/contracts";
+import type { IssueTrack, ProgressState } from "./progress.js";
+
+/** The contract `StageProgress` as a plain JSON type. */
+export type StageProgressDocState = Omit<ProgressState, "keys">;
+
+/** The contract `UpstreamChange` as a plain JSON type. */
+export type UpstreamDocState = {
+	from: string;
+	to: StageId;
+	items: { what: string; why: string }[];
+	evidence: string[];
+	decisionId: string;
+	requestedAt: string;
+};
 
 /** One stage in the live run document; the contract `StageState` without `readonly`. */
 export type StageDocState = {
@@ -10,7 +24,8 @@ export type StageDocState = {
 	title: string;
 	status: StageStatus;
 	iteration: number;
-	maxIterations: number;
+	/** Contract `StageProgress` (without the defect keys the agent document keeps). */
+	progress?: StageProgressDocState;
 	checks: { checkId: string; status: "pass" | "fail" | "error" | "pending"; summary?: string }[];
 	reviews: { critic: CriticKind; verdict: "accept" | "revise" | "pending"; blocking: number; total: number }[];
 	conversations: { role: AgentRole; conversationId: number; active: boolean }[];
@@ -74,7 +89,11 @@ export const RunDoc = defineDoc<RunDocState>({
 	checkpointWhen: () => false,
 });
 
-export type AgentStatus = "generating" | "checking" | "reviewing" | "passed" | "escalated";
+/** `reopened`: the generator asked for an upstream change; the stage ends and an earlier stage runs again. */
+export type AgentStatus = "generating" | "checking" | "reviewing" | "passed" | "escalated" | "reopened";
+
+/** Why critics review a round whose checks still fail. */
+export type ReviewMode = "full" | "override" | "milestone" | "diagnose";
 
 /**
  * What an Eisler conversation is: set in the commit that creates it. Tools and hooks read it to learn role and
@@ -91,9 +110,36 @@ export type EislerAgentState = {
 	iteration: number;
 	/** The iteration this conversation's attempt started at; numbering continues across attempts of a stage. */
 	firstIteration: number;
-	maxIterations: number;
 	status: AgentStatus;
 	escalation?: { reason: Escalation["reason"]; summary: string; open: string[] };
+	/** Progress of the checkpoint rounds (failing check items) and of the review rounds (open blocking issues). */
+	progress?: ProgressState;
+	reviewProgress?: ProgressState;
+	/** Issue keys an arbiter is asked to rule on in the round in progress. */
+	arbitrationQueue?: string[];
+	/** Hash of the stage's files at the latest round: a round that changes nothing has given up. */
+	fingerprint?: string;
+	/** Blocking issues by key across review rounds (restated findings join their first issue). */
+	issues: Record<string, IssueTrack>;
+	/** Review rounds held so far in this attempt. */
+	reviewRounds: number;
+	/** Set by `request_review`: the critics review the next round although checks fail. */
+	reviewRequest?: string;
+	/** Why the critics of the round in progress review although checks fail. */
+	reviewMode?: ReviewMode;
+	/** Set by `request_upstream_change`; the next finish ends the stage and reopens `upstream.to`. */
+	upstream?: UpstreamDocState;
+	/** Distinct tool errors of the stage, newest last: what was tried and failed survives compaction this way. */
+	recentErrors: { tool: string; message: string; count: number }[];
+	/** Project paths the stage's tools changed, in order of first change. */
+	written: string[];
+	/** Stall actions and boundary compactions taken in this attempt. */
+	stallActions: number;
+	compactions: number;
+	/** The thinking level a stall raised the generator to, once raised. */
+	effortRaised?: string;
+	/** On an arbiter's document: the issues it rules on. */
+	arbitration?: { key: string; critic: CriticKind; iteration: number; findingId: string }[];
 	/** Feedback ids waiting for the gate's next `continue` message. */
 	held: string[];
 	/** Feedback ids delivered to this stage. */
@@ -133,7 +179,6 @@ export const EislerAgentDoc = defineDoc<EislerAgentState>({
 		round: 1,
 		iteration: 1,
 		firstIteration: 1,
-		maxIterations: 1,
 		status: "generating",
 		held: [],
 		delivered: [],
@@ -145,6 +190,12 @@ export const EislerAgentDoc = defineDoc<EislerAgentState>({
 		checkErrorStreak: {},
 		findings: {},
 		conversations: [],
+		issues: {},
+		reviewRounds: 0,
+		recentErrors: [],
+		written: [],
+		stallActions: 0,
+		compactions: 0,
 	}),
 	checkpointWhen: () => false,
 });

@@ -14,7 +14,7 @@ const MAX_IMAGE_SIDE = 2000;
 export interface ResolvedToolCall {
 	readonly context: Omit<ToolContext, "signal" | "progress">;
 	/** Called once per finished call: counts it for metrics and announces changed artifacts. */
-	onResult?(outcome: { readonly tool: string; readonly isError: boolean; readonly changed: readonly ArtifactRef[] }): void | Promise<void>;
+	onResult?(outcome: { readonly tool: string; readonly isError: boolean; readonly message?: string; readonly changed: readonly ArtifactRef[] }): void | Promise<void>;
 }
 
 /** Resolves the calling conversation to its Eisler identity (role, stage) and the project paths. */
@@ -96,7 +96,7 @@ export function toPiTool(tool: AnyEislerTool, resolve: ToolContextResolver): Too
 			if (structured && result.isError !== true && result.data === undefined) {
 				result = { ...result, text: `Tool ${tool.name} declares dataSchema but returned no data.\n${result.text}`, isError: true };
 			}
-			await call.onResult?.({ tool: tool.name, isError: result.isError === true, changed: result.changed ?? [] });
+			await call.onResult?.({ tool: tool.name, isError: result.isError === true, ...(result.isError === true ? { message: result.text.slice(0, 400) } : {}), changed: result.changed ?? [] });
 			return toPiResult(result, { structured });
 		},
 	}) as ToolRegistration;

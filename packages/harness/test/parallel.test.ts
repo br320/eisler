@@ -1,6 +1,6 @@
 import type { Message } from "@earendil-works/pi-ai";
 import { projectPaths } from "@eisler/contracts";
-import type { RunEvent, StageRequirement } from "@eisler/contracts";
+import type { CheckDefinition, RunEvent, StageRequirement } from "@eisler/contracts";
 import { afterEach, expect, test } from "vitest";
 import type { EislerHarness } from "../src/index.js";
 import { call, fauxModels, freshWorkspace, git, makeHarness, removeWorkspaces, say, simpleStage, stageKeyOf } from "./helpers.js";
@@ -21,9 +21,22 @@ const FEATURES = [
 
 const STAGES: StageRequirement[] = [
 	simpleStage("intake", "spec/features.json"),
-	simpleStage("concept", "concept/{item}/proposal.md", { perFeature: true, maxIterations: 1 }),
+	simpleStage("concept", "concept/{item}/proposal.md", { perFeature: true, checks: ["harness.artifacts", "test.f2"] }),
 	simpleStage("concept-integration", "concept/summary.md"),
 ];
+
+/** While set, the check cannot run for feature f2: three such rounds escalate it (rounds never run out otherwise). */
+let f2Broken = false;
+const f2Check: CheckDefinition = {
+	id: "test.f2",
+	title: "f2 tool",
+	description: "a check whose tool is broken for f2 until the owner answers",
+	run: async (context) => {
+		const status = context.stageKey === "concept:f2" && f2Broken ? "error" : "pass";
+		const issues = status === "pass" ? [] : [{ code: "check-error", severity: "error" as const, message: "the tool did not start" }];
+		return { checkId: "test.f2", title: "f2 tool", status, summary: status, issues, counts: { error: issues.length, warning: 0, info: 0, excluded: 0 }, startedAt: new Date().toISOString(), durationMs: 1 };
+	},
+};
 
 const sleep = (ms: number) => new Promise((wake) => setTimeout(wake, ms));
 
@@ -35,7 +48,7 @@ function firstUserText(messages: readonly Message[]): string {
 }
 
 interface Script {
-	/** f2's first attempt writes nothing, so it escalates (concept has one iteration). */
+	/** f2's first attempt writes nothing and its check cannot run, so after three rounds it escalates. */
 	escalateF2?: boolean;
 	/** Called before f2 answers its first request (after writing a draft file). */
 	holdF2?: () => Promise<void>;
@@ -94,7 +107,8 @@ function peakConcurrency(events: readonly RunEvent[]): number {
 
 async function runToEnd(maxParallelAgents: number, script: Script, onEscalation?: (h: EislerHarness, slug: string, id: string) => Promise<void>) {
 	const workspace = await freshWorkspace(`parallel-${maxParallelAgents}`);
-	harness = await makeHarness(workspace, fauxModels({ generator: generator(script) }), { stages: STAGES, maxParallelAgents });
+	f2Broken = script.escalateF2 === true;
+	harness = await makeHarness(workspace, fauxModels({ generator: generator(script) }), { stages: STAGES, checks: [f2Check], maxParallelAgents });
 	const project = await harness.createProject({ name: `Parallel ${maxParallelAgents}`, brief: "b" });
 	const events: RunEvent[] = [];
 	harness.subscribe(project.slug, (event) => events.push(event));
@@ -117,6 +131,7 @@ test("N = 2: features run two at a time, a dependency waits, an escalated featur
 	const { state, events } = await runToEnd(2, { escalateF2: true }, async (h, slug, id) => {
 		// Answer only once f3 (which needs f1) has passed: the others went on while f2 waited for the owner.
 		for (let i = 0; i < 200 && !(await h.getRun(slug)).stages.some((s) => s.key === "concept:f3" && s.status === "passed"); i++) await sleep(50);
+		f2Broken = false;
 		expect(await h.resolveEscalation(slug, { escalationId: id, action: "retry", note: "write it" })).toEqual({ accepted: true });
 	});
 	expect(state.status).toBe("completed");
@@ -171,7 +186,8 @@ test("a feature's commits hold its own files only: another feature's half-writte
 		},
 	};
 	const workspace = await freshWorkspace("scoped-commit");
-	harness = await makeHarness(workspace, fauxModels({ generator: generator(script) }), { stages: STAGES, maxParallelAgents: 2 });
+	f2Broken = false;
+	harness = await makeHarness(workspace, fauxModels({ generator: generator(script) }), { stages: STAGES, checks: [f2Check], maxParallelAgents: 2 });
 	const project = await harness.createProject({ name: "Scoped", brief: "b" });
 	const root = projectPaths(workspace, project.slug).root;
 	await harness.startRun(project.slug);
