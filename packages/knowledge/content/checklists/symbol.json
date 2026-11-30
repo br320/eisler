@@ -23,7 +23,7 @@
     "id": "symbol.pin-map",
     "kind": "symbol",
     "description": "Every pin number carries the datasheet's name for that number.",
-    "how": "Go down the datasheet pin table row by row; for each number compare the name with the extracted pin table. Do not rely on the pinout drawing alone when a table exists.",
+    "how": "Go down the datasheet pin table row by row; for each number compare the name with the extracted pin table. Do not rely on the pinout drawing alone when a table exists. When the documents number and name no contact at all (some two-contact power connectors), record that as expected: the numbering is then the library's own, and the check passes when the symbol has the package's contacts, numbered as its footprint's pads, with names the documents do not contradict. Which physical contact is pin 1 is footprint.pad-numbering's question.",
     "needsDatasheet": true,
     "exempt": [
       "power-symbol"

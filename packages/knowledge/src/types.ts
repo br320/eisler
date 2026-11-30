@@ -159,6 +159,12 @@ export interface ChecklistItem {
 	exempt?: ItemClass[];
 	/** Item classes the item exists for: it is listed only when `checklist()` is given one of them. */
 	onlyFor?: ItemClass[];
+	/**
+	 * True when the fact can be missing from every document the manufacturer publishes (the drawing assigns no pin 1
+	 * and marks no polarity). A verifier may then record the check `undeterminable` instead of passing or failing it;
+	 * the item stays `draft` and is listed for an in-person check on the first article. Only datasheet items qualify.
+	 */
+	mayBeUndeterminable?: boolean;
 }
 
 export interface KnowledgeSection {

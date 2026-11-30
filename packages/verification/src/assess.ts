@@ -6,6 +6,7 @@ import { footprintClasses, footprintFacts, lintFootprint, lintSymbol, modelFacts
 import type { FootprintModel, ItemFacts, LintIssue, SymbolModel } from "@eisler/kicad-lib";
 import { checklist } from "@eisler/knowledge";
 import type { ChecklistItem, ItemClass } from "@eisler/knowledge";
+import { footprintModels } from "@eisler/parts";
 import type { Parts } from "@eisler/parts";
 import { sha256File } from "@eisler/store";
 import { itemKey } from "./records.js";
@@ -49,6 +50,21 @@ function uses(record: PartRecord, item: LibraryItemRef): boolean {
 	if (item.kind === "symbol") return record.symbol === item.name;
 	if (item.kind === "footprint") return record.footprint === item.name;
 	return record.model3d === item.name;
+}
+
+/**
+ * The parts a model belongs to: those that name it and those whose footprint references it (most records name no
+ * model). Their datasheets are what the model is verified against.
+ */
+async function modelUsers(parts: Parts, records: readonly PartRecord[], name: string): Promise<PartRecord[]> {
+	const referenced = new Map<string, Promise<LibraryItemRef[]>>();
+	const users: PartRecord[] = [];
+	for (const record of records) {
+		let models = referenced.get(record.footprint);
+		if (models === undefined) referenced.set(record.footprint, (models = footprintModels(parts, record.footprint)));
+		if (uses(record, { kind: "model3d", name }) || (await models).some((model) => model.name === name)) users.push(record);
+	}
+	return users;
 }
 
 async function loadFootprint(parts: Parts, name: string): Promise<FootprintModel | undefined> {
@@ -186,7 +202,8 @@ export async function assess(parts: Parts, item: LibraryItemRef): Promise<Assess
 	const file = parts.itemFile(item);
 	const contentHash = await parts.itemHash(item);
 	if (contentHash === undefined) throw new Error(`library ${item.kind} "${item.name}" does not exist (${file})`);
-	const users = (await parts.list()).filter((record) => uses(record, item)).sort((a, b) => (a.ipn < b.ipn ? -1 : 1));
+	const records = await parts.list();
+	const users = (item.kind === "model3d" ? await modelUsers(parts, records, item.name) : records.filter((record) => uses(record, item))).sort((a, b) => (a.ipn < b.ipn ? -1 : 1));
 	const common = { item: { kind: item.kind, name: item.name }, file, contentHash, usedByParts: users.map((record) => record.ipn), datasheets: datasheetsOf(users) };
 
 	if (item.kind === "symbol") {

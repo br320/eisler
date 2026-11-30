@@ -202,7 +202,7 @@ describe.skipIf(!corpus)("parts library (needs KiCad 10 and its stock corpus for
 		expect(await versions.isDirty()).toBe(false);
 		// The same bytes again: one record, one more sighting.
 		await call("source_fetch", { url: `${server.url}/product` });
-		expect((await parts.evidence(evidence))?.seen.length).toBe(2);
+		expect((await parts.evidence(evidence))?.seen?.length).toBe(2);
 
 		const offer = { ipn, mpn: "RC0603FR-0710KL", distributor: "TestDist", unitPrice: 0.012, currency: "USD", quantity: 100, stock: 12500, evidence, quote: "100 | $0.012 | In Stock: 12,500" };
 		expect((await call("parts_add_offer", { ...offer, quote: "$9.99" })).text).toMatch(/quote does not occur/);
@@ -381,8 +381,37 @@ describe.skipIf(!corpus)("parts library (needs KiCad 10 and its stock corpus for
 		expect(pages.map((page) => page.page)).toEqual([1, 2]);
 		expect(pages[1]?.text).toContain("Dimensions: L 1.6 mm");
 		const image = await parts.datasheetPageImage(datasheet, 2, path.join(project.renders, "ds-p2.png"));
-		expect(readFileSync(image).subarray(1, 4).toString()).toBe("PNG");
+		expect(readFileSync(image.file).subarray(1, 4).toString()).toBe("PNG");
 		expect((await call("datasheet_read", { document: datasheet.document, from: 900 })).text).toMatch(/has no page 900/);
+
+		// datasheet_page: the page's text with a grayscale image 1400 px on its long side; text only; a crop gets the
+		// same pixel budget (more detail); a dpi beyond the size cap is lowered and says so; colour on request.
+		const pageTool = createToolPackage(parts).tools.find((tool) => tool.name === "datasheet_page");
+		const page = (args: Record<string, unknown>): Promise<ToolResult> => (pageTool?.execute as (a: unknown, c: ToolContext) => Promise<ToolResult>)({ document: datasheet.document, page: 2, ...args }, toolContext());
+		const png = (result: ToolResult): { long: number; colorType: number } => {
+			const header = readFileSync(result.images?.[0]?.path ?? "");
+			return { long: Math.max(header.readUInt32BE(16), header.readUInt32BE(20)), colorType: header[25] ?? -1 };
+		};
+		const dpi = (result: ToolResult): number => (result.data as { dpi: number }).dpi;
+		const full = await page({});
+		expect(full.text).toContain("Dimensions: L 1.6 mm");
+		expect(png(full).colorType).toBe(0);
+		expect(png(full).long).toBeGreaterThan(1350);
+		expect(png(full).long).toBeLessThanOrEqual(1400);
+		const textOnly = await page({ image: false });
+		expect(textOnly.images).toBeUndefined();
+		expect(textOnly.text).toContain("Dimensions: L 1.6 mm");
+		const top = await page({ crop: { x: 0, y: 0, width: 0.5, height: 0.25 } });
+		expect(top.text).toContain("Dimensions");
+		expect(dpi(top)).toBeGreaterThan(2 * dpi(full));
+		expect(png(top).long).toBeLessThanOrEqual(1400);
+		expect((await page({ crop: { x: 0, y: 0.5, width: 1, height: 0.5 }, image: false })).text).not.toContain("Dimensions");
+		const fine = await page({ dpi: 600 });
+		expect(png(fine).long).toBeLessThanOrEqual(2000);
+		expect(fine.text).toMatch(/larger than 2000 px/);
+		expect(png(await page({ color: true })).colorType).toBe(2);
+		expect(await page({ crop: { x: 0.6, y: 0, width: 0.5, height: 0.5 } })).toMatchObject({ isError: true, text: expect.stringMatching(/beyond the right edge/) });
+		expect(await page({ page: 3 })).toMatchObject({ isError: true, text: expect.stringMatching(/has no page 3/) });
 	});
 
 	it("completes a write whose commit never happened when the call is replayed", async () => {

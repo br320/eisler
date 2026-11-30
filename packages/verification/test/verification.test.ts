@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { libraryPaths, projectPaths, waiverKey, workspacePaths } from "@eisler/contracts";
-import type { AgentDelegate, AgentIdentity, CheckResult, LibraryItemKind, LibraryItemRef, LibraryItemStatus, LibraryPaths, ProjectPaths, SourceRef, StatusReport, ToolContext, ToolResult, VerificationCheck } from "@eisler/contracts";
+import type { AgentDelegate, AgentIdentity, CheckResult, LibraryItemKind, LibraryItemRef, LibraryItemStatus, LibraryLock, LibraryPaths, ProjectPaths, SourceRef, StatusReport, ToolContext, ToolResult, VerificationCheck } from "@eisler/contracts";
 import { buildPackageModel, footprintClasses, readFootprint, readSymbolFile, symbolClasses, writeFootprint, writeModel, writeSymbol } from "@eisler/kicad-lib";
 import type { FootprintOptions, FootprintSpec, SymbolSpec, SymbolSpecPin } from "@eisler/kicad-lib";
 import { createKicadRunner } from "@eisler/kicad-runner";
@@ -88,6 +88,18 @@ describe("status rules", () => {
 		expect(deriveStatus([pass, production], "h1")).toEqual({ status: "datasheet-verified", evidence: ["V1"] });
 		expect(deriveStatus([pass, proven, production], "h1")).toEqual({ status: "production", evidence: ["V1", "A1", "A2"] });
 		expect(deriveStatus([pass, { ...proven, attestedBy: AUTHOR }], "h1").status).toBe("datasheet-verified");
+
+		// Unsettled: draft with the checks listed; the newest counting verification decides; a procedural refusal
+		// changes nothing; a person's first-article check grants prototype-proven.
+		const open: VerificationCheck = { ...check(false), id: "footprint.pin1-marking", undeterminable: true, observed: "pages 1-2 searched" };
+		const unsettled: StoredRecord = { ...pass, id: "V5", checks: [check(true), open], verdict: "unsettled" };
+		expect(deriveStatus([unsettled], "h1")).toEqual({ status: "draft", evidence: ["V5"], unsettled: [{ id: "footprint.pin1-marking", reason: "pages 1-2 searched", recordId: "V5" }] });
+		expect(deriveStatus([unsettled, pass], "h1")).toEqual({ status: "datasheet-verified", evidence: ["V1"] });
+		expect(deriveStatus([pass, unsettled], "h1")).toMatchObject({ status: "draft", evidence: ["V5"] });
+		expect(deriveStatus([unsettled, finding], "h1")).toEqual({ status: "draft", evidence: [] });
+		expect(deriveStatus([unsettled, procedural], "h1").unsettled).toHaveLength(1);
+		expect(deriveStatus([unsettled, proven], "h1")).toEqual({ status: "prototype-proven", evidence: ["V5", "A1"] });
+		expect(deriveStatus([{ ...unsettled, verifier: { ...VERIFIER, conversationId: AUTHOR.conversationId } }], "h1")).toEqual({ status: "draft", evidence: [] });
 	});
 });
 
@@ -118,7 +130,12 @@ describe("verification (library under packages/verification/.tmp)", () => {
 		if (!tool) throw new Error(`no tool ${name}`);
 		return (tool.execute as (a: unknown, c: ToolContext) => Promise<ToolResult>)(args, context);
 	};
-	const runCheck = (stageKey: string): Promise<CheckResult> => (createChecks(v)[0] as ReturnType<typeof createChecks>[number]).run({ project, library, stageKey, signal: new AbortController().signal });
+	const runCheckOn = (target: ProjectPaths, stageKey: string, id = "verification.status"): Promise<CheckResult> => {
+		const check = createChecks(v).find((candidate) => candidate.id === id);
+		if (!check) throw new Error(`no check ${id}`);
+		return check.run({ project: target, library, stageKey, signal: new AbortController().signal });
+	};
+	const runCheck = (stageKey: string): Promise<CheckResult> => runCheckOn(project, stageKey);
 	const codes = (result: CheckResult): string[] => [...new Set(result.issues.map((issue) => issue.code))].sort();
 
 	beforeAll(async () => {
@@ -400,7 +417,9 @@ describe("verification (library under packages/verification/.tmp)", () => {
 		const run = (): Promise<CheckResult> => (createChecks(v)[0] as ReturnType<typeof createChecks>[number]).run({ project: waived, library, stageKey: "placement", signal: new AbortController().signal });
 		const before = await run();
 		expect(before.issues.filter((issue) => issue.severity === "error").map((issue) => issue.code)).toEqual(["below-minimum-status"]);
-		expect(before.issues[0]?.message).toMatch(/only the owner can accept the item for this design/);
+		// The remedy no longer sends anything to the owner: a fact no document settles is recorded as undeterminable.
+		expect(before.issues[0]?.message).toMatch(/records it as undeterminable/);
+		expect(before.issues[0]?.message).not.toMatch(/owner/);
 
 		const target = { kind: FP_C.kind, name: FP_C.name, contentHash: (await v.status(FP_C)).contentHash };
 		const entry = (id: string, author: AgentIdentity) => ({ id, key: waiverKey(target), kind: "exclusion", stageKey: "placement", title: "accept", decision: "accept", rationale: "pads to be checked on a sample", waives: target, author, createdAt: "2026-11-29T12:00:00Z" });
@@ -418,5 +437,112 @@ describe("verification (library under packages/verification/.tmp)", () => {
 		await syncProjectLibrary(parts, waived, { ipns: ["CAP-00001"] });
 		expect((await run()).issues.map((issue) => issue.code)).toEqual(["below-minimum-status"]);
 		expect((await v.statusReport(waived)).waivers).toBeUndefined();
+	});
+
+	it("checks before the schematic that the library covers the BOM, and reports status from the BOM until there is a lock (library.coverage)", async () => {
+		const target = projectPaths(workspacePaths(path.join(here, "../.tmp/workspace")), "coverage");
+		await initProject(target, { name: "Coverage", brief: "a library stage test" });
+		const bom = (ipns: string[]) => writeJson(path.join(target.concept, "bom.json"), { schema: 1, project: "coverage", quantityBuilt: 1, lines: ipns.map((ipn) => ({ ipn, quantity: 1 })) });
+		const coverage = (): Promise<CheckResult> => runCheckOn(target, "library", "library.coverage");
+		expect(codes(await coverage())).toEqual(["missing-bom"]);
+
+		// A part number without a record, and a record whose footprint is not in the library.
+		await parts.save({ ipn: "CAP-00002", class: "CAP", generic: false, description: "0805 test part", value: "C", parameters: {}, symbol: "C", footprint: "C_0805_2012Metric", sources: [], lifecycle: "active", creationNote: "test fixture" }, AUTHOR);
+		await bom(["ICS-00002", "ICS-09999", "CAP-00002"]);
+		const missing = await coverage();
+		expect(missing.status).toBe("fail");
+		expect(missing.issues.map((issue) => [issue.code, issue.message])).toEqual([
+			["missing-item", expect.stringMatching(/^part CAP-00002: footprint C_0805_2012Metric is not in the library/)],
+			["missing-record", expect.stringMatching(/^part ICS-09999 in concept\/bom\.json has no part record/)],
+		]);
+
+		// ICS-00002 names no model: the one its footprint references is its model. No lock yet: the library is enough.
+		await bom(["ICS-00002"]);
+		const unlocked = await coverage();
+		expect(unlocked.status).toBe("pass");
+		expect(unlocked.summary).toMatch(/all 3 symbol, footprint and model item\(s\) are in the library \(no lock yet\)/);
+		// verification.status in the library stage works from the BOM without a lock; later stages need the lock.
+		expect(codes(await runCheckOn(target, "schematic"))).toEqual(["missing-lock"]);
+		const atLibrary = await runCheckOn(target, "library");
+		expect(codes(atLibrary)).toEqual(["below-minimum-status", "pin-pad-mismatch"]);
+		expect(atLibrary.issues.find((issue) => issue.code === "below-minimum-status")?.message).toMatch(/^symbol NINE is draft/);
+
+		// The snapshot holds the footprint's model; then an out-of-date and a missing lock entry are errors.
+		await syncProjectLibrary(parts, target, { ipns: ["ICS-00002"] });
+		const lock = (await readJson<LibraryLock>(target.kicadLibLock)) as LibraryLock;
+		expect(lock.items.map((entry) => `${entry.kind}:${entry.name}`)).toEqual([`footprint:${SOIC[0].name}`, `model3d:${SOIC[0].name}`, "symbol:NINE"]);
+		expect((await coverage()).status).toBe("pass");
+		await writeJson(target.kicadLibLock, { ...lock, items: lock.items.filter((entry) => entry.kind !== "symbol").map((entry) => (entry.kind === "model3d" ? { ...entry, contentHash: "0".repeat(64) } : entry)) });
+		const stale = await coverage();
+		expect(codes(stale)).toEqual(["lock-out-of-date", "not-locked"]);
+		expect(stale.issues.every((issue) => issue.message.startsWith("part ICS-00002: "))).toBe(true);
+	});
+
+	it("records facts no document settles as unsettled: the item stays draft, is usable with a warning, and only flagged checklist items allow it", async () => {
+		const fp = item("footprint", "D_0603_1608Metric");
+		const model = item("model3d", fp.name);
+		const [spec] = chip(fp.name);
+		await writeFootprint(library, spec, { description: "Diode, 0603 (1608 metric), pad 1 cathode" });
+		await writeModel(library, fp.name, buildPackageModel(spec));
+		await parts.recordChange({ action: "create", subject: `footprint:${fp.name}`, summary: "diode footprint and model", by: { role: "harness" } }, [parts.itemFile(fp), parts.itemFile(model)]);
+		await parts.save({ ipn: "DIO-00001", class: "DIO", generic: false, description: "polarised test part", value: "D", parameters: {}, symbol: "R", footprint: fp.name, sources: [{ manufacturer: "Acme", mpn: "X1", datasheet }], lifecycle: "active", creationNote: "test fixture" }, AUTHOR);
+
+		const flagged = checklist("footprint").filter((entry) => entry.mayBeUndeterminable === true).map((entry) => entry.id);
+		expect(flagged).toEqual(["footprint.pad-numbering", "footprint.pin1-marking"]);
+		const searched = "datasheet pages 1-2 searched: the drawing numbers no terminal and marks no polarity";
+		const open = (check: VerificationCheck): VerificationCheck => ({ ...check, pass: false, undeterminable: true, observed: searched });
+		const checks = (await passingChecks(fp)).map((check) => (flagged.includes(check.id) ? open(check) : check));
+		const submit = (list: VerificationCheck[]) => v.submitVerification({ item: fp, datasheet, checks: list, verifier: VERIFIER, author: AUTHOR });
+
+		// Refused: on a checklist item a document must settle, and without the pages searched.
+		const pitch = await submit(checks.map((check) => (check.id === "footprint.pad-pitch" ? open(check) : check)));
+		expect(pitch.record.verdict).toBe("fail");
+		expect(pitch.refusedBecause).toEqual([expect.stringMatching(/^footprint\.pad-pitch is marked undeterminable, but this checklist item must be settled from the documents/)]);
+		const vague = await submit(checks.map((check) => (check.id === "footprint.pin1-marking" ? { ...check, observed: "not shown" } : check)));
+		expect(vague.refusedBecause).toEqual([expect.stringMatching(/^footprint\.pin1-marking is undeterminable, so observed must say what was searched, naming the pages/)]);
+		expect(existsSync(path.join(library.status, "footprint", `${fp.name}.json`))).toBe(false);
+
+		// Accepted through the verifier's tool: verdict unsettled, not an error; the item is a draft listing both checks.
+		const verifier = { ...VERIFIER, conversationId: 11 };
+		const args = {
+			kind: "footprint",
+			name: fp.name,
+			contentHash: await parts.itemHash(fp),
+			datasheet: { document: datasheet.document },
+			checks: checks.map((check) => ({ id: check.id, expected: check.expected, observed: check.observed, pass: check.pass, ...(check.undeterminable ? { undeterminable: true } : {}), ...(check.source.page ? { page: check.source.page } : {}) })),
+		};
+		const submitted = await callTool("verification_submit", args, toolContext(verifier, AUTHOR));
+		expect(submitted).toMatchObject({ data: { verdict: "unsettled", promoted: false } });
+		expect(submitted.isError).toBeFalsy();
+		const delegate = createToolPackage(v).delegates?.[0] as unknown as AgentDelegate<{ kind: string; name: string }>;
+		const collected = await delegate.collect({ kind: "footprint", name: fp.name }, toolContext(AUTHOR), verifier);
+		expect(collected.isError).toBeFalsy();
+		expect(collected.text).toMatch(/in-person check on the first article/);
+		const recordId = (submitted.data as { recordId: string }).recordId;
+		const status = await v.status(fp);
+		expect(status).toMatchObject({ status: "draft", evidence: [recordId], unsettled: flagged.map((id) => ({ id, reason: searched, recordId })) });
+		expect(await readJson(path.join(library.status, "footprint", `${fp.name}.json`))).toEqual(status);
+		expect((await parts.itemStatus(fp)).unsettled).toHaveLength(2);
+
+		// A design that uses it: placement passes with one warning naming the checks; the status report lists them.
+		const target = projectPaths(workspacePaths(path.join(here, "../.tmp/workspace")), "unsettled");
+		await initProject(target, { name: "Unsettled", brief: "an unsettled item" });
+		expect((await verify(model)).refusedBecause).toBeUndefined(); // its datasheet comes from the part whose footprint references it
+		await syncProjectLibrary(parts, target, { ipns: ["DIO-00001"] });
+		const placement = await runCheckOn(target, "placement");
+		expect(placement.status).toBe("pass");
+		expect(placement.issues).toMatchObject([{ code: "unsettled", severity: "warning", message: expect.stringMatching(/footprint\.pad-numbering, footprint\.pin1-marking must be checked in person on the first article/) }]);
+		expect((await v.statusReport(target)).unsettled).toEqual([{ kind: "footprint", name: fp.name, contentHash: status.contentHash, checks: status.unsettled }]);
+
+		// A later finding clears the list and the check fails; unsettled again, then a person's first-article check.
+		const finding = await submit(checks.map((check) => (check.id === "footprint.pad-size" ? { ...check, pass: false, observed: "pads 0.5 mm too long" } : check)));
+		expect(finding.status).toMatchObject({ status: "draft", evidence: [] });
+		expect(finding.status.unsettled).toBeUndefined();
+		expect((await runCheckOn(target, "placement")).status).toBe("fail");
+		const again = await submit(checks);
+		expect(again.record.verdict).toBe("unsettled");
+		const proven = await v.attest({ item: fp, grants: "prototype-proven", statement: "first article of rev A: the cathode band is over pad 1", attestedBy: OWNER });
+		expect(proven).toMatchObject({ status: "prototype-proven", evidence: [again.record.id, expect.stringMatching(/^A-footprint-/)] });
+		expect(proven.unsettled).toBeUndefined();
 	});
 });

@@ -8,7 +8,7 @@ import { children, composeSymbolLibrary, parse, stringValue, symbolNodes, upsert
 import type { List } from "@eisler/kicad-core";
 import type { KicadRunner } from "@eisler/kicad-runner";
 import { readJson, stableStringify, toProjectRelative, writeFileAtomic, writeJson } from "@eisler/store";
-import { MAX_OFFER_AGE_DAYS, itemsOf } from "./parts.js";
+import { MAX_OFFER_AGE_DAYS, footprintModels, itemsOf } from "./parts.js";
 import type { Parts } from "./parts.js";
 
 export interface BomSelection {
@@ -274,6 +274,10 @@ export async function syncProjectLibrary(
 	for (const item of previous?.items ?? []) {
 		const stillPlaced = (item.kind === "symbol" && use.libIds.has(libraryRef(item.name))) || (item.kind === "footprint" && use.footprints.has(libraryRef(item.name)));
 		if (stillPlaced && !wanted.has(itemKey(item))) wanted.set(itemKey(item), { kind: item.kind, name: item.name });
+	}
+	// The models the footprints reference: KiCad looks for them in lib/3d/, whether or not a record names them.
+	for (const item of [...wanted.values()].filter((entry) => entry.kind === "footprint")) {
+		for (const model of await footprintModels(parts, item.name)) wanted.set(itemKey(model), model);
 	}
 
 	const present: (LibraryItemRef & { contentHash: string })[] = [];

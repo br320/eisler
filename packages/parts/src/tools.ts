@@ -9,8 +9,12 @@ import { MAX_OFFER_AGE_DAYS } from "./parts.js";
 import type { PartCandidate, PartQuery, Parts } from "./parts.js";
 import { buildBom, recordRelease, schematicUse, syncProjectLibrary, writeBomIfChanged } from "./project.js";
 import type { BomSelection } from "./project.js";
+import { MAX_PAGE_DPI, MAX_PAGE_IMAGE_SIDE, PAGE_IMAGE_LONG_SIDE } from "./text.js";
+import type { PageRegion } from "./text.js";
 
 const PAGE_TEXT_LIMIT = 8_000;
+/** One datasheet page rarely has more text than this once blank runs are collapsed. */
+const PAGE_VIEW_TEXT_LIMIT = 12_000;
 const FIND_CONTEXT = 500;
 const FIND_MATCHES = 6;
 const DATASHEET_TEXT_LIMIT = 24_000;
@@ -195,6 +199,43 @@ async function syncLibrary(parts: Parts, args: { ipns?: string[]; extraSymbols?:
 	return { text: lines.join("\n"), data: asJson({ lock, changed, missing }), changed: changed.map((path) => ({ path })), isError: missing.length > 0 };
 }
 
+interface PageArgs {
+	document: string;
+	page: number;
+	crop?: PageRegion;
+	dpi?: number;
+	image?: boolean;
+	color?: boolean;
+}
+
+/** Page text as the agent sees it: line ends trimmed, runs of blank lines collapsed, cut at `PAGE_VIEW_TEXT_LIMIT`. */
+function pageViewText(raw: string): string {
+	const text = raw.split("\n").map((line) => line.trimEnd()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+	return text.length > PAGE_VIEW_TEXT_LIMIT ? `${text.slice(0, PAGE_VIEW_TEXT_LIMIT)}\n… truncated at ${PAGE_VIEW_TEXT_LIMIT} characters; crop a region, or read the page with datasheet_read` : text;
+}
+
+const fraction = (value: number): string => String(Math.round(value * 1000) / 1000);
+
+/** `datasheet_page`: the page's (or region's) text, and unless `image: false` an image within the pixel budget. */
+async function datasheetPage(parts: Parts, args: PageArgs, context: ToolContext): Promise<ToolResult> {
+	const ref = datasheetRef(args.document);
+	const crop = args.crop;
+	const where = crop ? `page ${args.page}, region x ${fraction(crop.x)}–${fraction(crop.x + crop.width)}, y ${fraction(crop.y)}–${fraction(crop.y + crop.height)}` : `page ${args.page}`;
+	const [found] = await parts.datasheetText(ref, { from: args.page, to: args.page }, crop);
+	if (found === undefined) return { text: `${args.document} has no page ${args.page}.`, isError: true };
+	const pageText = pageViewText(found.text);
+	const textPart = pageText === "" ? `(no text in ${where}: ${crop ? "the region holds only graphics" : "a scanned page, read the image"})` : `--- text of ${where} ---\n${pageText}`;
+	const data = { document: args.document, page: args.page, ...(crop ? { crop } : {}), textLength: pageText.length };
+	if (args.image === false) return { text: `${args.document}, ${where}: text only.\n${textPart}`, data: asJson(data) };
+
+	const variant = createHash("sha256").update(JSON.stringify([args.document, args.page, crop ?? null, args.dpi ?? null, args.color === true])).digest("hex").slice(0, 12);
+	const out = join(resolve(context.project.renders), `datasheet-${variant}.png`);
+	const image = await parts.datasheetPageImage(ref, args.page, out, { ...(crop ? { crop } : {}), ...(args.dpi === undefined ? {} : { dpi: args.dpi }), ...(args.color === true ? { color: true } : {}) });
+	const hint = crop || args.dpi !== undefined ? "" : " For a drawing's small dimensions, crop to the drawing.";
+	const head = `${args.document}, ${where}: image ${image.width} × ${image.height} px at ${image.dpi} dpi, ${args.color === true ? "colour" : "grayscale"}, ${Math.round(image.bytes / 1024)} KB.${image.note ? ` ${image.note}` : ""}${hint}`;
+	return { text: `${head}\n${textPart}`, images: [{ path: image.file, mimeType: "image/png" }], data: asJson({ ...data, file: image.file, width: image.width, height: image.height, dpi: image.dpi, bytes: image.bytes }) };
+}
+
 /** The agent tools for selecting and creating parts, bound to one parts database. */
 export function createToolPackage(parts: Parts): ToolPackage {
 	// Claim-or-reuse: part creation is one decision at a time (several features may select the same part at once),
@@ -377,19 +418,25 @@ export function createToolPackage(parts: Parts): ToolPackage {
 					return { text: shown, data: asJson({ document: args.document, pages: pages.map((page) => page.page) }) };
 				}),
 		}),
-		defineEislerTool<{ document: string; page: number; dpi?: number }>({
+		defineEislerTool<PageArgs>({
 			name: "datasheet_page",
-			description: "One datasheet page rendered as an image — for pin tables, package drawings and land patterns that text extraction garbles.",
+			description: `One datasheet page: its text (layout preserved) and an image of it, ${PAGE_IMAGE_LONG_SIDE} px on its long side — enough for pin tables and most drawings. For the small dimensions of a package drawing or land pattern pass \`crop\`, the region as fractions of the page from its top-left corner: the region gets the same pixel budget, so a quarter of the page shows twice the detail. \`dpi\` (up to ${MAX_PAGE_DPI}) sets the resolution instead. \`image: false\` returns the text alone; use it whenever text answers the question. Images are grayscale unless \`color: true\`.`,
 			effect: "read",
-			parameters: object({ document: text("Library path of the datasheet."), page: number("Page number (from 1)."), dpi: number("Resolution, default 150 (max 300).") }, ["document", "page"]),
-			execute: (args, context) =>
-				reported(async () => {
-					const dpi = Math.min(300, Math.max(50, args.dpi ?? 150));
-					const name = createHash("sha256").update(args.document).digest("hex").slice(0, 10);
-					const out = join(resolve(context.project.renders), `datasheet-${name}-p${args.page}-${dpi}.png`);
-					const file = await parts.datasheetPageImage(datasheetRef(args.document), args.page, out, dpi);
-					return { text: `Page ${args.page} of ${args.document} at ${dpi} dpi.`, images: [{ path: file, mimeType: "image/png" }], data: asJson({ file }) };
-				}),
+			parameters: object(
+				{
+					document: text("Library path of the datasheet."),
+					page: number("Page number (from 1)."),
+					crop: {
+						...object({ x: number("Left edge, as a fraction of the page width (0–1)."), y: number("Top edge, as a fraction of the page height (0–1)."), width: number("Fraction of the page width."), height: number("Fraction of the page height.") }, ["x", "y", "width", "height"]),
+						description: "Only this region of the page, e.g. { x: 0, y: 0.5, width: 0.5, height: 0.5 } for the lower-left quarter. The text is then the region's text.",
+					},
+					dpi: number(`Resolution in dots per inch (50–${MAX_PAGE_DPI}) instead of the ${PAGE_IMAGE_LONG_SIDE} px fit; an image is at most ${MAX_PAGE_IMAGE_SIDE} px on its long side, so crop for more.`),
+					image: { type: "boolean", description: "false: the text only, no image (default true)." },
+					color: { type: "boolean", description: "true: a colour image, about twice the bytes (default grayscale). Only for a page that codes meaning in colour." },
+				},
+				["document", "page"],
+			),
+			execute: (args, context) => reported(() => datasheetPage(parts, args, context)),
 		}),
 		defineEislerTool<{ lines: BomSelection[]; quantityBuilt: number }>({
 			name: "bom_build",
@@ -407,7 +454,7 @@ export function createToolPackage(parts: Parts): ToolPackage {
 		defineEislerTool<{ ipns?: string[]; extraSymbols?: string[] }>({
 			name: "library_sync",
 			description:
-				"Copies the library items the design uses into the project (kicad/lib/: eisler.kicad_sym, eisler.pretty/, 3d/), registers them in the project library tables and writes lock.json. Default parts: those of concept/bom.json plus any already placed in the schematic. `extraSymbols` names symbols that belong to no part (power symbols GND, +5V, PWR_FLAG; non-BOM symbols such as a mounting hole) and `extraFootprints` the footprints of such non-BOM symbols (the mounting hole's footprint); name them in every call until they are placed in the schematic — an extra item that is neither named nor placed is removed from the snapshot. Run it again after any library item changes.",
+				"Copies the library items the design uses into the project (kicad/lib/: eisler.kicad_sym, eisler.pretty/, 3d/ — with the 3D models the footprints reference), registers them in the project library tables and writes lock.json. Default parts: those of concept/bom.json plus any already placed in the schematic. `extraSymbols` names symbols that belong to no part (power symbols GND, +5V, PWR_FLAG; non-BOM symbols such as a mounting hole) and `extraFootprints` the footprints of such non-BOM symbols (the mounting hole's footprint); name them in every call until they are placed in the schematic — an extra item that is neither named nor placed is removed from the snapshot. Run it again after any library item changes.",
 			effect: "write",
 			parameters: object({ ipns: { type: "array", items: { type: "string" }, description: "Part numbers to snapshot." }, extraSymbols: { type: "array", items: { type: "string" }, description: "Library symbol names without a part." }, extraFootprints: { type: "array", items: { type: "string" }, description: "Library footprint names without a part (footprints of non-BOM symbols: mounting holes, fiducials)." } }),
 			execute: (args, context) => reported(() => syncLibrary(parts, args, context)),

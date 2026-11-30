@@ -2,10 +2,10 @@ import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { EISLER_LIB_NICKNAME, PART_FIELDS, countIssues } from "@eisler/contracts";
-import type { BomLine, CheckContext, CheckDefinition, CheckIssue, CheckResult, CheckStatus, ConceptComponent, JsonValue, LibraryItemRef, PartRecord, ProjectBom, ProjectPaths, ReleaseManifest } from "@eisler/contracts";
+import type { BomLine, CheckContext, CheckDefinition, CheckIssue, CheckResult, CheckStatus, ConceptComponent, FeatureEntry, JsonValue, LibraryItemRef, PartRecord, ProjectBom, ProjectPaths, ReleaseManifest } from "@eisler/contracts";
 import { itemNodeHash, libraryItemHash, symbolNodes, value } from "@eisler/kicad-core";
 import { readJson, sha256File, toProjectRelative } from "@eisler/store";
-import { MAX_OFFER_AGE_DAYS, itemsOf } from "./parts.js";
+import { MAX_OFFER_AGE_DAYS, partItems } from "./parts.js";
 import type { Parts } from "./parts.js";
 import { bomTotals, readLock, schematicComponents, schematicUse, snapshotFile, snapshotPaths } from "./project.js";
 
@@ -79,6 +79,13 @@ function selectionCheck(parts: Parts): CheckDefinition {
 		const issues: CheckIssue[] = [];
 		const components = await readProjectJson<ConceptComponent[]>(context.project, file, issues);
 		if (components === undefined) return { issues };
+		if (Array.isArray(components) && components.length === 0) {
+			// A feature without a circuit (outline, mounting) may add no purchased part at all.
+			const features = await readJson<FeatureEntry[]>(join(context.project.spec, "features.json")).catch(() => undefined);
+			if (Array.isArray(features) && features.find((entry) => entry.id === feature)?.circuit === false) {
+				return { issues, summary: `${feature} has no circuit (spec/features.json) and adds no purchased part` };
+			}
+		}
 		if (!Array.isArray(components) || components.length === 0) return { issues: [error("invalid-components", `${path} must be a non-empty array of components`, path)] };
 		for (const [index, component] of components.entries()) {
 			const label = `component ${index + 1} (${component?.role ?? "no role"})`;
@@ -216,7 +223,7 @@ function librarySyncCheck(parts: Parts): CheckDefinition {
 				continue;
 			}
 			if (!lock.parts.some((part) => part.ipn === ipn)) issues.push(error("part-not-synced", `part ${ipn} is placed in the schematic but is not in the lock; run library_sync`, lockPath));
-			for (const item of itemsOf(record)) if (!locked.has(`${item.kind}:${item.name}`)) issues.push(error("item-missing", `part ${ipn} needs ${item.kind} ${item.name}, which is not in the snapshot (create it in the library, then library_sync)`, lockPath));
+			for (const item of await partItems(parts, record)) if (!locked.has(`${item.kind}:${item.name}`)) issues.push(error("item-missing", `part ${ipn} needs ${item.kind} ${item.name}, which is not in the snapshot (create it in the library, then library_sync)`, lockPath));
 		}
 		const schematic = toProjectRelative(project, project.kicadSchematic);
 		for (const libId of [...use.libIds].sort()) {

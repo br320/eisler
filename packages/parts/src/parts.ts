@@ -5,7 +5,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import type { DatabaseSync } from "node:sqlite";
 import { PART_CLASSES, lowestStatus, statusRank } from "@eisler/contracts";
 import type { AgentIdentity, FetchEvidence, IsoTime, LibraryChange, LibraryItemRef, LibraryItemStatus, LibraryPaths, Offer, PartClass, PartRecord, PartSource, ReleaseStatus, SourceRef, UsageEntry, VersionStore } from "@eisler/contracts";
-import { libraryItemHash } from "@eisler/kicad-core";
+import { children, libraryItemHash, parse, stringValue } from "@eisler/kicad-core";
 import type { KicadRunner } from "@eisler/kicad-runner";
 import { appendJsonl, readJson, readJsonl, resolveInside, sha256File, stableStringify, writeFileAtomic, writeJson } from "@eisler/store";
 import { buildDatabase, openDatabase, queryDatabase, searchText, usageFromDatabase } from "./database.js";
@@ -14,7 +14,8 @@ import { classOfIpn, genericIpn, isPartClass, parseGenericIpn, parseSpecificIpn,
 import type { GenericSpec } from "./ipn.js";
 import { DEFAULT_MAX_FETCH_BYTES, assertFetchableUrl, webFetchProvider } from "./suppliers.js";
 import type { FetchedResponse, SupplierProvider } from "./suppliers.js";
-import { htmlToText, isPdf, normalizeForQuote, pdfPagesText, quoteOccurs, runPoppler } from "./text.js";
+import { htmlToText, isPdf, normalizeForQuote, pdfPageSize, pdfPagesText, pdfRegionText, quoteOccurs, renderPdfPage } from "./text.js";
+import type { PageImage, PageImageOptions, PageRegion } from "./text.js";
 
 export interface PartsOptions {
 	library: LibraryPaths;
@@ -114,8 +115,13 @@ export interface Parts {
 	findDatasheet(manufacturer: string, mpn: string): Promise<SourceRef | undefined>;
 	/** Problems with a datasheet reference: file missing, hash changed. Empty when sound. */
 	verifyDatasheet(ref: SourceRef | undefined): Promise<string[]>;
-	datasheetText(ref: SourceRef, pages?: { from: number; to: number }): Promise<{ page: number; text: string }[]>;
-	datasheetPageImage(ref: SourceRef, page: number, outFile: string, dpi?: number): Promise<string>;
+	/** Text of each page (`pdftotext -layout`); `[]` for a first page beyond the end. With `crop`, only that region of the one page `pages` names. */
+	datasheetText(ref: SourceRef, pages?: { from: number; to: number }, crop?: PageRegion): Promise<{ page: number; text: string }[]>;
+	/**
+	 * Renders one page, or a region of it, to `outFile` (PNG, grayscale unless `color`): `PAGE_IMAGE_LONG_SIDE` px on
+	 * its long side unless `dpi` is given. Throws when the document has no such page.
+	 */
+	datasheetPageImage(ref: SourceRef, page: number, outFile: string, options?: PageImageOptions): Promise<PageImage>;
 
 	// ── index ──
 	rebuildDatabase(): Promise<{ parts: number }>;
@@ -804,18 +810,23 @@ class LibraryParts implements Parts {
 		return file;
 	}
 
-	datasheetText(ref: SourceRef, pages?: { from: number; to: number }): Promise<{ page: number; text: string }[]> {
-		return pdfPagesText(this.#datasheetFile(ref), pages);
+	async datasheetText(ref: SourceRef, pages?: { from: number; to: number }, crop?: PageRegion): Promise<{ page: number; text: string }[]> {
+		const file = this.#datasheetFile(ref);
+		if (crop === undefined) return pdfPagesText(file, pages);
+		if (pages === undefined || pages.from !== pages.to) throw new Error("a crop is a region of one page: give the page as from = to");
+		if (!Number.isInteger(pages.from) || pages.from < 1) throw new Error(`page must be a whole number from 1, got ${pages.from}`);
+		const size = await pdfPageSize(file, pages.from);
+		return size === undefined ? [] : [{ page: pages.from, text: await pdfRegionText(file, pages.from, size, crop) }];
 	}
 
-	async datasheetPageImage(ref: SourceRef, page: number, outFile: string, dpi = 150): Promise<string> {
+	async datasheetPageImage(ref: SourceRef, page: number, outFile: string, options: PageImageOptions = {}): Promise<PageImage> {
 		if (!Number.isInteger(page) || page < 1) throw new Error(`page must be a whole number from 1, got ${page}`);
 		if (!isAbsolute(outFile) || !outFile.endsWith(".png")) throw new Error(`outFile must be an absolute .png path, got "${outFile}"`);
 		const file = this.#datasheetFile(ref);
+		const size = await pdfPageSize(file, page);
+		if (size === undefined) throw new Error(`${ref.document} has no page ${page}`);
 		await mkdir(dirname(outFile), { recursive: true });
-		await runPoppler("pdftoppm", ["-png", "-r", String(dpi), "-f", String(page), "-l", String(page), "-singlefile", file, outFile.slice(0, -4)]);
-		if (!existsSync(outFile)) throw new Error(`${ref.document} has no page ${page} (pdftoppm wrote nothing)`);
-		return outFile;
+		return renderPdfPage(file, page, size, outFile, options);
 	}
 
 	libraryHead(): Promise<string | null> {
@@ -834,13 +845,44 @@ function changedKeys(before: PartRecord, after: PartRecord): string[] {
 	return [...keys].filter((key) => stableStringify(before[key] ?? null) !== stableStringify(after[key] ?? null)).sort();
 }
 
-/** The library items a part record names. */
+/** The library items a part record names. Most records name no model: `partItems` adds the one their footprint references. */
 export function itemsOf(record: Pick<PartRecord, "symbol" | "footprint" | "model3d">): LibraryItemRef[] {
 	const items: LibraryItemRef[] = [
 		{ kind: "symbol", name: record.symbol },
 		{ kind: "footprint", name: record.footprint },
 	];
 	if (record.model3d) items.push({ kind: "model3d", name: record.model3d });
+	return items;
+}
+
+/** A footprint's reference to a model of the project snapshot, as kicad-lib writes it (`modelReference`). */
+const SNAPSHOT_MODEL = /^\$\{KIPRJMOD\}[\\/]lib[\\/]3d[\\/]([^\\/]+)\.step$/;
+
+/**
+ * Library models a footprint file references: the names in its `(model "${KIPRJMOD}/lib/3d/<name>.step")` paths, in
+ * file order. Any other path (a stock model, a `.wrl`) is no library item; library lint reports it.
+ */
+export function footprintModelNames(footprintText: string): string[] {
+	const names = children(parse(footprintText), "model").map((model) => SNAPSHOT_MODEL.exec(stringValue(model) ?? "")?.[1] ?? "");
+	return [...new Set(names.filter((name) => ITEM_NAME.test(name)))];
+}
+
+/** The library models a library footprint references; none when the footprint does not exist (yet). */
+export async function footprintModels(parts: Pick<Parts, "itemFile">, footprint: string): Promise<LibraryItemRef[]> {
+	const text = await readFileIfPresent(parts.itemFile({ kind: "footprint", name: footprint }));
+	return text === undefined ? [] : footprintModelNames(text.toString("utf8")).map((name) => ({ kind: "model3d", name }));
+}
+
+/**
+ * Everything a part puts on the board: its symbol, its footprint and its 3D models — the one the record names and
+ * those its footprint references. The footprint's reference is what KiCad shows and exports, and by the house
+ * convention it is the model named after the footprint, so most records name no model of their own.
+ */
+export async function partItems(parts: Pick<Parts, "itemFile">, record: Pick<PartRecord, "symbol" | "footprint" | "model3d">): Promise<LibraryItemRef[]> {
+	const items = itemsOf(record);
+	for (const model of await footprintModels(parts, record.footprint)) {
+		if (!items.some((item) => item.kind === "model3d" && item.name === model.name)) items.push(model);
+	}
 	return items;
 }
 

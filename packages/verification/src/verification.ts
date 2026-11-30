@@ -8,12 +8,12 @@ import type { ItemFacts, LintIssue } from "@eisler/kicad-lib";
 import type { KicadRunner } from "@eisler/kicad-runner";
 import { section, sectionRule } from "@eisler/knowledge";
 import type { ChecklistItem, ItemClass } from "@eisler/knowledge";
-import { itemsOf } from "@eisler/parts";
+import { partItems } from "@eisler/parts";
 import type { Parts } from "@eisler/parts";
 import { readJson, stableStringify, writeFileAtomic, writeJson } from "@eisler/store";
 import { assess, describeItem } from "./assess.js";
 import type { Assessment, Pairing } from "./assess.js";
-import { deriveStatus, hasFinding, readRecords, recordContent, recordDir, recordFileName, recordId, statusFile } from "./records.js";
+import { deriveStatus, readRecords, recordContent, recordDir, recordFileName, recordId, statusFile, verificationOutcome } from "./records.js";
 import type { StoredRecord, StoredVerificationRecord } from "./records.js";
 import { buildStatusReport, sameReport, statusReportFile } from "./report.js";
 import { readWaivers, withWaivers } from "./waivers.js";
@@ -119,7 +119,17 @@ const REVISION_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const RENDER_DPI = 300;
 /** A footprint is a few millimetres across: at 300 dpi its pin-1 marking and silkscreen are a handful of pixels. */
 const FOOTPRINT_RENDER_DPI = 1200;
-const STATUS_FIELDS = (status: LibraryItemStatus): string => stableStringify({ kind: status.kind, name: status.name, status: status.status, contentHash: status.contentHash, evidence: status.evidence });
+const STATUS_FIELDS = (status: LibraryItemStatus): string => stableStringify({ kind: status.kind, name: status.name, status: status.status, contentHash: status.contentHash, evidence: status.evidence, unsettled: status.unsettled });
+/** An undeterminable check's `observed` must name what was searched, with page numbers: "pages 1-3", "p. 2". */
+const PAGES_NAMED = /\b(?:pages?|pp?\.)\s*\d/i;
+
+/** Why a check may not be recorded as undeterminable; undefined when it may. */
+function undeterminableProblem(check: VerificationCheck, entry: ChecklistItem): string | undefined {
+	if (entry.mayBeUndeterminable !== true) return "is marked undeterminable, but this checklist item must be settled from the documents (only items marked \"may be undeterminable\" allow it): compare it, or fail it saying what differs or could not be confirmed";
+	if (check.pass) return "is marked undeterminable and passed at once: an undeterminable check has pass false";
+	if (!PAGES_NAMED.test(check.observed)) return `is undeterminable, so observed must say what was searched, naming the pages (e.g. "datasheet pages 1-3 and the drawing on page 2 searched: no contact is numbered or marked + or -"); got "${check.observed}"`;
+	return undefined;
+}
 
 const isoTime = (date: Date): string => date.toISOString().replace(/\.\d{3}Z$/, "Z");
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -174,10 +184,10 @@ class LibraryVerification implements Verification {
 		const file = statusFile(this.library, ref);
 		const stored = await readJson<LibraryItemStatus>(file);
 		const derived = deriveStatus((await readRecords(this.library, ref)).map((entry) => entry.record), contentHash);
-		const wanted = { ...ref, status: derived.status, contentHash, evidence: derived.evidence };
+		const wanted = { ...ref, status: derived.status, contentHash, evidence: derived.evidence, ...(derived.unsettled ? { unsettled: derived.unsettled } : {}) };
 		const subject = `${ref.kind}:${ref.name}`;
 
-		if (stored === undefined && derived.status === "draft") {
+		if (stored === undefined && derived.status === "draft" && derived.unsettled === undefined) {
 			// A never-verified item has no status file. The time is the file's, so repeated reads agree.
 			if (change) await this.#parts.recordChange({ action: "create", subject, summary: change.summary, by }, change.alsoCommit);
 			return { status: { ...wanted, updatedAt: isoTime((await stat(this.#parts.itemFile(ref))).mtime) }, changed: false };
@@ -268,7 +278,7 @@ class LibraryVerification implements Verification {
 	async #submit(input: SubmitVerificationInput): Promise<SubmitVerificationResult> {
 		const assessment = await assess(this.#parts, input.item);
 		const item = assessment.item;
-		const { checks, datasheet, refusals } = await this.#judge(input, assessment);
+		const { checks, datasheet, refusals, unsettled } = await this.#judge(input, assessment);
 		const content: Omit<StoredVerificationRecord, "id" | "createdAt"> = {
 			schema: 1,
 			type: "verification",
@@ -277,7 +287,7 @@ class LibraryVerification implements Verification {
 			contentHash: input.contentHash ?? assessment.contentHash,
 			datasheet,
 			checks,
-			verdict: refusals.length === 0 ? "pass" : "fail",
+			verdict: refusals.length > 0 ? "fail" : unsettled.length > 0 ? "unsettled" : "pass",
 			...(input.notes === undefined || input.notes === "" ? {} : { notes: input.notes }),
 			verifier: input.verifier,
 			author: input.author,
@@ -285,8 +295,9 @@ class LibraryVerification implements Verification {
 		};
 		const before = deriveStatus((await readRecords(this.library, item)).map((entry) => entry.record), assessment.contentHash).status;
 		const { record, file } = await this.#store<StoredVerificationRecord>(content);
-		const verdict = record.verdict === "pass" ? "passed" : "failed";
-		const { status } = await this.#syncStatus(item, input.verifier, { summary: `verification ${record.id} ${verdict}${record.verdict === "pass" ? "" : `: ${refusals[0] ?? ""}`}`.slice(0, 300), alsoCommit: [file] });
+		const outcome =
+			record.verdict === "pass" ? "passed" : record.verdict === "unsettled" ? `unsettled: no stored document settles ${unsettled.map((check) => check.id).join(", ")}` : `failed: ${refusals[0] ?? ""}`;
+		const { status } = await this.#syncStatus(item, input.verifier, { summary: `verification ${record.id} ${outcome}`.slice(0, 300), alsoCommit: [file] });
 		return {
 			record,
 			status,
@@ -295,8 +306,11 @@ class LibraryVerification implements Verification {
 		};
 	}
 
-	/** Applies promotion rules 1–7 and returns the checks and datasheet as they are stored. */
-	async #judge(input: SubmitVerificationInput, assessment: Assessment): Promise<{ checks: VerificationCheck[]; datasheet: SourceRef; refusals: string[] }> {
+	/**
+	 * Applies promotion rules 1–7 and returns the checks and datasheet as they are stored, the rules not met, and the
+	 * checks validly recorded as undeterminable (they decide between `pass` and `unsettled` when no rule failed).
+	 */
+	async #judge(input: SubmitVerificationInput, assessment: Assessment): Promise<{ checks: VerificationCheck[]; datasheet: SourceRef; refusals: string[]; unsettled: VerificationCheck[] }> {
 		const refusals: string[] = [];
 		const { item, checklist } = assessment;
 		const what = describeItem(item);
@@ -350,7 +364,8 @@ class LibraryVerification implements Verification {
 			const entry = known.get(check.id);
 			// A check that cites the record's datasheet without repeating the hash means those bytes.
 			const source: SourceRef = check.source.sha256 === undefined && datasheet.sha256 !== undefined && check.source.document === datasheet.document ? { ...check.source, sha256: datasheet.sha256 } : check.source;
-			checks.push({ ...check, description: entry?.description ?? check.description, source });
+			const { undeterminable, ...plain } = check;
+			checks.push({ ...plain, description: entry?.description ?? check.description, source, ...(undeterminable === true ? { undeterminable } : {}) });
 			if (!entry?.needsDatasheet) continue;
 			if (isKnowledgeRef(source)) {
 				if (!boardFeature) refusals.push(`${check.id}: cites ${source.document}, but a knowledge-base rule stands in for a datasheet only on a board feature (no part uses it); ${what} is used by ${assessment.usedByParts.join(", ") || "a part"} or is not one, so cite its datasheet`);
@@ -363,9 +378,16 @@ class LibraryVerification implements Verification {
 			else for (const problem of await problemsOf(source, source.page)) refusals.push(`${check.id}: ${problem}`);
 		}
 
-		// (5) every check passes
+		// (5) every check passes — except one no stored document can settle, recorded as undeterminable on a checklist
+		// item that allows it; such checks make the record `unsettled` instead of `pass`
+		const unsettled: VerificationCheck[] = [];
 		for (const check of input.checks) {
-			if (check.pass !== true) refusals.push(`${check.id} failed: expected ${check.expected || "(not stated)"}, observed ${check.observed || "(not stated)"}`);
+			const entry = known.get(check.id);
+			if (check.undeterminable === true && entry !== undefined) {
+				const problem = undeterminableProblem(check, entry);
+				if (problem === undefined) unsettled.push(check);
+				else refusals.push(`${check.id} ${problem}`);
+			} else if (check.pass !== true) refusals.push(`${check.id} failed: expected ${check.expected || "(not stated)"}, observed ${check.observed || "(not stated)"}`);
 		}
 
 		// (6) lint: an error blocks, and so does a rule that could not be checked
@@ -375,7 +397,7 @@ class LibraryVerification implements Verification {
 		// (7) deterministic pairing — a symbol's pins on the pads of every part using it; a model on its footprint
 		if (item.kind !== "footprint") for (const pairing of assessment.pairings) refusals.push(...pairing.problems);
 
-		return { checks, datasheet, refusals };
+		return { checks, datasheet, refusals, unsettled };
 	}
 
 	async #datasheetProblems(ref: SourceRef, page?: number): Promise<string[]> {
@@ -399,8 +421,13 @@ class LibraryVerification implements Verification {
 		const wanted = recordContent(content);
 		const at = existing.findLastIndex((entry) => recordContent(entry.record) === wanted);
 		const same = existing[at];
-		// A finding recorded after it has overruled that record: the same content submitted again is a new verification, not a replay.
-		const overruled = same !== undefined && existing.slice(at + 1).some((entry) => entry.record.type === "verification" && entry.record.contentHash === content.contentHash && hasFinding(entry.record));
+		// A later verification of the same content with another outcome (a finding after a pass, a pass after an
+		// unsettled record, …) has overruled that record: the same content submitted again is a new verification, not a
+		// replay. A record refused on procedure only changes no status, so it is never stored twice.
+		const sameOutcome = same?.record.type === "verification" ? verificationOutcome(same.record) : "none";
+		const overruled =
+			sameOutcome !== "none" &&
+			existing.slice(at + 1).some((entry) => entry.record.type === "verification" && entry.record.contentHash === content.contentHash && verificationOutcome(entry.record) !== "none" && verificationOutcome(entry.record) !== sameOutcome);
 		if (same && !overruled) return { record: same.record as R, file: same.file };
 		const number = (existing.at(-1)?.number ?? 0) + 1;
 		const record = { ...content, id: recordId(content.type, content.item, number), createdAt: isoTime(this.#now()) } as unknown as R;
@@ -432,8 +459,10 @@ class LibraryVerification implements Verification {
 			...(input.boardRevision ? { boardRevision: input.boardRevision } : {}),
 			attestedBy: input.attestedBy,
 		};
-		if (statusRank(current.status) < statusRank(required)) {
-			throw new Error(`${what} is ${current.status}; ${input.grants} needs it to be ${required} first, for its current content`);
+		// An unsettled item passed every check a document can settle; the in-person check is what settles the rest.
+		const settledInPerson = input.grants === "prototype-proven" && (current.unsettled?.length ?? 0) > 0;
+		if (statusRank(current.status) < statusRank(required) && !settledInPerson) {
+			throw new Error(`${what} is ${current.status}; ${input.grants} needs it to be ${required} first (or, for prototype-proven, unsettled: verified except facts no document settles), for its current content`);
 		}
 		const { record, file } = await this.#store<AttestationRecord>(content);
 		return (await this.#syncStatus(item, input.attestedBy, { summary: `attestation ${record.id}: ${input.grants}`, alsoCommit: [file] })).status;
@@ -462,7 +491,7 @@ class LibraryVerification implements Verification {
 		for (const ipn of [...new Set(ipns)].sort()) {
 			const record = await this.#parts.get(ipn);
 			if (!record) throw new Error(`no part record ${ipn}`);
-			for (const item of itemsOf(record)) {
+			for (const item of await partItems(this.#parts, record)) {
 				const status = existsSync(this.#parts.itemFile(item)) ? (await this.status(item)).status : "draft";
 				if (statusRank(status) < statusRank(this.minimumStatus)) below.push({ ipn, item, status });
 			}

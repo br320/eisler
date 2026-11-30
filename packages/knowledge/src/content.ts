@@ -117,6 +117,9 @@ function validateChecklist(data: unknown, file: string, kind: LibraryItemKind): 
 		if (item.kind !== kind) problems.add(where, `"kind" must be "${kind}" in this file`);
 		if (!String(item.id).startsWith(`${kind}.`)) problems.add(where, `id must start with "${kind}."`);
 		if (typeof item.needsDatasheet !== "boolean") problems.add(where, `"needsDatasheet" must be a boolean`);
+		if (item.mayBeUndeterminable !== undefined && typeof item.mayBeUndeterminable !== "boolean") problems.add(where, `"mayBeUndeterminable" must be a boolean`);
+		// Only a fact that must come from a document can be missing from it; the rest is read from the item itself.
+		if (item.mayBeUndeterminable === true && item.needsDatasheet !== true) problems.add(where, `"mayBeUndeterminable" is allowed only on an item that needs the datasheet`);
 		for (const field of ["exempt", "onlyFor"] as const) {
 			const classes = item[field];
 			if (classes !== undefined && (!Array.isArray(classes) || classes.length === 0 || classes.some((entry) => !ITEM_CLASSES.includes(entry as ItemClass)))) problems.add(where, `"${field}" must list item classes (${ITEM_CLASSES.join(", ")})`);

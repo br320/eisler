@@ -3,9 +3,13 @@
 Package `@eisler/verification` (`packages/verification/`). Depends on contracts, kicad-lib, parts, store, knowledge,
 kicad-runner; no third-party dependency, none added. Status: spec implemented; the seven acceptance items pass.
 
-Build `npx tsc -b packages/verification` · test `npx vitest run packages/verification` (9 tests, ~5 s). The tests
+Build `npx tsc -b packages/verification` · test `npx vitest run packages/verification` (13 tests, ~10 s). The tests
 build their items with kicad-lib, so they need no stock corpus; one assertion (render paths in the brief) runs
 only when `bin/kicad-cli` exists. `pdftotext` (poppler) is needed, as for parts. Scratch: `packages/verification/.tmp/`.
+
+**Harness v2 (2026-11-30)** — read "Unsettled verdict, library stage and coverage" at the end first: an `unsettled`
+verdict replaces owner waivers for facts no document settles, `library.coverage` is a second check, and a part's 3D
+model is now the record's or the one its footprint references (`partItems`).
 
 ## What exists
 
@@ -15,7 +19,8 @@ only when `bin/kicad-cli` exists. `pdftotext` (poppler) is needed, as for parts.
 | `src/assess.ts` | `assess(parts, item)`: facts, lint, classes, checklist, pairings, datasheets; `modelFit` |
 | `src/verification.ts` | `createVerification` → `Verification`: `status`, `evidence`, `dossier`, `submitVerification`, `attest`, `statusReport`, `writeStatusReport`, `outstanding` |
 | `src/report.ts` | `buildStatusReport`, `sameReport`, `statusReportFile`, `reportItems` |
-| `src/checks.ts` | `createChecks(v)` → `verification.status`; `kindsForStage` |
+| `src/checks.ts` | `createChecks(v)` → `verification.status` + `library.coverage`; `kindsForStage` |
+| `src/coverage.ts` | `coverageCheck(v)` → `library.coverage` (the library holds every item the approved BOM needs) |
 | `src/tools.ts` | `createToolPackage(v)`: six tools + the `library_verify` delegate; `describeDossier`, `verifierBrief` |
 | `test/verification.test.ts` | the acceptance list |
 
@@ -40,10 +45,11 @@ await v.writeStatusReport(project, "A");                  // release/A/status-re
 await v.outstanding(["ICS-00001"]);                       // [{ ipn, item, status }] below minimumStatus
 v.parts; v.library; v.minimumStatus;
 
-createChecks(v);                                          // [verification.status]
+createChecks(v);                                          // [verification.status, library.coverage]
 createToolPackage(v);                                     // { name: "verification", tools, delegates: [library_verify] }
 libraryService(parts, v.statusReport, v.attest);          // parts' function; every method of v is bound (arrow property), pass them as they are
-deriveStatus(records, contentHash);                       // { status, evidence } — pure
+deriveStatus(records, contentHash);                       // { status, evidence, unsettled? } — pure
+verificationOutcome(record);                              // "pass" | "unsettled" | "finding" | "none" (refused on procedure only)
 modelFit(stepText, modelName, footprintModel);            // string[] of problems, [] = fits
 ```
 
@@ -51,11 +57,11 @@ modelFit(stepText, modelName, footprintModel);            // string[] of problem
 
 | Tool | Roles | Arguments | Notes |
 |---|---|---|---|
-| `library_verify` (delegate) | generator | `{ kind, name }` — nothing else | role `library-verifier`; result `data: { recordId, verdict, status, failing[], refusedBecause[] }`, `isError` unless the verdict is pass |
+| `library_verify` (delegate) | generator | `{ kind, name }` — nothing else | role `library-verifier`; result `data: { recordId, verdict, status, failing[], unsettled[], refusedBecause[] }`, `isError` only for verdict `fail` (an `unsettled` result is done, not an error) |
 | `library_status` | all | `{ kind, name }` or `{ ipn }` | status + records of an item, or the items of a part |
 | `library_outstanding` | all | `{}` | from `statusReport(project)`: items below the minimum, parts whose snapshot is out of date |
 | `verification_dossier` | library-verifier | `{ kind, name }` | text = `describeDossier`, `data` = the `Dossier`, `images` = the renders |
-| `verification_submit` | library-verifier | `{ kind, name, contentHash, datasheet?: { document, sha256? }, checks: [{ id, expected, observed, pass, page?, locator?, quote?, document? }], notes? }` | write; `isError` when the record did not pass, with the reasons |
+| `verification_submit` | library-verifier | `{ kind, name, contentHash, datasheet?: { document, sha256? }, checks: [{ id, expected, observed, pass, undeterminable?, page?, locator?, quote?, document? }], notes? }` | write; `isError` only for verdict `fail`, with the reasons |
 | `status_report` | all | `{}` | text summary, `data` = the `StatusReport` |
 | `status_report_write` | generator | `{ revision }` | write; `changed: [release/<rev>/status-report.json]` |
 
@@ -95,7 +101,9 @@ item's records oldest first and counts only those whose `contentHash` is the cur
   back to `draft` — a re-verification that finds a real fault must not leave the item usable. It does not touch a
   status a person attested;
 - an `AttestationRecord` from role `human` grants `prototype-proven` on an item that is at least
-  `datasheet-verified` at that point, and `production` on one that is `prototype-proven`.
+  `datasheet-verified` at that point, and `production` on one that is `prototype-proven`;
+- an `unsettled` verification (2026-11-30) leaves the item `draft` with `LibraryItemStatus.unsettled` listing the
+  undeterminable checks; see the section at the end.
 
 `status(item)` computes that, compares it with `status/<kind>/<name>.json`, and rewrites + commits the file when
 they differ: a changed content hash ("content changed; status reset (was …)"), or a file that claims more than
@@ -126,7 +134,9 @@ A record is always stored; `refusedBecause` lists every rule it did not meet.
    page; the cited document must be sound in the same way and **the page must exist** (`parts.datasheetText` for
    that page — an addition to the spec). A check citing the record's datasheet inherits its hash. When the
    record's datasheet itself is unsound that is said once, not once per check.
-5. Every check has `pass: true`.
+5. Every check has `pass: true` — or, on a checklist item marked `mayBeUndeterminable`, `undeterminable: true` with
+   `pass: false` and an `observed` that names the pages searched. Such checks make the verdict `unsettled`, not a
+   refusal; on any other item, passed at once, or without pages named they are refusals.
 6. Lint (`lintSymbol` / `lintFootprint`) has no `error` and no `not-checked` issue; warnings do not block. For a
    **model** the lint is the model rules (`model.*`, `name.model`, `lib.footprint.model*`) of the footprints it
    belongs to — kicad-lib evaluates those on the footprint's model reference.
@@ -294,6 +304,10 @@ replay of it finds the new record). Without this the caller was told "pass" whil
 
 ## Board features and owner waivers (added 2026-11-29, fix/library-gate)
 
+> 2026-11-30: owner waivers are **legacy**. They are still read (projects that recorded one keep working: the item
+> is an `owner-waiver` warning), but no new run should need one: a fact no document settles is now an `unsettled`
+> verdict, and the `below-minimum-status` remedy no longer sends the generator to the owner. See the last section.
+
 Why: a live run (`drone-usb-pd-source`, placement) could not converge. Mounting holes and test pads have no
 manufacturer datasheet, so every datasheet item was refused ("no datasheet is named…", "no datasheet page is
 cited"); and the XT30 datasheet assigns no pin 1, so `pad-numbering`/`pin1-marking` can never be confirmed. A
@@ -345,3 +359,122 @@ read). The report package's "How proven are the library parts?" slide does not l
 ### Issues for other owners (board features / waivers)
 - report: `libraryStatusSlides` should list `StatusReport.waivers` as owner waivers (data is in the status report).
 - app: the demo's scripted verifier parses the dossier's checklist labels with a regex; keep the labels or update it.
+
+## Unsettled verdict, library stage and coverage (added 2026-11-30, harness-v2)
+
+Why: the owner is in the loop only at the gate, rounds never run out and design problems never escalate. In the
+first run the XT30 connector could never be verified (its one-page drawing numbers no contact and marks no
+polarity) and only an owner waiver let the run go on. The contracts (commit `b1e77c3`) added
+`VerificationCheck.undeterminable`, verdict `unsettled`, `LibraryItemStatus.unsettled` and `StatusReport.unsettled`.
+
+### The rule
+
+- A check may carry `undeterminable: true` only when its checklist item has `mayBeUndeterminable: true`, with
+  `pass: false` and an `observed` that names the pages searched (`/\b(pages?|pp?\.)\s*\d/i`: "pages 1-2", "p. 3").
+  Rule 4 still applies: it cites a stored datasheet and the page that should have shown the fact. Otherwise it is
+  a refusal: "<id> is marked undeterminable, but this checklist item must be settled from the documents …",
+  "… passed at once …", "… observed must say what was searched, naming the pages …".
+- Verdict: `fail` when any rule is not met (a real failing check is a rule-5 refusal); else `unsettled` when some
+  checks are validly undeterminable; else `pass`. An `unsettled` record has no `refusedBecause`.
+- `deriveStatus` walks the records with `verificationOutcome(record)`: `finding` (a failed check that is not
+  undeterminable, from anyone), `pass` / `unsettled` (independent verifier, no refusal), `none` (refused on procedure).
+  `pass` → `datasheet-verified` (clears the list); `unsettled` → `draft`, `evidence: [record id]`,
+  `unsettled: [{ id, reason: observed, recordId }]` — it also takes `datasheet-verified` back, since the newest
+  counting verification decides, but never touches a person's attestation; `finding` → `draft` and clears the list;
+  `none` changes nothing (as before for `datasheet-verified`). "A later failing record clears it" is implemented as
+  "a later record with a finding": a record refused only on procedure is not a verification of the item.
+- A person's `prototype-proven` attestation is accepted on an unsettled draft (in `deriveStatus` and `attest`): the
+  first-article check is exactly what settles it. Evidence becomes `[unsettled record, attestation]`.
+- Status file: an unsettled draft gets one (`status/<kind>/<name>.json` with `unsettled`), so `parts.itemStatus`
+  and the web UI see it; a never-verified draft still has none. `STATUS_FIELDS` compares `unsettled` too.
+- Replays: `#store` treats a stored record as overruled when a later verification of the same content has another
+  counting outcome (finding after pass, pass after unsettled, …); then the same content is stored again. A record
+  refused only on procedure is never stored twice.
+
+```ts
+const r = await v.submitVerification({ item, datasheet, checks: [...passing, { ...pin1, pass: false, undeterminable: true,
+  observed: "datasheet pages 1-2 searched: the drawing numbers no contact and marks no + or -" }], verifier, author });
+r.record.verdict;        // "unsettled"
+r.status.unsettled;      // [{ id: "footprint.pin1-marking", reason: "datasheet pages 1-2 searched: …", recordId: "V-footprint-…-0003" }]
+(await v.statusReport(project)).unsettled;   // [{ kind, name, contentHash, checks }] — absent when none
+```
+
+### Checklist items flagged `mayBeUndeterminable` (knowledge `content/checklists/`)
+
+Only two, both footprint items about *which* terminal is pin 1 / polarity:
+
+| Item | Why it may be undeterminable | What stays determinable |
+|---|---|---|
+| `footprint.pad-numbering` | Some polarised parts' documents number no terminal and mark no polarity. Seen: Amass XT30PW-M30 (`datasheets/Amass/XT30PW-M30.G.Y.pdf`, one page): the outline drawing, PCB layout and matching drawing carry no contact number and no +/− (looked at a crop, see `parts.md`). ICs always number their pins, so it never applies to them. | Interchangeable terminals and single pads pass ("not applicable"); the symbol–pad agreement is computed. |
+| `footprint.pin1-marking` | Same documents: when no pin 1 / polarity is assigned, the *correct corner* cannot be established. | A missing mark, or one at a corner the documents contradict, still fails (render). Non-polarised parts need no mark (`fp.zero-orientation-polarity`). |
+
+Deliberately not flagged: pad count, pitch, pad size, body/courtyard, hole sizes (the owner's list: these are always
+dimensioned or derivable), `footprint.thermal-pad` (the house rule `fp.thermal-pad-paste` covers a missing paste
+recommendation), `footprint.datasheet-identity`, every symbol item, every model item. `symbol.pin-map` is never
+undeterminable; its `how` now says what to do when the documents number and name no contact at all: the numbering
+is then the library's own and passes when the symbol has the package's contacts, numbered as its footprint's pads,
+with names the documents do not contradict — the physical question goes to `footprint.pad-numbering`. Without that
+sentence the XT30 symbol could only fail (the first run's verifier failed it for exactly this). knowledge's loader
+refuses `mayBeUndeterminable` on an item with `needsDatasheet: false` (only a fact that must come from a document
+can be missing from it), so `model3d.rotation` (judged against the footprint's own marking) cannot be flagged.
+
+The first run's 111 records: failing checks were mostly pad-size (29), pad-pitch (22), pin1-marking (16). Of those,
+only XT30's pad-numbering / pin1-marking / pin-map were "the documents do not say"; the pad-size and pad-pitch ones
+were capacitor catalogues without a land pattern (a calculation is the house method) and real errors.
+
+### Brief, tools, check
+
+- The dossier labels flagged items `[may be undeterminable]` after the existing first label (the demo's regex still
+  matches). `verifierBrief` adds rule 6 (only when the checklist has a flagged item): when to use it, what `observed`
+  must contain, what it is not for (a fact a document settles, a fact that does not apply, an unreadable page — crop
+  it with `datasheet_page`), and what happens to the item. Step 1 now mentions `datasheet_page`'s text and `crop`.
+- `verification_submit` accepts `checks[].undeterminable`; `library_verify` / `verification_submit` set `isError`
+  only for `fail`. `collect` lists the unsettled checks separately and tells the generator to store a document that
+  settles them if one exists, else the item is done. `library_status` shows the list; `library_outstanding` lists
+  unsettled items apart from the ones that still need work (`data.unsettled`); `status_report` lists them.
+- `verification.status`: an item below the minimum whose status has `unsettled` is a **warning** `unsettled`
+  ("…; an independent verifier found every other checklist item right, but no stored document settles <id> (<what
+  was searched>)… The design may use it: <ids> must be checked in person on the first article (<record id>)."). It
+  takes precedence over an owner waiver of the same item. `data.belowMinimum[].unsettled` lists the ids. The
+  `below-minimum-status` remedy no longer mentions the owner; it explains the unsettled path.
+- Up to and including the `library` stage (`STAGE_IDS` order) the check works without `kicad/lib/lock.json`: the
+  report comes from `concept/bom.json` (an error `missing-bom` when neither exists); later stages (and unknown stage
+  ids) still require the lock (`missing-lock`). `kindsForStage("library")` = symbols, footprints and models.
+
+### `library.coverage`
+
+Error codes: `missing-bom`, `empty-bom`, `missing-record` (an IPN of the BOM without a part record), `missing-item`
+(a symbol, footprint or model named by the record or referenced by its footprint is not in the library), `no-model`
+(no model at all and the footprint is not mechanical — `footprintClasses` `mechanical-footprint`), and once the lock
+exists `part-not-locked`, `not-locked`, `lock-out-of-date` (locked hash ≠ the library's current hash). Every
+message starts with `part <IPN>`. Board features and power symbols are no BOM part and are not required.
+
+### A part's 3D model is the record's or its footprint's
+
+65 of the first run's 72 part records name no `model3d`: their footprints reference
+`${KIPRJMOD}/lib/3d/<footprint>.step` (the house convention). `itemsOf(record)` returned no model for them, so the
+report never required those models to be verified, and `syncProjectLibrary` never copied them (the lock had 5
+models; every one of the 29 `library.lint` errors at the schematic was `lib.footprint.model-missing`). Now parts'
+`partItems(parts, record)` adds the models the footprint references, and the report (`model3d` slot: the record's
+model first), `outstanding`, `library_status { ipn }`, `library.coverage` and `assess` use it. `assess` counts a part
+as a user of a model when its footprint references it, so the model's dossier lists that part's datasheets.
+
+### For the integrator (harness v2)
+
+1. `createChecks(v)` returns both checks; the library stage's list (`library.lint`, `verification.status`,
+   `library.coverage`) in `packages/harness/src/stages.ts` matches the ids.
+2. Library-stage tools: `library_verify`, `library_status`, `library_outstanding`, `status_report`, plus parts'
+   `library_sync`, `datasheet_read`, `datasheet_page`, and the kicad-lib authoring tools. `library_sync` at the end
+   writes the lock that `library.coverage` then compares.
+3. Decide whether `kindsForStage("schematic")` should keep requiring symbols now that the library stage verified
+   everything before (it is harmless: the library stage already brought them to the minimum).
+4. The waiver route (`POST /api/projects/:p/waivers`, harness `waiveLibraryItem`) can be retired from the UI;
+   this package still reads existing waivers.
+
+### Issues for other owners (unsettled)
+- report / web: both already read `StatusReport.unsettled` (report `sections-process.ts` "check-unsettled", web
+  `src/unsettled.tsx`, built concurrently). Two details for web: an `unsettled` check issue is not a waiver candidate
+  (`waivers.tsx` offers only `below-minimum-status` / `owner-waiver`, which is right), and the attestation form may
+  now grant `prototype-proven` to an unsettled draft, so it should show the unsettled checks the person confirms.
+- knowledge: `describeChecklist` (`src/sections.ts`, used by `kb_checklist` and the `checklist.*` sections) does
+  not show `mayBeUndeterminable`; a "(may be undeterminable)" marker there would match the dossier.

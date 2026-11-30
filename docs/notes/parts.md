@@ -5,8 +5,13 @@ only). No third-party dependency; uses `node:sqlite`, global `fetch`, and popple
 `child_process`. Status: spec implemented; the seven acceptance items pass; review findings resolved as listed in
 `docs/reviews/parts.md` ("Resolution").
 
-Build `npx tsc -b packages/parts` · test `npx vitest run packages/parts` (8 tests, ~5 s; 7 need KiCad 10 and the
-stock corpus for fixtures and are skipped without them).
+Build `npx tsc -b packages/parts` · test `npx vitest run packages/parts` (8 tests, ~15 s; 7 need KiCad 10 and the
+stock corpus for fixtures and are skipped without them). Poppler: `pdftotext`, `pdfinfo`, `pdftocairo` (all in
+`poppler-utils`).
+
+**Harness v2 (2026-11-30)** — see "Datasheet page economy and part models" at the end: `datasheet_page` returns the
+page text plus a 1400 px grayscale image with `crop` / `dpi` / `image` / `color`, and `partItems` /
+`syncProjectLibrary` now include the 3D model a part's footprint references.
 
 ## What exists
 
@@ -58,7 +63,10 @@ await parts.verifyOffer(offer, { mpn });                   // { ok, problems[], 
 await parts.addDatasheet({ manufacturer, mpn, url }, by);  // or { file: "/abs/x.pdf" } → SourceRef { document, sha256 }
 await parts.findDatasheet(manufacturer, mpn); await parts.verifyDatasheet(source.datasheet);   // [] when sound
 await parts.datasheetText(ref, { from: 3, to: 4 });        // [{ page, text }]
-await parts.datasheetPageImage(ref, 3, "/abs/p3.png", 150);
+await parts.datasheetText(ref, { from: 3, to: 3 }, { x: 0, y: 0.5, width: 0.5, height: 0.5 });   // text of a region of one page
+await parts.datasheetPageImage(ref, 3, "/abs/p3.png");     // PageImage { file, width, height, dpi, bytes, note? }: 1400 px long side, grayscale
+await parts.datasheetPageImage(ref, 3, "/abs/p3c.png", { crop: { x: 0.2, y: 0.4, width: 0.6, height: 0.35 }, dpi?, color? });
+await partItems(parts, record);                            // symbol, footprint, models: the record's model3d and those its footprint references
 await parts.rebuildDatabase(); await parts.close();
 
 const bom = await buildBom(parts, [{ ipn, quantity: 4 }], { project: "demo", quantityBuilt: 25 });   // does not write
@@ -276,6 +284,9 @@ Conventions a caller must know:
    commit callback; `libraryService(parts, statusReport, attest)` with verification's two functions.
 4. Stage tool lists: `datasheet_read` / `datasheet_page` take `document` (the library path from `parts_get`),
    not an IPN.
+5. (2026-11-30) `datasheet_page` takes `{ document, page, crop?, dpi?, image?, color? }` and returns text plus a
+   grayscale image; it needs `pdftocairo` (poppler-utils). The app doctor checks only `pdftotext`; add `pdftocairo`
+   if a host could have one without the other. `library_sync` now also snapshots the models footprints reference.
 
 ## Issues for other owners
 
@@ -306,3 +317,77 @@ Conventions a caller must know:
 `parts_create` runs one call at a time per tool package (claim-or-reuse queue in `createToolPackage`), so two
 features creating the same specific part get one record and the second call reuses it. Tested in "ranks the
 used…" (two concurrent calls, one `DIO-00003`); the test fails without the queue.
+
+## Datasheet page economy and part models (added 2026-11-30, harness-v2)
+
+### `datasheet_page`
+
+Why: the first run made 356 `datasheet_page` calls returning about 88 MB of base64 images (largest 743 KB): every
+call rendered a whole page at 150 dpi, RGB, and nothing else.
+
+Arguments `{ document, page, crop?: { x, y, width, height }, dpi?, image?, color? }`:
+- Default: the page's text (`pdftotext -layout`, line ends trimmed, blank runs collapsed, cut at 12 000 characters)
+  **and** a grayscale PNG fitted to `PAGE_IMAGE_LONG_SIDE` = 1400 px on its long side (letter: 127 dpi, A4: 119 dpi).
+- `crop`: a region as fractions of the page from its top-left corner as shown (rotation applied). The region gets
+  the same 1400 px budget, so a quarter page shows about twice the detail; the text is then the region's text
+  (`pdftotext -x -y -W -H` at 72 dpi). Validated: each value 0–1, non-empty, inside the page.
+- `dpi` (50–600) replaces the fit; an image is capped at `MAX_PAGE_IMAGE_SIDE` = 2000 px on its long side and the
+  result says when the resolution was lowered ("crop a smaller region for more detail").
+- `image: false`: text only, no rendering. `color: true`: an RGB image (about twice the bytes).
+- The result text names the image size, dpi and KB; `data` = `{ document, page, crop?, textLength, file, width,
+  height, dpi, bytes }`. A page beyond the end is `isError` "… has no page N".
+- `Parts.datasheetPageImage(ref, page, outFile, options?)` now returns `PageImage` (was the path) and takes
+  `{ crop?, dpi?, longSide?, color? }`; `Parts.datasheetText(ref, pages?, crop?)` takes a crop for one page.
+
+Measured on stored datasheets (copies in `packages/parts/.tmp/ds/`, script `packages/parts/.tmp/page-check.mts`),
+every image looked at with `Read`:
+
+| Page | Before (150 dpi RGB, pdftoppm) | Default now | Crop | Legibility |
+|---|---|---|---|---|
+| TI TPS55288 p52, VQFN package outline (letter) | 1275×1651, 127 KB | 1080×1397, 127 dpi, 44 KB | bottom view `{0.2, 0.44, 0.6, 0.34}`: 1397×1025, 274 dpi, 57 KB | default: body and lead dimensions readable, GD&T frames and the tiny pin numbers barely; crop: every dimension, tolerance frame and pin number clear |
+| TI TPS55288 p53, example land pattern | — | 1080×1397, 50 KB | `{0.1, 0.12, 0.8, 0.45}`: 1394×1015, 205 dpi, 54 KB | crop: all pad dimensions and pin numbers clear |
+| Amass XT30PW-M30 p1 (A4) | 1241×1754, 477 KB | 984×1392, 119 dpi, 131 KB | drawings `{0.05, 0.29, 0.4, 0.42}`: 943×1400, 285 dpi, 84 KB | default: PCB layout dims (11.00, 5.00, 2-Ø1.80…) readable; crop confirms no contact number or +/− anywhere |
+| GCT USB4105 p1 (A4, `/Rotate 270`, shown landscape) | 1755×1241, 385 KB | 1392×984, 119 dpi, 133 KB | top-left quarter: 1397×988, 239 dpi, 67 KB | default: pin table and PCB layout readable |
+| Infineon BSZ024N04LS6 p10 | 1241×1754, 90 KB | 984×1392, 32 KB | — | — |
+
+So a page costs roughly a third of its former bytes by default (fewer pixels: about −35 %; grayscale: about −55 %
+of the rest, e.g. XT30 p1 477 → 315 KB RGB at 1400 px → 131 KB gray), and a crop shows more detail than the old
+whole page for fewer bytes. `color: true` on TPS55288 p52: 93 KB.
+`dpi: 600` on a whole letter page was lowered to 181 dpi (1539×1991, 69 KB). Rendering takes 0.1–0.25 s.
+
+Decision: **grayscale by default.** Datasheet drawings and tables read the same in gray; `color: true` remains for a
+page that codes meaning in colour. It needs `pdftocairo` (same `poppler-utils` package as `pdftotext`; the app's
+doctor checks only `pdftotext`).
+
+### A part's 3D model; the snapshot holds the footprints' models
+
+- `footprintModelNames(text)` / `footprintModels(parts, footprint)`: the models a footprint references in the
+  house form `(model "${KIPRJMOD}/lib/3d/<name>.step")` (kicad-lib's `modelReference`). Stock paths
+  (`${KICAD10_3DMODEL_DIR}/…`) and `.wrl` are not library items and are ignored.
+- `partItems(parts, record)`: `itemsOf(record)` plus those models (deduplicated). verification uses it for the
+  status report, `outstanding`, `library_status { ipn }`, `library.coverage` and the model's users.
+- `syncProjectLibrary` adds the models of every footprint it snapshots (parts', extra and still-placed ones);
+  `parts.library-sync` requires them in the lock (`item-missing`). A referenced model the library lacks is in
+  `missing` and makes `library_sync` an error.
+- Found in the first run: 65 of 72 records name no `model3d`; the lock held 5 models and `kicad/lib/3d/` none of
+  the other footprints' models, so every `library.lint` error at the schematic (29 in each of 4 rounds) was
+  `lib.footprint.model-missing`. One real footprint (`USB_C_Receptacle_GCT_USB4105_16P_TopMnt_Horizontal_Slot0.80mm`)
+  references a model the library does not have; it will now show as missing.
+
+### Facts discovered
+
+- `pdftoppm` 22.02 writes RGB PNGs even with `-gray`; `pdftocairo -png -gray` writes real 8-bit grayscale (less
+  than half the bytes on datasheet pages). Both take `-r`, `-x/-y/-W/-H` (pixels at `-r`), `-singlefile`.
+- `pdfinfo -f N -l N` prints `Page    N size: W x H pts` and `Page    N rot: R`; the size is the unrotated media
+  box (GCT's drawings are portrait media with `rot: 270`). A page beyond the end exits 99 with "Wrong page range".
+- `pdftotext -r 72 -x -y -W -H` crops in points of the page as shown (rotation applied), like `pdftocairo`.
+- Anthropic's vision guide says images whose long edge exceeds 1568 px are scaled down before the model sees them;
+  1400 px stays under that.
+
+### Known limits (this change)
+
+- `parts.statusOf(ipn)` (BOM line status, `parts_search` ranking, `libraryService.getPart`) and
+  `libraryService.getItem().usedBy` still use `itemsOf`: a model only the footprint references is not in them.
+- Region text of a crop is whatever `pdftotext` puts in the box: text crossing the box edge is cut.
+- No cache: every call renders again (0.1–0.25 s); render files are named by a hash of the arguments, so a repeat
+  overwrites its own file under `.eisler/renders/`.

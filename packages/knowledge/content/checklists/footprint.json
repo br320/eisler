@@ -17,8 +17,9 @@
     "id": "footprint.pad-numbering",
     "kind": "footprint",
     "description": "Pad numbers and their positions match the datasheet's pin numbering as seen from the top, and agree with the symbol's pin numbers.",
-    "how": "Locate pin 1 on the package drawing (top view), follow the numbering direction, and compare with the pad table coordinates; read the symbol-pad agreement result in the dossier.",
+    "how": "Locate pin 1 on the package drawing (top view), follow the numbering direction, and compare with the pad table coordinates; read the symbol-pad agreement result in the dossier. A part whose terminals are interchangeable (resistor, ceramic capacitor, a single pad) passes with that said. Undeterminable only for a polarised part whose stored documents number no terminal and mark no polarity (some power connectors); then name the pages searched.",
     "needsDatasheet": true,
+    "mayBeUndeterminable": true,
     "exempt": ["board-feature"]
   },
   {
@@ -54,8 +55,9 @@
     "id": "footprint.pin1-marking",
     "kind": "footprint",
     "description": "Pin 1 or polarity is marked on silkscreen and on F.Fab at the correct corner and stays visible when the part is mounted.",
-    "how": "Look at the render; compare the marked corner with pin 1 on the package drawing.",
+    "how": "Look at the render; compare the marked corner with pin 1 on the package drawing. A part without polarity needs no mark (fp.zero-orientation-polarity names the polarised two-terminal parts). A missing mark, or one at a corner the documents contradict, fails; only which corner is right can be undeterminable, when the stored documents assign no pin 1 and mark no polarity.",
     "needsDatasheet": true,
+    "mayBeUndeterminable": true,
     "exempt": ["board-feature"]
   },
   {

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { lowestStatus } from "@eisler/contracts";
 import type { LibraryItemRef, LibraryItemStatus, LibraryLock, ProjectBom, ProjectPaths, ReleaseStatus, StatusReport } from "@eisler/contracts";
 import type { KicadRunner } from "@eisler/kicad-runner";
-import { itemsOf, readLock, schematicComponents } from "@eisler/parts";
+import { partItems, readLock, schematicComponents } from "@eisler/parts";
 import type { Parts } from "@eisler/parts";
 import { readJson, stableStringify } from "@eisler/store";
 import { itemKey } from "./records.js";
@@ -84,7 +84,9 @@ export async function buildStatusReport(deps: ReportDeps, project: ProjectPaths)
 		const record = await deps.parts.get(ipn);
 		if (!record) throw new Error(`project ${project.slug} uses part ${ipn}, which has no record in the library`);
 		const looked = new Map<string, { status: LibraryItemStatus; outOfDate: boolean }>();
-		for (const item of itemsOf(record)) {
+		// The model is the record's own or the one its footprint references; a footprint's second model stays an other item.
+		for (const item of await partItems(deps.parts, record)) {
+			if (looked.has(item.kind)) continue;
 			ofParts.add(itemKey(item));
 			looked.set(item.kind, await look(item));
 		}
@@ -114,8 +116,17 @@ export async function buildStatusReport(deps: ReportDeps, project: ProjectPaths)
 	const counts: { [S in ReleaseStatus]: number } = { draft: 0, "datasheet-verified": 0, "prototype-proven": 0, production: 0 };
 	for (const status of statuses.values()) counts[status.status] += 1;
 	const all = [...statuses.values()].map((status) => status.status);
+	const unsettled = unsettledItems([...statuses.values()]);
 	// A design that uses nothing has proven nothing: `draft`, not the empty minimum.
-	return { project: project.slug, generatedAt: isoTime(deps.now()), overall: all.length === 0 ? "draft" : lowestStatus(all), parts, otherItems, counts };
+	return { project: project.slug, generatedAt: isoTime(deps.now()), overall: all.length === 0 ? "draft" : lowestStatus(all), parts, otherItems, counts, ...(unsettled.length > 0 ? { unsettled } : {}) };
+}
+
+/** The items whose newest verification is `unsettled`, with the checks to make in person on the first article. */
+function unsettledItems(statuses: readonly LibraryItemStatus[]): NonNullable<StatusReport["unsettled"]>[number][] {
+	return statuses
+		.filter((status) => (status.unsettled?.length ?? 0) > 0)
+		.map((status) => ({ kind: status.kind, name: status.name, contentHash: status.contentHash, checks: status.unsettled ?? [] }))
+		.sort((a, b) => (itemKey(a) < itemKey(b) ? -1 : 1));
 }
 
 /** Every distinct item of a report with the part numbers that use it. */

@@ -1,10 +1,12 @@
 export { createChecks } from "./checks.js";
 export { DEFAULT_TCR_PPM, STANDARD_RESISTOR_POWER_W, genericIpn, genericRecordFields, parseGenericIpn, parseSpecificIpn, parseValueCode, schematicValue, valueCode } from "./ipn.js";
 export type { GenericSpec } from "./ipn.js";
-export { MAX_OFFER_AGE_DAYS, itemsOf, openParts } from "./parts.js";
+export { MAX_OFFER_AGE_DAYS, footprintModelNames, footprintModels, itemsOf, openParts, partItems } from "./parts.js";
 export type { OfferVerification, PartCandidate, PartInput, PartQuery, Parts, PartsOptions, StoredEvidence } from "./parts.js";
 export { bomTotals, buildBom, libraryService, readLock, recordHash, recordRelease, schematicComponents, schematicUse, syncProjectLibrary } from "./project.js";
 export type { BomSelection, SchematicComponent, SchematicUse } from "./project.js";
+export { MAX_PAGE_DPI, MAX_PAGE_IMAGE_SIDE, PAGE_IMAGE_LONG_SIDE } from "./text.js";
+export type { PageImage, PageImageOptions, PageRegion } from "./text.js";
 export { assertFetchableUrl, webFetchProvider } from "./suppliers.js";
 export type { FetchedResponse, SupplierProvider } from "./suppliers.js";
 export { createToolPackage } from "./tools.js";
