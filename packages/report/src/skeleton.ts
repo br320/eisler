@@ -5,7 +5,7 @@ import { openVersionStore } from "@eisler/store";
 import { loadFacts } from "./facts.js";
 import { boardSlides, releaseSlides, schematicSlides } from "./sections-build.js";
 import { briefSlides, conceptSlides, partsSlides, proofSlides } from "./sections-design.js";
-import { checkYourselfSlides, decisionSlides, metricsSlides, reviewSlides } from "./sections-process.js";
+import { checkYourselfSlides, convergenceSlides, decisionSlides, metricsSlides, reviewSlides } from "./sections-process.js";
 import type { Report, ReportDeps, Slide } from "./types.js";
 
 async function headCommit(project: ProjectPaths): Promise<string | null> {
@@ -32,6 +32,7 @@ export async function buildSkeleton(project: ProjectPaths, deps: ReportDeps): Pr
 		...reviewSlides(facts),
 		...releaseSlides(facts),
 		...metricsSlides(facts),
+		...convergenceSlides(facts),
 		...checkYourselfSlides(facts),
 	];
 	return {

@@ -252,6 +252,46 @@ function unconfirmedAssumptions(facts: Facts) {
 	return facts.assumptions.filter((assumption) => decision?.action !== "approve" || !presented.some((item) => item.id === assumption.id || `${item.title} ${item.proposal}`.includes(assumption.id)));
 }
 
+/**
+ * How each stage converged: rounds, the stall actions the harness took instead of asking a person (critics on the
+ * failing state, a change of method, raised effort, an arbiter), compactions, and the earlier stages it reopened.
+ */
+export function convergenceSlides(facts: Facts): Slide[] {
+	const section = "How it went";
+	const all = facts.metrics;
+	const reopened = facts.decisions.filter((entry) => entry.key.startsWith("upstream:"));
+	const stalled = all.some((metrics) => (metrics.stallActions ?? 0) > 0 || (metrics.compactions ?? 0) > 0);
+	if (!stalled && reopened.length === 0) return [];
+	const rows = all.map((metrics) => [
+		metrics.stageKey,
+		String(metrics.iterations),
+		String(metrics.stallActions ?? 0),
+		String(metrics.compactions ?? 0),
+		String(reopened.filter((entry) => entry.stageKey === metrics.stageKey).length),
+		metrics.progress === undefined ? "" : clip(metrics.progress.join(" → "), 12),
+	]);
+	const blocks: Block[] = [
+		{
+			kind: "table",
+			columns: ["Stage", "Rounds", "Stall actions", "Compactions", "Stages reopened", "Failing items per round"],
+			rows: rows.slice(0, 14),
+			provenance: [file("stage metrics", FILES.metrics), ...(reopened.length === 0 ? [] : [file("decision log", FILES.decisions)])],
+		},
+	];
+	if (reopened.length > 0) {
+		blocks.push({
+			kind: "table",
+			caption: reopened.length > 6 ? `The first 6 of ${reopened.length} reopenings.` : "Each reopening is a decision the asking stage logged.",
+			columns: ["Decision", "Asked by", "What had to change, and why"],
+			rows: reopened.slice(0, 6).map((entry) => [entry.id, entry.stageKey, clip(entry.rationale, 40)]),
+			provenance: reopened.slice(0, 6).map(logEntry),
+		});
+	}
+	return [
+		generated(section, "metrics-convergence", "How the stages converged", "Rounds never run out: when a stage stopped improving, the harness brought in new information (critics, a change of method, more effort) or reopened an earlier stage, instead of asking you.", blocks),
+	];
+}
+
 export function checkYourselfSlides(facts: Facts): Slide[] {
 	const section = "What to check yourself";
 	const slides: Slide[] = [];
@@ -315,6 +355,21 @@ export function checkYourselfSlides(facts: Facts): Slide[] {
 				]),
 			);
 		}
+	}
+	const unsettled = status?.unsettled ?? [];
+	if (unsettled.length > 0 && statusPath !== undefined) {
+		const rows = unsettled.flatMap((item) => item.checks.map((check) => [`${item.kind} ${item.name}`, check.id, clip(check.reason, 24)]));
+		slides.push(
+			generated(section, "check-unsettled", "Checks no datasheet could settle", `${plural(unsettled.length, "library item has", "library items have")} facts that no stored document settles; check them in person on the first board.`, [
+				{
+					kind: "table",
+					caption: rows.length > 12 ? `The first 12 of ${rows.length}.` : "Recorded by the independent verifier.",
+					columns: ["Item", "Checklist item", "Why it is open"],
+					rows: rows.slice(0, 12),
+					provenance: [file(statusPath === FILES.libraryLock ? "library snapshot of this design" : "status report in the release", statusPath)],
+				},
+			]),
+		);
 	}
 	if (slides.length === 0) {
 		slides.push(unavailable(section, "check-none", "Nothing flagged", "No open risk, unconfirmed assumption, failing check or unproven library part was found in the project files. That is a statement about the records, not a guarantee about the board."));
