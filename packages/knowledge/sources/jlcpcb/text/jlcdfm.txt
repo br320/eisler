@@ -1,0 +1,78 @@
+Account Restriction Notice
+Search
+Help
+# Free Online PCB DFM Tool | JLCDFM
+Smart, Free Online
+DFM Tool
+One-click DFM & DFA analysis, simplifying your design and manufacturing process. Get instant feedback on PCB manufacturability and fix design errors in the early stages, and accelerate new product introduction.
+Upload file
+Gerber file, zip/rar format, max 50MB.
+View Example
+## Web-based Viewer
+Web-based, with nothing to download, enabling instantly comprehensive DFM analysis online anytime, anywhere.
+The interactive online viewer lets you inspect, pan, zoom, and navigate through all PCB layers in detail.
+## Design for Manufacturers
+Use ready-to-go DFM rules or incorporate DFM rules provided by your preferred supplier to evaluate your project for compliance with actual factory capabilities.
+Enable automatic analysis with just one click file upload, ensuring manufacturability for both fabrication and assembly.
+## Intelligent Analysis
+Perform DFM and DFA checks with 5 comprehensive analysis modules covering traces, solder masks, drilling, silkscreen, and component assembly.
+Utilize a 30+ point checklist to identify design errors, reported with visual localization to promptly resolve issues and prevent errors from moving to the next process step. Also Support one click PDF report download.
+## BOM Matching
+JLCPCB’s extensive component library offers a unique advantage, enabling instant matching of component information. Our self-built 3D component module library provides a visual representation of the component assembly effect.
+## 3D Visualization
+Our unified user interface offers both 2D and 3D PCB visualizations, allowing you to check your PCB and components with realistic effects.
+Upload designs to view your PCB and perform DFM check
+Try for Free
+Online Chat >
+Chat with our live agent for fast reply.
+Mon-Fri: 24 hours, Sat: 9am-6pm, GMT+8
+Email Us >
+Contact us at supportjlcpcb.com
+Typically reply within hours.
+Help Center >
+Get instant answers.
+24/7 Available.
+PCB Service
+FR-4 PCBs
+Flexible PCBs
+Metal Core PCBs
+High-Frequency PCBs
+PCBA Service
+PCB Layout
+SMT Stencil
+Flex Heater
+Support
+Help Center
+Contact Us
+Community
+Shipping Guide
+Payment Methods
+How to Order
+How to Track
+After-Sales Service
+Blog
+Company
+About Us
+Quality Assurance
+How We Work
+Certifications
+Security
+Environment
+JLCAPI
+News
+Cooperation
+Electronics
+EasyEDA
+JLCPCB
+JLCDFM
+LCSC
+OSHWLAB
+Mechanical
+JLC3DP
+JLCCNC
+JLCMC
+CONNECT WITH US
+© 2026 JLCPCB.COM All Rights Reserved.
+Privacy Policy
+Terms & Conditions
+Cookies Policy

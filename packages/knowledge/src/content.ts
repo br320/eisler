@@ -7,7 +7,9 @@ import type { ChecklistItem, FabProfile, FabRule, ItemClass, KicadConstraintKey,
 
 const STYLE_FILES = ["style/symbols.json", "style/footprints.json", "style/models.json", "style/naming.json", "iec/rules.json"] as const;
 const CHECKLIST_FILES: Record<LibraryItemKind, string> = { symbol: "checklists/symbol.json", footprint: "checklists/footprint.json", model3d: "checklists/model3d.json" };
-export const DEFAULT_FAB_PROFILE = "advancedpcb-standard";
+/** The fab the harness designs for (owner, 2026-11-30: JLCPCB for design rules and cost). */
+export const DEFAULT_FAB_PROFILE = "jlcpcb-standard";
+const STACKUP_PLY_KINDS: readonly string[] = ["copper", "prepreg", "core"];
 export const MM_PER_INCH = 25.4;
 
 /** Inches to mm, rounded to 0.1 µm so stored values compare exactly. */
@@ -170,7 +172,15 @@ function validateFabProfile(data: unknown, file: string): FabProfile {
 	for (const stackup of asArray(profile.stackups, problems)) {
 		const where = `stackup ${String(stackup.id)}`;
 		if (!isText(stackup.id) || typeof stackup.layers !== "number" || typeof stackup.thicknessMm !== "number" || !isRecord(stackup.copperOz)) problems.add(where, "needs id, layers, thicknessMm, copperOz");
-		if (!PROVENANCES.includes(stackup.provenance as Provenance)) problems.add(where, `"provenance" must be one of ${PROVENANCES.join(", ")}`);
+		if (stackup.source !== undefined || stackup.provenance === "verified") checkSource(stackup, where, problems);
+		else if (!PROVENANCES.includes(stackup.provenance as Provenance)) problems.add(where, `"provenance" must be one of ${PROVENANCES.join(", ")}`);
+		const plies = stackup.layerStack;
+		if (plies === undefined) continue;
+		if (!Array.isArray(plies) || plies.some((ply) => !isRecord(ply) || !STACKUP_PLY_KINDS.includes(ply.kind as string) || typeof ply.thicknessMm !== "number" || ply.thicknessMm <= 0)) {
+			problems.add(where, `"layerStack" must list plies { kind: ${STACKUP_PLY_KINDS.join(" | ")}, thicknessMm > 0, material? }`);
+		} else if (plies.filter((ply) => ply.kind === "copper").length !== stackup.layers) {
+			problems.add(where, `"layerStack" has ${plies.filter((ply) => ply.kind === "copper").length} copper plies for ${String(stackup.layers)} layers`);
+		}
 	}
 	problems.throwIfAny();
 	return profile as unknown as FabProfile;
@@ -274,15 +284,20 @@ export function checklist(kind: LibraryItemKind, itemClasses: readonly ItemClass
 }
 
 export interface Citation {
-	/** `style:<id>` or `fab:<profile>:<id>`. */
+	/** `style:<id>`, `fab:<profile>:<id>` or `fab:<profile>:stackup:<id>`. */
 	id: string;
 	source: SourceRef;
 	provenance: Provenance;
 }
 
-/** Every rule's citation, for provenance audits and for marking digest coverage. */
+/** Every rule's (and sourced stackup's) citation, for provenance audits and for marking digest coverage. */
 export function allCitations(): Citation[] {
 	const style = allStyleRules().map((rule) => ({ id: `style:${rule.id}`, source: rule.source, provenance: rule.provenance }));
-	const fab = fabProfileIds().flatMap((id) => fabProfile(id).rules.map((rule) => ({ id: `fab:${id}:${rule.id}`, source: rule.source, provenance: rule.provenance })));
+	const fab = fabProfileIds().flatMap((id) => {
+		const profile = fabProfile(id);
+		const rules = profile.rules.map((rule) => ({ id: `fab:${id}:${rule.id}`, source: rule.source, provenance: rule.provenance }));
+		const stackups = profile.stackups.flatMap((stackup) => (stackup.source === undefined ? [] : [{ id: `fab:${id}:stackup:${stackup.id}`, source: stackup.source, provenance: stackup.provenance }]));
+		return [...rules, ...stackups];
+	});
 	return [...style, ...fab];
 }

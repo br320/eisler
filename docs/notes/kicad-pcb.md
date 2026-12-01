@@ -7,6 +7,13 @@ dependencies. Status: spec implemented; all seven acceptance items pass against 
 Build `npx tsc -b packages/kicad-pcb` · test `npx vitest run packages/kicad-pcb` (9 tests, ~42 s; the whole suite
 is skipped when `kicadCorpus()` is undefined). Scratch goes to `packages/kicad-pcb/.tmp/`.
 
+**Fab profile is JLCPCB (2026-11-30, owner).** No code changed here: the default `fabProfile()` is now
+`jlcpcb-standard` (track/space 0.1, via 0.3 / 0.4, copper to edge 0.2, mask expansion 0, silk 0.15 / 1.0 mm). It
+publishes no aspect ratio, so `minDrillForThickness` is undefined and the aspect-ratio checks are silent with it;
+the test keeps that path covered with the AdvancedPCB profile. `pcb.stackup` now finds 2-, 4- and 6-layer
+stackups (2-layer at every listed thickness; 4/6-layer at their listed thicknesses), so a 1.6 mm board reports no
+`fab-stackups-unknown`.
+
 **Harness v2 additions (2026-11-30)**, from `docs/reviews/first-run-process-review.md` R4 / R8 / R14: the
 `pcb.escape` check and `pcb_escape_check` tool (pad escape analysis, see "Pad escape analysis"), batched
 `pcb_route { routes }` / `pcb_via { vias }`, and smaller `pcb_render` images (see "Render sizes"). The
@@ -157,7 +164,8 @@ out: move or turn the parts that hem it in, or take the signal to another pin. [
   (`min_track_width`, at least the fab's). **Clearance**: the larger class clearance of the two nets, at least the
   board minimum; hole clearance and copper-to-edge from the project rules (fab values as floor). **Via**: the
   smallest legal through via: drill = max(min through-hole, fab via drill, aspect-ratio drill), diameter = max(min
-  via diameter, drill + 2 × min annular ring) — 0.414 / 0.16 mm on the 1.6 mm AdvancedPCB board.
+  via diameter, drill + 2 × min annular ring) — 0.4 / 0.3 mm with the JLCPCB profile (no aspect ratio); it was
+  0.414 / 0.16 mm on a 1.6 mm board with the AdvancedPCB profile.
 - **Obstacles** per copper layer: other nets' pad copper (rounded rectangles at their angle; circles; ovals), tracks
   (capsules; arcs as chords), via copper on every layer they span; holes of other nets on every layer (hole
   clearance) and every hole for a via (hole-to-hole); the board edge and cutouts (edge clearance); keepouts that
@@ -339,7 +347,7 @@ out: move or turn the parts that hem it in, or take the signal to another pin. [
   an enlarged pad but not a changed text size, so it is not a complete detector; after `syncFromSchematic`
   replaced the footprints it was gone.
 - **Rule canary texts**: a track below `min_track_width` reports `… board setup constraints …`; a silkscreen line
-  below the fab width reports `Assertion failure (rule 'fab:advancedpcb-standard:silk.min-line')`. A `.kicad_dru`
+  below the fab width reports `Assertion failure (rule 'fab:jlcpcb-standard:silk.min-line')`. A `.kicad_dru`
   with an unknown constraint name loads **no rule at all**, silently — the canary catches it (tested).
 - **The 199 cap hits immediately with stock footprints**: their 0.12 mm silkscreen fails the fab's 0.127 mm
   assertion more than 199 times on the demo, and which 199 KiCad lists changes with item order. Hence the rule

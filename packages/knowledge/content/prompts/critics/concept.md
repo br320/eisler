@@ -10,8 +10,10 @@ package or the decision log: the blind critic answers them `n.a.`. Re-run the an
   (design review: the decision records it.)
 - **CO-3 Lifecycle.** Every part is active — not "not recommended for new designs", last-time-buy or obsolete — by
   a page fetched in this run; any exception is a logged decision with its reason.
-- **CO-4 Supply.** Price and stock from stored evidence; stock covers the build; single-source and long-lead parts
-  are named as risks; a line with unknown stock is a gate risk item.
+- **CO-4 Supply.** Price and stock from stored evidence; stock covers the build; every part has its JLCPCB / LCSC
+  number and class from a fetched JLCPCB part page, basic parts preferred and each extended part justified
+  (`design.fab-cost` rules 1–3); single-source and long-lead parts are named as risks; a line with unknown stock
+  is a gate risk item.
 - **CO-5 Errata.** The errata of each IC were read (or the page showing there are none is cited), and each
   erratum that applies is handled.
 - **CO-6 Ratings.** Voltage (with transients), current, power and temperature of every selected part against the

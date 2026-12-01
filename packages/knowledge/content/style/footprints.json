@@ -76,7 +76,7 @@
       "document": "eisler-internal"
     },
     "provenance": "internal",
-    "basis": "0.15 mm clears the fab profile's silk.min-line (0.127 mm); KiCad's stock 0.12 mm does not, so stock values are not used"
+    "basis": "0.15 mm meets the fab profile's silk.min-line (JLCPCB 0.15 mm; AdvancedPCB 0.127 mm); KiCad's stock 0.12 mm does not, so stock values are not used"
   },
   {
     "id": "fp.silk-pad-clearance",
@@ -154,7 +154,7 @@
       "document": "eisler-internal"
     },
     "provenance": "internal",
-    "basis": "House value; above the fab profile's silk.min-height (0.508 mm) and legible at 1:1"
+    "basis": "House value; meets the fab profile's silk.min-height (JLCPCB 1.0 mm; AdvancedPCB 0.508 mm) and legible at 1:1"
   },
   {
     "id": "fp.silk-text-thickness",
@@ -170,7 +170,7 @@
       "document": "eisler-internal"
     },
     "provenance": "internal",
-    "basis": "House value, the same as the silkscreen line width; above the fab profile's silk.min-line (0.127 mm)"
+    "basis": "House value, the same as the silkscreen line width; meets the fab profile's silk.min-line (JLCPCB 0.15 mm)"
   },
   {
     "id": "fp.value-layer",

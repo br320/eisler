@@ -5,8 +5,10 @@ package or the decision log: the blind critic answers them `n.a.`. Open the outp
 layer, the drill file, the position file, the drawings, the STEP model — and compare them with the board. The
 generator answers the same items in its package.
 
-- **RL-1 Fab rules.** Every feature within the fab profile's Standard tier (`kb_fab_rules`); via drills meet the
-  aspect ratio of the board thickness; anything beyond the tier is a logged decision and on the fab notes.
+- **RL-1 Fab rules.** Every feature within the fab profile's normal-priced standard values (`kb_fab_rules`),
+  including the rules no KiCad floor holds (SMD pad to pad, component hole to track, pad hole to hole, inner-plane
+  clearance around component holes); via drills meet the aspect ratio where the profile states one; anything
+  beyond the profile, or that costs more, is a logged decision and on the fab notes.
 - **RL-2 Fab notes.** The fabrication drawing states outline dimensions and tolerance, thickness, layer count and
   stackup, copper weights, finish, mask and silkscreen colours, the drill table, impedance where controlled, via
   fill where used, and the fab profile designed to with its retrieval date (`design.silkscreen-assembly` rule 10).
@@ -26,5 +28,6 @@ generator answers the same items in its package.
   model inspected against the board.
 - **RL-10 Library status.** The status report covers every item used; anything below the required status is
   stated; every `unsettled` item is on the first-article list with what to inspect.
-- **RL-11 Owner step.** The package recommends uploading the gerbers to AdvancedPCB's FreeDFM before ordering.
+- **RL-11 Owner step.** The package recommends uploading the gerbers to JLCDFM and the gerbers, BOM and position
+  file to JLCPCB's online quote before ordering, and names the board options and price to compare with the budget.
 - **RL-12 Requirements.** Every requirement row is closed with evidence or listed for the first article.

@@ -740,7 +740,7 @@ specs listed; dependants code against `docs/notes/<package>.md`.
 | Decisions logged | §3.5 |
 | Calculations as scripts, ngspice, charts, reviewable | §6 |
 | Thermal and simulation management tied to revision | §6 |
-| AdvancedPCB design rules | knowledge (fab profile), kicad-pcb (`pcb.fab-rules`) |
+| JLCPCB design rules and cost (owner 2026-11-30; AdvancedPCB before) | knowledge (fab profile `jlcpcb-standard`, `design.fab-cost`), kicad-pcb (`pcb.fab-rules`) |
 | Custom KiCad file tools, KiCad as oracle, KiCad 10 | kicad-core, kicad-lib, kicad-sch, kicad-pcb, kicad-runner |
 | Parts database, usage history, reuse bias | §5.1, §5.3 |
 | Internal part numbers incl. generic R/C | §5.2 |
@@ -817,7 +817,7 @@ Nothing in REQUIREMENTS is left without an owner.
 | Item | State | Consequence |
 |---|---|---|
 | IPC-7351 and IEC 60617 texts | Paywalled; not read. The house style is Eisler's own (`provenance: "internal"`), built on common practice, and cites no clause. | The style is authoritative because the owner made it so, not because a standard says so; a rule can be changed by one JSON edit. |
-| AdvancedPCB standard stackups, finishes per service | The stackup page's constructions are images; `stackups` is empty and seven questions for the fab are in the profile. Every other number is verified against the saved pages; the profile is the most conservative value across the six facilities. | `pcb.stackup` checks internal consistency only until a stackup is confirmed with the fab. |
+| JLCPCB board price, aspect ratio, some stackups | The board price for a size and quantity comes only from the online quote (JavaScript); no aspect ratio is published; 4-layer stackups other than 1.6 mm and 6-layer other than 1.6 mm render only in the browser; LCSC part prices are not in visible page text. Every rule value is verified against the saved pages (two via values are derived). | Budgets state the board cost as a floor or allowance and make it a gate item; `pcb.stackup` matches layer count and thickness. |
 | KiCad 10 on arm64 | Not tested (no Pi at hand). | R4. |
 | `sym-lib-table` entry pointing at a *directory* of symbol files | Not tested. | The project snapshot uses one composed `.kicad_sym` file, which is the verified form. |
 | Distributor pages reachable by plain fetch | Not tested. | R8. |
@@ -864,8 +864,10 @@ Nothing in REQUIREMENTS is left without an owner.
   per-stage cost cap.
 - **D7 — reference designators.** Common IEEE-315-style letters (R, C, U, J, Q), not IEC 81346 classes; accepted
   by the integrator, listed for the owner to overrule.
-- **D8 — fab facility.** The profile is the most conservative AdvancedPCB Standard value across facilities
-  (0.14 mm track / 0.15 mm space / 0.41 mm via pad on 0.15 mm drill). Naming the facility would relax it.
+- **D8 — fab facility.** Closed 2026-11-30: the owner chose JLCPCB (`jlcpcb-standard`, 0.10 mm track and space,
+  0.3 mm via drill on a 0.4 mm pad at the normal price). Was: the most conservative AdvancedPCB Standard value
+  across facilities (0.14 mm track / 0.15 mm space / 0.41 mm via pad on 0.15 mm drill), kept as the alternative
+  profile `advancedpcb-standard`.
 - **D9 — evidence of a critic's re-run.** `analysis_rerun` compares and discards; say if re-runs must be kept in
   the project history (needs a tracked location and makes the tool a write tool).
 

@@ -8,34 +8,38 @@ capacity wherever tracks must squeeze between parts. The numbers below use the f
 (`kb_fab_rules`); recompute them when the profile or the board thickness changes.
 
 Sources: Eisler internal practice (general PCB layout practice; no layout standard was read). Fab values from
-`fab.advancedpcb-standard`: track 0.1397 mm and space 0.1524 mm (`trace.outer-1oz.min-width`, `-min-space`), a
-price premium below 0.1778 mm (`trace.premium-threshold`), via drill 0.1524 mm and pad 0.4064 mm (`via.min-drill`,
-`via.min-diameter`), pad 0.254 mm over the hole (`pad.over-hole.via`), 10:1 aspect ratio (`hole.aspect-ratio`),
-tenting up to 0.3556 mm (`via.max-tented`), fill and plate-over for 0.2489–0.4572 mm drills (`via.fill-min-drill`,
-`via.fill-max-drill`). Rule 9 exists because the first real run chose its outline at about 70 % courtyard fill; the
-placement passed review and could not be routed.
+`fab.jlcpcb-standard` (JLCPCB, the fab Eisler designs for): track and space 0.10 mm (`trace.outer-1oz.min-width`,
+`-min-space`), no surcharge at or above them (`trace.premium-threshold`), ±20 % etched width
+(`trace.width-tolerance`), SMD pad to pad 0.15 mm (`smd.pad-to-pad`), normal-price via drill 0.3 mm and pad
+0.4 mm (`via.min-drill`, `via.min-diameter`), pad 0.1 mm over the hole, 0.15 mm preferred (`pad.over-hole.via`),
+smaller vias at extra cost down to 0.15 / 0.25 mm (`via.small-drill-surcharge`), tenting up to 0.4 mm
+(`via.max-tented`), fill and plate-over for 0.15–0.5 mm holes (`via.fill-min-drill`, `via.fill-max-drill`), free on
+6+ layers and priced on 1–4 (`via.fill-price`). The planning width 0.15 mm is an Eisler figure, not a fab limit.
+Rule 9 exists because the first real run chose its outline at about 70 % courtyard fill; the placement passed
+review and could not be routed.
 
 ## Rules
 
 1. **Capacity of a gap.** A gap of width g between two copper objects passes n = floor((g − s) / (w + s)) tracks of
-   width w at spacing s. At the fab minimum the track pitch w + s is 0.292 mm. Plan with the premium-free
-   0.1778 / 0.1778 mm (pitch 0.356 mm) and keep the minimum for escapes; a power track counts its own width.
-2. **Between pads.** A track passes between two adjacent pads only when their gap is at least w + 2s: 0.445 mm at
-   the minimum, 0.533 mm premium-free. Pitches of 0.8 mm and below with ordinary pads leave no such gap, so every
-   pad of such a row escapes outward from its own end, or by a via.
+   width w at spacing s. At the fab minimum the track pitch w + s is 0.20 mm. Plan with 0.15 / 0.15 mm (pitch
+   0.30 mm), which leaves margin for the ±20 % etch tolerance, and keep the minimum for escapes; a power track counts
+   its own width.
+2. **Between pads.** A track passes between two adjacent pads only when their gap is at least w + 2s: 0.30 mm at
+   the minimum, 0.45 mm at the planning width. Pitches of 0.65 mm and below with ordinary pads leave no such gap, so
+   every pad of such a row escapes outward from its own end, or by a via.
 3. **Pin rows (QFN, QFP, SOIC, connectors).** Tracks leave a row perpendicular to it at the pin pitch, then turn.
    Keep an escape zone beside every row free of other parts' pads: about 1 mm plus one track pitch for each track
    that must turn along the row. Vias for an inner-layer escape sit just outside the row, staggered in two rows when
-   the pitch is below via pad plus space (0.559 mm with the smallest via). Decoupling capacitors sit at the supply
-   pins, never across a row of signal pins.
+   the pitch is below via pad plus space (0.50 mm with the smallest normal-price via). Decoupling capacitors sit at
+   the supply pins, never across a row of signal pins.
 4. **Exposed pads and arrays.** An exposed pad escapes only by vias (`design.thermal-vias`). An array package (BGA,
    LGA) escapes its inner rows by a via between four lands (dog-bone) only when pitch / √2 − (via pad + land) / 2 is
-   at least s — about 0.8 mm pitch with the smallest via — and by via-in-pad below that.
-5. **Vias.** The smallest through via is set by the drill limit (0.1524 mm) and the aspect ratio: on a 1.6 mm board
-   0.16 mm drill and 0.42 mm pad. A via in an SMD pad wicks solder, so either fill it with non-conductive material
-   and plate over it (drill 0.2489–0.4572 mm, inside every facility's range; a separate process whose price the
-   fab's capability pages do not state — log the decision and state it on the fab notes), or put the via beside the
-   pad with a solder mask web between. Vias up to 0.3556 mm can be tented.
+   at least s — about 0.65 mm pitch with the smallest normal-price via — and by via-in-pad below that.
+5. **Vias.** The smallest normal-price via is a 0.3 mm drill with a 0.4 mm pad (0.45 mm preferred); JLCPCB states
+   no aspect-ratio limit. Smaller drills (0.15–0.25 mm) cost more: a logged decision, and the via size option is
+   chosen in the order. A via in an SMD pad wicks solder, so either fill it and plate over it (0.15–0.5 mm holes;
+   free and the default on 6+ layer boards, a priced option on 1–4 layers — log the decision and state it on the fab
+   notes), or put the via beside the pad with a solder mask web between. Vias up to 0.4 mm can be tented.
 6. **Channels between groups.** For each gap between groups, count the nets that must cross it — the airwires
    through it (`pcb_airwires`, `pcb_render` with `airwires: true`) — and compare with the gap's capacity (rule 1)
    times the layers that may carry signals there. More crossings than capacity is a placement fault, not a routing

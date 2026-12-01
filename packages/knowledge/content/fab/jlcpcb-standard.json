@@ -1,0 +1,1530 @@
+{
+ "id": "jlcpcb-standard",
+ "fab": "JLCPCB",
+ "tier": "Standard (normal-priced FR-4)",
+ "retrievedAt": "2026-11-30",
+ "selectionPolicy": "Values are JLCPCB's standard capabilities for FR-4 boards at the normal price, not its extreme or surcharged ones. Where a page gives a value per layer count, the most conservative value across 1-, 2- and multilayer boards is used, because one profile serves every board. Where two pages differ on what costs more (via drills: the capabilities page surcharges only 0.1–0.15 mm drills and 0.2–0.25 mm drills with pads under 0.45 mm; the Extra Charges page surcharges every hole under 0.3 mm), the stricter reading is used. KiCad has one floor each for clearance, hole clearance and hole-to-hole, so the via / track value is the floor and the larger component-hole values (hole.pth-to-track, hole.pad-to-hole, plane.inner-clearance) and the SMD pad gap (smd.pad-to-pad) are left to footprints and critics; each rule's basis says so. JLCPCB prints millimetres, so rules carry valueMm only. Prices (cost.*) are as printed in USD on the retrieval date.",
+ "rules": [
+  {
+   "id": "trace.outer-1oz.min-width",
+   "description": "Minimum trace width on 1 oz copper, 1- and 2-layer boards (applied to every layer).",
+   "valueMm": 0.1,
+   "kicad": "minTrackWidth",
+   "basis": "The 1- and 2-layer value; multilayer boards may go to 0.09 mm (trace.inner-1oz.min-width), so this is the conservative value for every layer count. No surcharge is stated at this width; multilayer 3.0–3.5 mil costs more (trace.premium-threshold).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Min. track width and spacing (1 oz)",
+    "quote": "1- and 2-layer: 0.10 / 0.10 mm (4 / 4 mil)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "trace.outer-1oz.min-space",
+   "description": "Minimum copper spacing (trace to trace) on 1 oz copper, 1- and 2-layer boards (applied to every layer).",
+   "valueMm": 0.1,
+   "kicad": "minClearance",
+   "basis": "KiCad has one board-wide clearance; the 1- and 2-layer value is the larger and governs every layer. Pad to track is the same 0.1 mm (pad.to-track); SMD pad to SMD pad of different nets needs 0.15 mm (smd.pad-to-pad), which this floor does not enforce.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Min. track width and spacing (1 oz)",
+    "quote": "1- and 2-layer: 0.10 / 0.10 mm (4 / 4 mil)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "trace.inner-1oz.min-width",
+   "description": "Minimum trace width on 1 oz copper, multilayer boards.",
+   "valueMm": 0.09,
+   "basis": "Not mapped: the 1- and 2-layer minimum is larger and is applied to all layers. Multilayer 3.0–3.5 mil adds 20 % or more to the order (trace.premium-threshold).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Min. track width and spacing (1 oz)",
+    "quote": "Multilayer: 0.09 / 0.09 mm (3.5 / 3.5 mil). 3 mil is acceptable in BGA fan-outs."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "trace.inner-1oz.min-space",
+   "description": "Minimum copper spacing on 1 oz copper, multilayer boards.",
+   "valueMm": 0.09,
+   "basis": "Not mapped: the 1- and 2-layer minimum is larger.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Min. track width and spacing (1 oz)",
+    "quote": "Multilayer: 0.09 / 0.09 mm (3.5 / 3.5 mil)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "trace.outer-2oz.min-width",
+   "description": "Minimum trace width / space on 2 oz copper, 2-layer boards.",
+   "valueMm": 0.16,
+   "basis": "Use when a board is ordered with 2 oz copper (a price option). Multilayer 2 oz: 0.15 / 0.15 mm.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Min. track width and spacing (2 oz)",
+    "quote": "2-layer: 0.16 / 0.16 mm (6.5 / 6.5 mil)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "trace.min-2oz",
+   "description": "Minimum trace width / space on 2 oz copper, multilayer boards.",
+   "valueMm": 0.15,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Min. track width and spacing (2 oz)",
+    "quote": "Multilayer: 0.15 / 0.15 mm (6 / 6 mil)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "trace.min-2.5oz",
+   "description": "Minimum trace width / space on 2.5 oz copper (2-layer only).",
+   "valueMm": 0.2,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Min. track width and spacing (2.5 oz)",
+    "quote": "2 layer: 0.2/0.2mm(8mil/8mil)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "trace.min-3.5oz",
+   "description": "Minimum trace width / space on 3.5 oz copper (2-layer only).",
+   "valueMm": 0.25,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Min. track width and spacing (3.5 oz)",
+    "quote": "2 layer: 0.25/0.25mm(10mil/10mil)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "trace.min-4.5oz",
+   "description": "Minimum trace width / space on 4.5 oz copper (2-layer only).",
+   "valueMm": 0.3,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Min. track width and spacing (4.5 oz)",
+    "quote": "2 layer: 0.3/0.3mm(12mil/12mil)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "trace.premium-threshold",
+   "description": "Where trace width / space starts to cost more.",
+   "valueText": "no surcharge at or above the profile minimum (0.10 mm); multilayer 3.0–3.5 mil (0.076–0.089 mm) adds 20 % (4–8 layers) or 30 % (10+ layers) of the order",
+   "basis": "The profile minimum (0.10 mm) is above the surcharged range, so any width the profile allows is normal-priced.",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/in-what-cases-will-there-be-charged-extra",
+    "locator": "14. Difficulty process",
+    "quote": "If the trace width or spacing of multi-layer boards is 3.0-3.5mil, extra cost will be charged for the difficulty of the process: 20% of the order amount for 4-8 layers, and 30% of the order amount for 10 layers and above."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "trace.width-tolerance",
+   "description": "Finished trace width tolerance.",
+   "valueText": "±20 %",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Track width tolerance",
+    "quote": "Track width tolerance ±20%"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "pad.to-track",
+   "description": "Minimum pad to track clearance, 1 oz.",
+   "valueMm": 0.1,
+   "basis": "Equal to the board clearance floor (trace.outer-1oz.min-space), so the project minimum enforces it.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Pad to track clearance (1oz)",
+    "quote": "Pad to track clearance (1oz) 0.1mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "smd.pad-to-pad",
+   "description": "Minimum clearance between SMD pads of different nets.",
+   "valueMm": 0.15,
+   "basis": "Not mapped: KiCad's one clearance floor is the 0.10 mm track value. A footprint or placement whose SMD pads of different nets sit closer than 0.15 mm violates this; footprints and critics check it.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: SMD pad to pad clearance (different nets)",
+    "quote": "SMD pad to pad clearance (different nets) 0.15mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "smd.min-pad",
+   "description": "Smallest SMD pad the fab lists.",
+   "valueText": "0.25 mm × 0.25 mm",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: SMD pad to pad clearance (different nets), detail",
+    "quote": "Minimum SMD pad: 0.25mm × 0.25mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "copper.same-net-spacing",
+   "description": "Minimum spacing between tracks of the same net.",
+   "valueMm": 0.25,
+   "basis": "Not mapped (KiCad does not check same-net spacing); keep parallel same-net tracks and hatched copper at least this far apart.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Same-net track spacing",
+    "quote": "Same-net track spacing 0.25mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "copper.weights-outer",
+   "description": "Finished outer-layer copper weights offered.",
+   "valueText": "2-layer: 1, 2, 2.5, 3.5, 4.5 oz; multilayer: 1, 2 oz",
+   "basis": "1 oz is the normal-priced default; heavier copper is a price option and raises the trace minimums (trace.min-2oz and following).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Finished Outer Layer Copper",
+    "quote": "2-layer: 1 oz / 2 oz / 2.5 oz / 3.5 oz / 4.5oz Multi-layer: 1 oz / 2 oz"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "copper.weights-inner",
+   "description": "Finished inner-layer copper weights offered, and the default.",
+   "valueText": "0.5 oz (default), 1 oz, 2 oz",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Finished Inner Layer Copper",
+    "quote": "0.5 oz / 1 oz / 2 oz Finished copper weight of inner layer is 0.5oz by default."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "plane.inner-clearance",
+   "description": "Inner-layer clearance from a plated component hole to copper of another net (plane anti-pad).",
+   "valueMm": 0.3,
+   "basis": "Not mapped (KiCad's one hole clearance floor is the via value, hole.to-copper). A critic checks plane anti-pads around component holes against it.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Inner layer PTH pad hole to copper clearance",
+    "quote": "Inner layer PTH pad hole to copper clearance 0.3mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "plane.inner-clearance.via",
+   "description": "Inner-layer clearance from a via hole to copper of another net.",
+   "valueMm": 0.2,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Inner layer via hole to copper clearance",
+    "quote": "Inner layer via hole to copper clearance 0.2mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "edge.copper-routed",
+   "description": "Minimum copper to a routed board edge or routed slot, every layer.",
+   "valueMm": 0.2,
+   "kicad": "copperToEdge",
+   "basis": "The page gives one value for all layers (no separate inner-layer value). A V-scored edge needs 0.4 mm (edge.copper-scored).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Outline: Routed",
+    "quote": "① Copper clearance from routed board edges: ≧0.2 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "edge.copper-scored",
+   "description": "Minimum copper to a V-cut (scored) edge.",
+   "valueMm": 0.4,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Outline: V-Cut",
+    "quote": "① Copper clearance from V-cut board edges: ≧0.4 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "outline.rout-tolerance",
+   "description": "Routed board outline tolerance, regular precision.",
+   "valueMm": 0.2,
+   "basis": "Regular precision is the normal price; ±0.1 mm needs a 50 × 50 mm minimum and tooling holes.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Outline: Routed",
+    "quote": "③ Dimension tolerance for routed board edges: ±0.2 mm (regular precision); ±0.1 mm (high precision)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "panel.tab-rout-spacing",
+   "description": "Spacing to leave between boards in a panel.",
+   "valueMm": 2.0,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Outline: Panelization with space",
+    "quote": "The spacing between boards should be ≥ 2 mm, as narrow spacing results in difficulties for routing and V-cut."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "board.min-size",
+   "description": "Smallest FR-4 board.",
+   "valueText": "3 mm × 3 mm",
+   "basis": "Boards with a side of 3 cm or less delivered as single boards, and boards under 3 cm on a side, cost extra (cost.small-board).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Minimum Dimensions",
+    "quote": "FR4/Rogers/PTFE: 3 × 3 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "via.min-drill",
+   "description": "Smallest via drill at the normal price.",
+   "valueMm": 0.3,
+   "kicad": "minViaDrill",
+   "basis": "Normal-price value. The capability is 0.15 mm (via.capability-min-drill; 0.1 mm on boards ≤ 1 mm with ENIG/OSP), but smaller holes cost more. The capabilities page says only 0.1–0.15 mm holes, and 0.2–0.25 mm holes with a pad under 0.45 mm, cost more; this page says any hole under 0.3 mm does. The stricter reading is used so a design meets the normal price; a smaller via is a logged decision with its price checked in the online quote.",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/in-what-cases-will-there-be-charged-extra",
+    "locator": "4. Small Size Holes",
+    "quote": "Therefore, the cost is higher than that of standard holes (with a diameter of ≧ 0.3mm)."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "via.capability-min-drill",
+   "description": "Smallest via drill / pad the fab can make (at extra cost).",
+   "valueText": "0.15 mm drill / 0.25 mm pad (0.1 / 0.2 mm on boards ≤ 1 mm thick with ENIG or OSP)",
+   "basis": "Information only: costs more than via.min-drill (via.small-drill-surcharge).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Min. Via hole size/diameter",
+    "quote": "Min. Via hole size/diameter 0.15/0.25mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "via.small-drill-surcharge",
+   "description": "Via sizes that cost more.",
+   "valueText": "0.1–0.15 mm drill (any pad); 0.2–0.25 mm drill with a pad under 0.45 mm",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Min. Via hole size/diameter, note ③",
+    "quote": "③ 0.1mm or 0.15mm hole size with any size via diameter, and 0.2mm or 0.25mm hole size with via diameter less than 0.45mm, will cost more."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "via.preferred-min-drill",
+   "description": "Smallest via drill the fab calls preferred.",
+   "valueMm": 0.2,
+   "basis": "Information only; below via.min-drill, which is the normal-price limit from the Extra Charges page.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Min. Via hole size/diameter, note ②",
+    "quote": "② Preferred Min. Via hole size: 0.2mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "pad.over-hole.via",
+   "description": "A via pad must be at least this much larger than its hole.",
+   "valueMm": 0.1,
+   "basis": "0.15 mm is preferred; plan vias with it (0.3 mm drill, 0.45 mm pad).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Min. Via hole size/diameter, note ①",
+    "quote": "① Via diameter should be 0.1mm(0.15mm preferred) larger than Via hole size."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "via.min-diameter",
+   "description": "Minimum via pad diameter: smallest normal-price via drill plus the required pad-over-hole allowance.",
+   "valueMm": 0.4,
+   "kicad": "minViaDiameter",
+   "derivedFrom": [
+    "via.min-drill",
+    "pad.over-hole.via"
+   ],
+   "source": {
+    "document": "eisler-internal",
+    "locator": "derived: via.min-drill + pad.over-hole.via = 0.3 mm + 0.1 mm"
+   },
+   "provenance": "internal"
+  },
+  {
+   "id": "annular.via",
+   "description": "Minimum via annular ring: half the required pad-over-hole allowance.",
+   "valueMm": 0.05,
+   "kicad": "minAnnularRing",
+   "basis": "The fab states the via rule as pad diameter over hole (0.1 mm, 0.15 mm preferred), not as a ring; the ring is half of it.",
+   "derivedFrom": [
+    "pad.over-hole.via"
+   ],
+   "source": {
+    "document": "eisler-internal",
+    "locator": "derived: pad.over-hole.via / 2 = 0.1 mm / 2"
+   },
+   "provenance": "internal"
+  },
+  {
+   "id": "hole.component-min",
+   "description": "Smallest plated component hole recommended.",
+   "valueMm": 0.5,
+   "kicad": "minThroughHole",
+   "basis": "A recommendation used as the floor for plated pad holes: the drill range itself starts at 0.15 mm (2-layer and multilayer), but a smaller component hole risks mask or solder in it. Vias are held by via.min-drill instead.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Hole size Tolerance",
+    "quote": "To avoid soldermask or tin stuck in the hole, recommended PTH size≥0.5mm."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "hole.drill-range",
+   "description": "Drill diameters the fab makes on 2-layer and multilayer boards.",
+   "valueText": "0.15–6.3 mm (2-layer and multilayer)",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Drill Diameter",
+    "quote": "2-layer: 0.15 – 6.3 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "hole.min-npth",
+   "description": "Smallest non-plated hole.",
+   "valueMm": 0.5,
+   "basis": "Not mapped (KiCad's hole floor does not distinguish plated from non-plated holes).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Min. Non-plated holes",
+    "quote": "Min. Non-plated holes 0.50mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "hole.tolerance",
+   "description": "Finished plated hole tolerance.",
+   "valueText": "+0.13 / −0.08 mm",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Hole size Tolerance",
+    "quote": "Through-holes: +0.13 / -0.08 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "hole.position-tolerance",
+   "description": "Hole position tolerance.",
+   "valueMm": 0.075,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Hole Position Tolerance",
+    "quote": "Hole Position Tolerance ±0.075 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "hole.routed-above",
+   "description": "Holes this large or larger are routed, not drilled.",
+   "valueMm": 6.3,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Drill Diameter",
+    "quote": "Holes with diameter ≥ 6.3 mm are CNC routed from a smaller drilled hole."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "hole.plating-thickness",
+   "description": "Average hole wall plating.",
+   "valueText": "18 µm average",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Average Hole Plating Thickness",
+    "quote": "Average Hole Plating Thickness 18μm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "annular.component-hole",
+   "description": "Minimum annular ring of a plated component hole, 1 oz, 2-layer.",
+   "valueMm": 0.18,
+   "kicad": "minPadAnnularRing",
+   "basis": "The 2-layer absolute minimum, the larger of the two layer-count minimums (multilayer 1 oz: 0.15 mm). Recommended 0.25 mm (2-layer) / 0.20 mm (multilayer); 2 oz copper needs 0.254 mm (annular.component-hole-2oz).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: PTH annular ring",
+    "quote": "1 oz: Recommended 0.25 mm or above; absolute minimum 0.18 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "annular.component-hole-2oz",
+   "description": "Minimum annular ring of a plated component hole on 2 oz copper.",
+   "valueMm": 0.254,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: PTH annular ring",
+    "quote": "2 oz: 0.254 mm or above"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "annular.npth-pad",
+   "description": "Recommended copper ring of a pad around a non-plated hole.",
+   "valueMm": 0.45,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: NPTH pad annular ring",
+    "quote": "Recommended 0.45 mm or more. This is to allow a 0.2 mm ring of copper to be removed around the hole for the sealing film to attach."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "hole.to-copper",
+   "description": "Minimum via hole to a track of another net.",
+   "valueMm": 0.2,
+   "kicad": "minHoleClearance",
+   "basis": "KiCad has one hole-to-copper floor for every hole; the via value is used. A plated component hole needs 0.28 mm (hole.pth-to-track) and inner-layer planes 0.3 mm around component holes (plane.inner-clearance); those are checked by critics, not by this floor.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: Via hole to Track",
+    "quote": "Via hole to Track 0.2mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "hole.pth-to-track",
+   "description": "Minimum plated component hole to a track of another net.",
+   "valueMm": 0.28,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: PTH to Track",
+    "quote": "0.35mm is recommended, minimum 0.28mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "hole.npth-to-track",
+   "description": "Minimum non-plated hole to a track.",
+   "valueMm": 0.2,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Traces: NPTH to Track",
+    "quote": "NPTH to Track 0.2mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "hole.to-hole",
+   "description": "Minimum via hole to via hole spacing.",
+   "valueMm": 0.2,
+   "kicad": "minHoleToHole",
+   "basis": "KiCad has one hole-to-hole floor; the via value is used. Component (pad) holes need 0.45 mm (hole.pad-to-hole), not enforced by the floor.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Via Hole-to-Hole Spacing",
+    "quote": "Via Hole-to-Hole Spacing 0.2mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "hole.pad-to-hole",
+   "description": "Minimum pad hole to pad hole spacing.",
+   "valueMm": 0.45,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Pad Hole-to-Hole Spacing",
+    "quote": "Pad Hole-to-Hole Spacing 0.45mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "slot.min-width",
+   "description": "Minimum plated slot width, 2-layer (drawn with a pad).",
+   "valueMm": 0.5,
+   "kicad": "minSlotWidth",
+   "basis": "2-layer value, the larger of the plated minimums (multilayer 0.35 mm). A non-plated slot needs 1.0 mm (slot.npth-min-width). A slot's length must be at least twice its width.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Min. Plated Slots Width",
+    "quote": "The minimum plated slot width is 0.5mm, which is drawn with a pad."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "slot.npth-min-width",
+   "description": "Minimum non-plated slot width.",
+   "valueMm": 1.0,
+   "basis": "Slots of 0.8–1.0 mm add a routing fee when their path is long (Extra Charges, 3. Routing Fee).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Min. Non-Plated Slots",
+    "quote": "The minimum Non-Plated Slot Width is 1.0mm, please draw the slot outline in the mechanical layer(GM1 or GKO)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "slot.min-length",
+   "description": "A slot's length relative to its width.",
+   "valueRatio": 2,
+   "valueText": "length ≥ 2 × width",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Drilling: Min. Plated Slots Width",
+    "quote": "The length of the slot should be at least 2 times of the width."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "via.max-tented",
+   "description": "Largest via hole that tents reliably.",
+   "valueMm": 0.4,
+   "basis": "The ideal limit; 0.5 mm is the absolute limit, with no complaint accepted if a larger via is not covered.",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-via-covering",
+    "locator": "2. Tented Vias, Important Notes",
+    "quote": "Vias holes should ideally be 0.4 mm or less and no larger than 0.5 mm if permitted by routing and current-carrying requirements."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "via.fill-min-drill",
+   "description": "Smallest via the fab fills and plates over (epoxy or copper paste, via-in-pad).",
+   "valueMm": 0.15,
+   "basis": "The page says 'via diameters'; read as the drilled hole (the same range is given for mechanically drilled, epoxy-filled buried vias). Price: default and free on 6+ layer boards (via.fill-price); a priced option on 1–4 layers.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Soldermask: JLCPCB Via-in-Pad Process",
+    "quote": "③ Compatible with via diameters from 0.15 to 0.55 mm."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "via.fill-max-drill",
+   "description": "Largest via hole the fab fills and plates over.",
+   "valueMm": 0.5,
+   "basis": "The smaller of this page's 0.5 mm and the capabilities page's 0.55 mm.",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-via-covering",
+    "locator": "5. Copper-Paste-Filled & Capped Vias, Important Notes",
+    "quote": "Plugged and epoxy-filled vias holes should not be larger than 0.5 mm as larger holes may be incompletely filled."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "via.fill-price",
+   "description": "Price of filled and plated-over vias (via-in-pad).",
+   "valueText": "free (and the default) on 6-layer and above; on 1–4 layer boards a priced option whose amount only the online quote shows",
+   "basis": "The capabilities page agrees: 'This process is the default for 6-layer and above multilayer boards.' The 1–4 layer price is not on any saved page.",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-via-covering",
+    "locator": "Comparison table, Epoxy/Copper-filled & Capped, Cons",
+    "quote": "For our 6-layer and above multi-layer boards, resin filling is now available for free, addressing this drawback."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "via.plugged",
+   "description": "Limits for vias plugged with solder mask.",
+   "valueText": "no mask opening on either side; ≥ 0.35 mm from other mask openings; at most 0.5 mm",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Soldermask: Plugged vias",
+    "quote": "② Filled vias should have ≥ 0.35 mm clearance from other soldermask openings (e.g. pads) ③ Filled vias must be no wider than 0.5 mm diameter"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "mask.swell",
+   "description": "Solder mask expansion per side over a pad.",
+   "valueMm": 0,
+   "kicad": "solderMaskExpansion",
+   "basis": "The fab images mask by LDI and accepts openings equal to the pad (1:1), so no expansion is needed and none is added: an expansion only narrows the mask web between pads. Keep mask openings at least 0.09 mm from neighbouring tracks (mask.opening-to-track).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Soldermask: Soldermask Expansion",
+    "quote": "Pad size:soldermask opening can be 1:1(Previous production file will be followed in Reorder)."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "mask.opening-to-track",
+   "description": "Minimum clearance from a solder mask opening to a neighbouring track.",
+   "valueMm": 0.09,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Soldermask: Soldermask Expansion",
+    "quote": "Keep at least 0.09 mm clearance between soldermask openings and neighboring traces."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "mask.web",
+   "description": "Minimum solder mask web between pads, 1 oz, green (and red, yellow, blue, purple) mask.",
+   "valueMm": 0.1,
+   "kicad": "minSolderMaskWeb",
+   "basis": "Green is the default colour. Black or white mask needs 0.13 mm (mask.web-black-white); 2 oz copper 0.20 mm.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Soldermask: Soldermask bridge",
+    "quote": "Min. pad spacing: 0.10 mm (green, red, yellow, blue, purple)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "mask.web-black-white",
+   "description": "Minimum solder mask web for black or white mask, 1 oz.",
+   "valueMm": 0.13,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Soldermask: Soldermask bridge",
+    "quote": "Min. pad spacing: 0.13 mm (black, white)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "mask.web-2oz",
+   "description": "Minimum solder mask web on 2 oz copper, any colour.",
+   "valueMm": 0.2,
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Soldermask: Soldermask bridge",
+    "quote": "Min. pad spacing: 0.20 mm (any color)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "silk.min-line",
+   "description": "Minimum silkscreen line (character stroke) width.",
+   "valueMm": 0.15,
+   "kicad": "minSilkLineWidth",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Legend: Minimum Line Width",
+    "quote": "Characters width less than 0.15mm will be unidentifiable."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "silk.min-height",
+   "description": "Minimum silkscreen text height.",
+   "valueMm": 1.0,
+   "kicad": "minSilkTextHeight",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Legend: Minimum text height",
+    "quote": "Minimum text height 40 mil (1.0mm)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "silk.width-ratio",
+   "description": "Preferred silkscreen character stroke width to height.",
+   "valueText": "1:6 (stroke : height)",
+   "basis": "At the 1.0 mm minimum height a 0.15 mm stroke is close to 1:6; the house style (1.0 mm, 0.15 mm) meets both.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Legend: Character width to height ratio",
+    "quote": "The preferred ratio of width to height is 1:6."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "silk.pad-clearance",
+   "description": "Minimum distance from silkscreen to a pad.",
+   "valueMm": 0.15,
+   "basis": "Not a KiCad project floor here; footprints and kicad.silkscreen keep silk off pads, and critics check the gap.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "Legend: Pad To Silkscreen",
+    "quote": "The Minimum Distance Between Pad and Silkscreen is 0.15mm."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "board.thickness-options",
+   "description": "Finished FR-4 thicknesses offered (up to 2.0 mm for boards under 12 layers).",
+   "valueText": "0.4, 0.6, 0.8, 1.0, 1.2, 1.6, 2.0 mm",
+   "basis": "1.6 mm is the common, normal-priced choice; a non-standard option can delay or surcharge an order (Extra Charges, 8. Orders with Special Process).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Thickness",
+    "quote": "Thickness for FR4 are: 0.4/0.6/0.8/1.0/1.2/1.6/2.0 mm (2.5 mm and above are for 12+ layer PCBs only)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "board.thickness-options.4-layer",
+   "description": "Thicknesses with a published 4-layer impedance stackup.",
+   "valueText": "0.8, 1.0, 1.2, 1.6, 2.0 mm",
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "4-Layer Impedance Control Stackup, Thickness",
+    "quote": "4-Layer Impedance Control Stackup Thickness 0.8mm 1.0mm 1.2mm 1.6mm 2.0mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "board.thickness-options.6-layer",
+   "description": "Thicknesses with a published 6-layer impedance stackup.",
+   "valueText": "1.2, 1.6, 2.0 mm",
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "6-Layer Impedance Control Stackup, Thickness",
+    "quote": "6-Layer Impedance Control Stackup Thickness 1.2mm 1.6mm 2.0mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "board.thickness-tolerance",
+   "description": "Finished thickness tolerance for boards 1.0 mm and thicker.",
+   "valueText": "±10 % (±0.1 mm below 1.0 mm)",
+   "basis": "Below 1.0 mm the page gives ±0.1 mm: 'For the 0.8mm board thickness, the finished board thickness ranges from 0.7mm(T-0.1) to 0.9mm(T+0.1).'",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Thickness Tolerance (Thickness≥1.0mm)",
+    "quote": "e.g. For the 1.6mm board thickness, the finished board thickness ranges from 1.44mm(T-1.6×10%) to 1.76mm(T+1.6×10%)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "stackup.foil-1oz",
+   "description": "Outer copper foil thickness in the fab's stackups (1 oz).",
+   "valueMm": 0.035,
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "4-Layer Impedance Control Stackup, JLC04161H-7628",
+    "quote": "Top Layer Copper 0.035mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "stackup.inner-foil-0.5oz",
+   "description": "Inner copper thickness in the fab's stackups (0.5 oz, the default inner weight).",
+   "valueMm": 0.0152,
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "4-Layer Impedance Control Stackup, JLC04161H-7628",
+    "quote": "Inner Layer L3 Copper Core Copper 0.0152mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "stackup.prepreg-dk",
+   "description": "Dielectric constant of each prepreg the fab stacks.",
+   "valueText": "7628: 4.4; 3313: 4.1; 1080: 3.91; 2116: 4.16",
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "Controlled Impedance PCB Parameters and Stackup, 1. Prepreg dielectric constant",
+    "quote": "7628 | 4.4 | 3313 | 4.1 | 1080 | 3.91 | 2116 | 4.16 |"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "stackup.core-dk",
+   "description": "Dielectric constant of the multilayer core.",
+   "valueText": "4.6",
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "Controlled Impedance PCB Parameters and Stackup, 3. Core dielectric constant",
+    "quote": "Core dielectric constant Core dielectric constant 4.6 |"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "stackup.2-layer-dk",
+   "description": "Dielectric constant used for 2-layer FR-4 boards.",
+   "valueText": "4.5",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: FR-4 Dielectric Constants",
+    "quote": "4.5 (2-Layer PCB)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "stackup.mask",
+   "description": "Solder mask thickness and dielectric constant used for impedance.",
+   "valueText": "1.2 mil over substrate, 0.6 mil over trace, 1.2 mil between traces; Dk 3.8",
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "Controlled Impedance PCB Parameters and Stackup, 2. Solder mask Parameters",
+    "quote": "1.2mil | 0.6mil | 1.2mil | 3.8 |"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "impedance.tolerance",
+   "description": "Controlled impedance tolerance, standard.",
+   "valueText": "±10 %",
+   "basis": "±5 % is available on special request (FAQ on the same page).",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Impedance Tolerance",
+    "quote": "Impedance Tolerance ±10%"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "finish.options",
+   "description": "Surface finishes the fab offers on FR-4.",
+   "valueText": "HASL (leaded or lead-free), ENIG, OSP",
+   "basis": "The page prints ENIG as 'ENlG' (lower-case L); the quote keeps the page's spelling.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Surface Finish",
+    "quote": "HASL (leaded / lead-free), ENlG, OSP (Single-sided FR-4, FPC, and aluminum PCBs are currently not supported for OSP)"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "finish.hasl-limits",
+   "description": "Boards that cannot have HASL.",
+   "valueText": "6+ layers and boards ≤ 0.4 mm thick need ENIG or OSP",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Surface Finish",
+    "quote": "FR-4/HDI boards with 6 or more layers, boards with a thickness ≤ 0.4 mm, high-frequency boards, copper-based PCBs, and FPCs do not support HASL."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "finish.enig-area",
+   "description": "ENIG surcharge on large exposed-copper area.",
+   "valueText": "exposed ENIG area above 30 % of both sides combined costs extra",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/in-what-cases-will-there-be-charged-extra",
+    "locator": "5. ENIG Area over 30%",
+    "quote": "When the ENIG area is over 30% of the total PCB dimension(top and bottom sides combined, 200%), an extra cost will be charged for the excess portion."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "assembly.economic-limits",
+   "description": "What JLCPCB's Economic PCBA (the cheaper service) accepts: layers and thickness.",
+   "valueText": "Economic: 2, 4 or 6 layers, 0.8–1.6 mm, standard stackup, one side placed, 2–50 boards; Standard: anything",
+   "basis": "Read with the rest of the table: Economic PCBA places one side only, 0402 and larger, IC pitch ≥ 0.4 mm, 2–50 pcs, standard stack-up only, no castellations or edge plating.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-assembly-capabilities",
+    "locator": "PCB Assembly Technical Capabilities: PCB Layer, Thickness",
+    "quote": "### PCB Layer 2,4,6-layers 1 - 32 layers ### Thickness 0.8mm - 1.6mm No limit"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "assembly.economic-min-package",
+   "description": "Smallest package each assembly service places.",
+   "valueText": "Economic 0402; Standard 01005",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-assembly-capabilities",
+    "locator": "PCB Assembly Technical Capabilities: Minimum Package",
+    "quote": "### Minimum Package 0402 01005"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "assembly.min-ic-pitch",
+   "description": "Finest IC pin pitch each assembly service places.",
+   "valueText": "Economic 0.4 mm; Standard 0.35 mm",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-assembly-capabilities",
+    "locator": "PCB Assembly Technical Capabilities: Minimum IC Pin Spacing",
+    "quote": "### Minimum IC Pin Spacing 0.4mm 0.35mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "assembly.board-size",
+   "description": "Single-board size limits for assembly.",
+   "valueText": "Economic 10 × 10 to 470 × 500 mm; Standard 70 × 70 to 460 × 500 mm (smaller boards in a panel)",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-assembly-capabilities",
+    "locator": "PCB Assembly Technical Capabilities: Dimension",
+    "quote": "Single PCB Size: 10x10mm - 470x500mm PCB Panel Size: 10x10mm - 250x250mm Single PCB Size: 70x70mm - 460x500mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "assembly.order-volume",
+   "description": "Order quantities each assembly service accepts.",
+   "valueText": "Economic 2–50; Standard 2–80 000",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-assembly-capabilities",
+    "locator": "PCB Assembly Technical Capabilities: Order Volume",
+    "quote": "### Order Volume 2 - 50 pcs 2 - 80000 pcs"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "assembly.smd-spacing",
+   "description": "Recommended minimum spacing between SMD components (0402 row of the fab's table).",
+   "valueText": "0402 to 0402 0.15 mm, to 0603/0805 0.18 mm, to 1206 0.25 mm, to QFN 1 mm, to QFP 0.5 mm, to SOIC 0.4 mm, to SOT 0.2 mm, to BGA 1.0 mm",
+   "basis": "The full table is in the saved page; placement critics use it for component-to-component spacing.",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/minimum-spacing-for-smd-components",
+    "locator": "Table, row chip 0402",
+    "quote": "chip 0402 | | 0.15 [6] | 0.18 [7] | 0.18 [7] | 0.25 [10] | 1 [40] | 0.5 [20] | 0.4 [16] | 0.2 [8] | 1.0 [40] |"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.pcb-from",
+   "description": "Lowest advertised FR-4 board price.",
+   "valueText": "from $2.00 for 5 boards",
+   "basis": "An advertised floor, not a quote: the exact board price depends on size, layers, thickness, finish, colour and quantity and is shown only by the online quote (JavaScript, not saved). The Extra Charges page says a single board within 102 × 102 mm gets a special price.",
+   "source": {
+    "document": "https://jlcpcb.com/",
+    "locator": "FR-4 PCBs card",
+    "quote": "From $2.00 / 5 pcs Build Time: 24 hours"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.pcb-special-size",
+   "description": "Board size that gets the special (lowest) price.",
+   "valueText": "single boards up to 102 × 102 mm",
+   "basis": "Panelising (V-cuts or routed tabs between boards) turns the order back into engineering fee + board fee.",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/in-what-cases-will-there-be-charged-extra",
+    "locator": "7. Board Fee",
+    "quote": "For a single PCB that is within or equal to 102*102mm, there is a special price charged only."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.small-board",
+   "description": "Surcharge for removing burrs and rounding corners on small boards.",
+   "valueText": "$0.02 per board with a side of 1.5–3 cm; $0.05 below 1.5 cm",
+   "basis": "The page also says 'For the board with a size smaller than 1.5cm on one side, the extra fee is $0.05/pcs.' A separate small-board charge applies to single boards of 3 cm or less on a side; its amount is not in the saved text.",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/in-what-cases-will-there-be-charged-extra",
+    "locator": "6. Removing the Bur and Round the Corner",
+    "quote": "For the board with a size of 1.5cm-3cm on one side, the extra fee is $0.02/pcs."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.pcba-setup",
+   "description": "Assembly setup fee.",
+   "valueText": "Economic $8.18; Standard $25.56 single-side, $51.12 double-side",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-price",
+    "locator": "Fee table: Setup fee",
+    "quote": "Setup fee $8.18 $25.56/Single-side $51.12/Double-side"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.pcba-stencil",
+   "description": "Assembly stencil fee.",
+   "valueText": "Economic $1.53; Standard $8.21 single-side, $16.42 double-side",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-price",
+    "locator": "Fee table: Stencil",
+    "quote": "Stencil $1.53 $8.21/Single-side assembly $16.42/Double-side assembly"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.smt-joint",
+   "description": "SMT placement price per solder joint.",
+   "valueText": "$0.0016 per joint (Economic, up to 100 000 joints)",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-price",
+    "locator": "Fee table: SMT Assembly",
+    "quote": "SMT Assembly 1–100,000 joints: $0.0016/joint"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.pre-reflow-joint",
+   "description": "Pre-reflow soldering price per joint.",
+   "valueText": "$0.016 per joint",
+   "basis": "Listed for both services; the page does not say which parts it applies to (read with the online quote).",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-price",
+    "locator": "Fee table: Pre-reflow Soldering",
+    "quote": "Pre-reflow Soldering 1–1,000,000 joints: $0.016/joint"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.manual-joint",
+   "description": "Manual (through-hole) assembly price per joint.",
+   "valueText": "$0.0164 per joint up to 10 000 joints; plus hand-soldering labour $3.58 per order",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-price",
+    "locator": "Fee table: Manual Assembly",
+    "quote": "Manual Assembly 1–10,000 joints: $0.0164/joint"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.hand-soldering",
+   "description": "Hand-soldering labour per order.",
+   "valueText": "$3.58 per order",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-price",
+    "locator": "Fee table: Hand-soldering Labor",
+    "quote": "Hand-soldering Labor $3.58 per order $3.58 per order"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.extended-part-fee",
+   "description": "Fee per extended part (feeder loading).",
+   "valueText": "Economic: $3.07 per extended part, basic parts free; Standard: $1.53 per part, basic or extended",
+   "basis": "Per unique part number (one feeder), not per placement. The PCBA FAQ states the older round figure: 'we charge $3 per extended component'; the price page (updated Oct 22, 2026) is used. 'Preferred extended' parts are exempt on Economic PCBA (cost.preferred-extended).",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-price",
+    "locator": "Fee table: Feeder Loading",
+    "quote": "Feeder Loading $3.07 Extend $1.53 Basic/Extend"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.preferred-extended",
+   "description": "Extended parts that carry no feeder fee on Economic PCBA.",
+   "valueText": "preferred extended parts: no feeder fee on Economic PCBA",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-faqs",
+    "locator": "6–7. Basic, Extended and Preferred Extended Parts",
+    "quote": "The advantage of Preferred Extended Parts is that they are exempt from the Feeders Loading fee for Economic PCB assembly."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.basic-parts",
+   "description": "Why basic parts carry no feeder fee.",
+   "valueText": "basic parts: no feeder fee",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-faqs",
+    "locator": "6. What are Basic components and Extended components?",
+    "quote": "Basic components are those frequently used parts like chip resistors, chip capacitors etc. They have already been loaded on P&P machines and occupy the same feeder, so the operator don't need to keep swapping them in and out, thus there's no labor cost."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.xray",
+   "description": "X-ray inspection price per component (BGA, QFN, LGA and other hidden-joint parts).",
+   "valueText": "$1.64 per component for 1–10, $0.82 for 11–50, falling with quantity",
+   "basis": "Applied automatically when the BOM has hidden-joint packages.",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-price",
+    "locator": "Fee table: X-ray Inspection",
+    "quote": "1–10 pcs: $1.64/pc 11–50 pcs: $0.82/pc"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.pcba-fixture",
+   "description": "Assembly fixtures, Standard PCBA on rigid boards.",
+   "valueText": "$16.42 for 1–29 boards (2 fixtures), rising with quantity; none on Economic PCBA",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-price",
+    "locator": "Fee table: Fixture (Standard Rigid PCB)",
+    "quote": "Fixture Fee: $8.21/fixture 1–29 pcs: 2 fixtures → $16.42"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.parts-placement-confirm",
+   "description": "Optional confirmation of parts placement.",
+   "valueText": "$0.45",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-price",
+    "locator": "Fee table: Confirm Parts Placement",
+    "quote": "Confirm Parts Placement $0.45 $0.45"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.handling-fee",
+   "description": "Handling fee when Economic and Standard PCBA are both possible.",
+   "valueText": "Standard PCBA costs at least $14.93 more than Economic for the same order",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-price",
+    "locator": "Fee Details and Explanations: Handling Fee",
+    "quote": "When both Economic PCBA and Standard PCBA are available for the same order, the total price difference between the two options must be at least $14.93. If the difference is less than $14.93, the shortfall is charged as a handling fee."
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "cost.single-board-surcharge",
+   "description": "Minimum SMT charge per board on bulk orders.",
+   "valueText": "$0.48 per board minimum (Standard PCBA bulk orders)",
+   "source": {
+    "document": "https://jlcpcb.com/help/article/pcb-assembly-price",
+    "locator": "Fee Details and Explanations: Single board assembly surcharge",
+    "quote": "For bulk orders, a minimum SMT assembly charge of $0.48 per board applies."
+   },
+   "provenance": "verified"
+  }
+ ],
+ "kicad": {
+  "minTrackWidth": 0.1,
+  "minClearance": 0.1,
+  "copperToEdge": 0.2,
+  "minViaDrill": 0.3,
+  "minThroughHole": 0.5,
+  "minAnnularRing": 0.05,
+  "minPadAnnularRing": 0.18,
+  "minViaDiameter": 0.4,
+  "minHoleClearance": 0.2,
+  "minHoleToHole": 0.2,
+  "minSlotWidth": 0.5,
+  "solderMaskExpansion": 0,
+  "minSolderMaskWeb": 0.1,
+  "minSilkLineWidth": 0.15,
+  "minSilkTextHeight": 1.0
+ },
+ "stackups": [
+  {
+   "id": "jlc-2l-0.4",
+   "layers": 2,
+   "thicknessMm": 0.4,
+   "copperOz": {
+    "outer": 1
+   },
+   "note": "FR-4 core, Dk 4.5 (stackup.2-layer-dk); the fab publishes no ply construction for 2-layer boards.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Thickness",
+    "quote": "Thickness for FR4 are: 0.4/0.6/0.8/1.0/1.2/1.6/2.0 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "jlc-2l-0.6",
+   "layers": 2,
+   "thicknessMm": 0.6,
+   "copperOz": {
+    "outer": 1
+   },
+   "note": "FR-4 core, Dk 4.5 (stackup.2-layer-dk); the fab publishes no ply construction for 2-layer boards.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Thickness",
+    "quote": "Thickness for FR4 are: 0.4/0.6/0.8/1.0/1.2/1.6/2.0 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "jlc-2l-0.8",
+   "layers": 2,
+   "thicknessMm": 0.8,
+   "copperOz": {
+    "outer": 1
+   },
+   "note": "FR-4 core, Dk 4.5 (stackup.2-layer-dk); the fab publishes no ply construction for 2-layer boards.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Thickness",
+    "quote": "Thickness for FR4 are: 0.4/0.6/0.8/1.0/1.2/1.6/2.0 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "jlc-2l-1.0",
+   "layers": 2,
+   "thicknessMm": 1.0,
+   "copperOz": {
+    "outer": 1
+   },
+   "note": "FR-4 core, Dk 4.5 (stackup.2-layer-dk); the fab publishes no ply construction for 2-layer boards.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Thickness",
+    "quote": "Thickness for FR4 are: 0.4/0.6/0.8/1.0/1.2/1.6/2.0 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "jlc-2l-1.2",
+   "layers": 2,
+   "thicknessMm": 1.2,
+   "copperOz": {
+    "outer": 1
+   },
+   "note": "FR-4 core, Dk 4.5 (stackup.2-layer-dk); the fab publishes no ply construction for 2-layer boards.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Thickness",
+    "quote": "Thickness for FR4 are: 0.4/0.6/0.8/1.0/1.2/1.6/2.0 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "jlc-2l-1.6",
+   "layers": 2,
+   "thicknessMm": 1.6,
+   "copperOz": {
+    "outer": 1
+   },
+   "note": "FR-4 core, Dk 4.5 (stackup.2-layer-dk); the fab publishes no ply construction for 2-layer boards.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Thickness",
+    "quote": "Thickness for FR4 are: 0.4/0.6/0.8/1.0/1.2/1.6/2.0 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "jlc-2l-2.0",
+   "layers": 2,
+   "thicknessMm": 2.0,
+   "copperOz": {
+    "outer": 1
+   },
+   "note": "FR-4 core, Dk 4.5 (stackup.2-layer-dk); the fab publishes no ply construction for 2-layer boards.",
+   "source": {
+    "document": "https://jlcpcb.com/capabilities/pcb-capabilities",
+    "locator": "PCB Specifications: Thickness",
+    "quote": "Thickness for FR4 are: 0.4/0.6/0.8/1.0/1.2/1.6/2.0 mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "jlc-4l-0.8",
+   "layers": 4,
+   "thicknessMm": 0.8,
+   "copperOz": {
+    "outer": 1,
+    "inner": 0.5
+   },
+   "note": "Offered, but the ply construction for this thickness is shown by the impedance page only after a selection in the browser (JavaScript); it is not in the saved page. Take it from https://jlcpcb.com/impedance before relying on dielectric heights.",
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "4-Layer Impedance Control Stackup, Thickness",
+    "quote": "4-Layer Impedance Control Stackup Thickness 0.8mm 1.0mm 1.2mm 1.6mm 2.0mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "jlc-4l-1.0",
+   "layers": 4,
+   "thicknessMm": 1.0,
+   "copperOz": {
+    "outer": 1,
+    "inner": 0.5
+   },
+   "note": "Offered, but the ply construction for this thickness is shown by the impedance page only after a selection in the browser (JavaScript); it is not in the saved page. Take it from https://jlcpcb.com/impedance before relying on dielectric heights.",
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "4-Layer Impedance Control Stackup, Thickness",
+    "quote": "4-Layer Impedance Control Stackup Thickness 0.8mm 1.0mm 1.2mm 1.6mm 2.0mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "jlc-4l-1.2",
+   "layers": 4,
+   "thicknessMm": 1.2,
+   "copperOz": {
+    "outer": 1,
+    "inner": 0.5
+   },
+   "note": "Offered, but the ply construction for this thickness is shown by the impedance page only after a selection in the browser (JavaScript); it is not in the saved page. Take it from https://jlcpcb.com/impedance before relying on dielectric heights.",
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "4-Layer Impedance Control Stackup, Thickness",
+    "quote": "4-Layer Impedance Control Stackup Thickness 0.8mm 1.0mm 1.2mm 1.6mm 2.0mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "JLC04161H-7628",
+   "layers": 4,
+   "thicknessMm": 1.6,
+   "copperOz": {
+    "outer": 1,
+    "inner": 0.5
+   },
+   "note": "The fab's default 4-layer 1.6 mm stackup (identical to its 'No requirement' stackup). L1–L2 and L3–L4 are 0.2104 mm of 7628 prepreg (Dk 4.4); the core is 1.065 mm (Dk 4.6). Plies sum to 1.586 mm before mask and plating.",
+   "layerStack": [
+    {
+     "kind": "copper",
+     "material": "1 oz",
+     "thicknessMm": 0.035
+    },
+    {
+     "kind": "prepreg",
+     "material": "7628",
+     "thicknessMm": 0.2104
+    },
+    {
+     "kind": "copper",
+     "material": "0.5 oz",
+     "thicknessMm": 0.0152
+    },
+    {
+     "kind": "core",
+     "material": "FR-4",
+     "thicknessMm": 1.065
+    },
+    {
+     "kind": "copper",
+     "material": "0.5 oz",
+     "thicknessMm": 0.0152
+    },
+    {
+     "kind": "prepreg",
+     "material": "7628",
+     "thicknessMm": 0.2104
+    },
+    {
+     "kind": "copper",
+     "material": "1 oz",
+     "thicknessMm": 0.035
+    }
+   ],
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "4-Layer Impedance Control Stackup, 2) JLC04161H-7628",
+    "quote": "2) JLC04161H-7628 Stackup Layer Material Type Thickness Top Layer Copper 0.035mm Prepreg 7628*1 0.21040mm Inner Layer L2 Core Inner Layer L3 Copper Core Copper 0.0152mm 1.065mm 0.0152mm 1.1mm H/HOZ with copper Prepreg 7628*1 0.21040mm Bottom Layer Copper 0.035mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "jlc-4l-2.0",
+   "layers": 4,
+   "thicknessMm": 2.0,
+   "copperOz": {
+    "outer": 1,
+    "inner": 0.5
+   },
+   "note": "Offered, but the ply construction for this thickness is shown by the impedance page only after a selection in the browser (JavaScript); it is not in the saved page. Take it from https://jlcpcb.com/impedance before relying on dielectric heights.",
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "4-Layer Impedance Control Stackup, Thickness",
+    "quote": "4-Layer Impedance Control Stackup Thickness 0.8mm 1.0mm 1.2mm 1.6mm 2.0mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "jlc-6l-1.2",
+   "layers": 6,
+   "thicknessMm": 1.2,
+   "copperOz": {
+    "outer": 1,
+    "inner": 0.5
+   },
+   "note": "Offered, but the ply construction for this thickness is shown by the impedance page only after a selection in the browser (JavaScript); it is not in the saved page.",
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "6-Layer Impedance Control Stackup, Thickness",
+    "quote": "6-Layer Impedance Control Stackup Thickness 1.2mm 1.6mm 2.0mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "JLC06161H-3313",
+   "layers": 6,
+   "thicknessMm": 1.6,
+   "copperOz": {
+    "outer": 1,
+    "inner": 0.5
+   },
+   "note": "A named 6-layer 1.6 mm stackup: 0.0994 mm 3313 prepreg (Dk 4.1) under each outer layer, two 0.55 mm cores (Dk 4.6), 0.1088 mm 2116 prepreg (Dk 4.16) in the middle. The 'No requirement' stackup differs only in the middle prepreg (0.1164 mm). Plies sum to 1.538 mm before mask and plating. Filled and plated-over vias are the default at 6 layers; HASL is not offered.",
+   "layerStack": [
+    {
+     "kind": "copper",
+     "material": "1 oz",
+     "thicknessMm": 0.035
+    },
+    {
+     "kind": "prepreg",
+     "material": "3313",
+     "thicknessMm": 0.0994
+    },
+    {
+     "kind": "copper",
+     "material": "0.5 oz",
+     "thicknessMm": 0.0152
+    },
+    {
+     "kind": "core",
+     "material": "FR-4",
+     "thicknessMm": 0.55
+    },
+    {
+     "kind": "copper",
+     "material": "0.5 oz",
+     "thicknessMm": 0.0152
+    },
+    {
+     "kind": "prepreg",
+     "material": "2116",
+     "thicknessMm": 0.1088
+    },
+    {
+     "kind": "copper",
+     "material": "0.5 oz",
+     "thicknessMm": 0.0152
+    },
+    {
+     "kind": "core",
+     "material": "FR-4",
+     "thicknessMm": 0.55
+    },
+    {
+     "kind": "copper",
+     "material": "0.5 oz",
+     "thicknessMm": 0.0152
+    },
+    {
+     "kind": "prepreg",
+     "material": "3313",
+     "thicknessMm": 0.0994
+    },
+    {
+     "kind": "copper",
+     "material": "1 oz",
+     "thicknessMm": 0.035
+    }
+   ],
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "6-Layer Impedance Control Stackup, 2) JLC06161H-3313",
+    "quote": "2) JLC06161H-3313 Stackup Layer Material Type Thickness Top Layer Copper 0.035mm Prepreg 3313*1 0.09940mm Inner Layer L2 Core Inner Layer L3 Copper Core Copper 0.0152mm 0.55mm 0.0152mm 0.55mm H/Hwithout copper Prepreg 2116*1 0.1088mm Inner Layer L4 Core Inner Layer L5 Copper Core Copper 0.0152mm 0.55mm 0.0152mm 0.55mm H/Hwithout copper Prepreg 3313*1 0.09940mm Bottom Layer Copper 0.035mm"
+   },
+   "provenance": "verified"
+  },
+  {
+   "id": "jlc-6l-2.0",
+   "layers": 6,
+   "thicknessMm": 2.0,
+   "copperOz": {
+    "outer": 1,
+    "inner": 0.5
+   },
+   "note": "Offered, but the ply construction for this thickness is shown by the impedance page only after a selection in the browser (JavaScript); it is not in the saved page.",
+   "source": {
+    "document": "https://jlcpcb.com/impedance",
+    "locator": "6-Layer Impedance Control Stackup, Thickness",
+    "quote": "6-Layer Impedance Control Stackup Thickness 1.2mm 1.6mm 2.0mm"
+   },
+   "provenance": "verified"
+  }
+ ],
+ "openQuestions": [
+  "Plated-hole aspect ratio: no saved JLCPCB page states one (only that 0.1 mm drills need a board ≤ 1 mm thick), so the profile has no hole.aspect-ratio rule and no thickness-dependent drill check.",
+  "Board price for a given size, layer count, thickness and quantity: shown only by the online quote (cart.jlcpcb.com/quote, JavaScript). The saved pages give the advertised floor ($2.00 for 5 boards) and surcharges only.",
+  "Ply construction of the 4-layer 0.8/1.0/1.2/2.0 mm and 6-layer 1.2/2.0 mm stackups: the impedance page renders them only after a selection in the browser.",
+  "Price of filled and plated-over vias on 1–4 layer boards (free on 6+ layers).",
+  "Hole to board edge: the capabilities page gives only castellated holes (≥ 1 mm) and copper to edge (0.2 mm); no general drilled-hole-to-edge minimum.",
+  "LCSC / JLCPCB part prices and stock are in the pages' embedded data, not their visible text, so a stored page cannot back an LCSC offer quote with today's parts tooling (see design.fab-cost)."
+ ]
+}

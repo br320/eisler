@@ -16,8 +16,11 @@ without asking questions, plus the record of what was released and what the firs
   rules and finish, fab notes, fiducials, paste, vias in pads, probe access, assembly marks, the outputs inspected.
 - The first-article list in the package: every library item left `unsettled` (from the status report) with what
   to inspect on the built board, and every requirement row whose closing stage is `first-article`.
-- The owner's step before ordering, recommended in the package: upload the gerbers to AdvancedPCB's FreeDFM
-  (`https://www.advancedpcb.com/en-us/tools/free-dfm-filecheck/`) and compare its report with the fab notes.
+- The owner's steps before ordering, recommended in the package: upload the gerber zip to JLCPCB's free DFM tool
+  JLCDFM (`https://jlcdfm.com/`; it checks traces, solder mask, drilling, silkscreen and assembly) and compare its
+  report with the fab notes; then upload the gerbers, BOM and position file to JLCPCB's online quote, confirm the
+  board options the fab notes state (layers, thickness, copper, finish, via size option, via fill) and the part
+  matches, and compare the quoted board and assembly price with the budget (`design.fab-cost`).
 
 Checks that must pass: `kicad.drc`, `release.complete`, `verification.status` (all items, report written),
 `parts.usage-recorded`, `harness.review-package`, `harness.feedback-resolved`, `harness.progress-note`.
@@ -42,6 +45,7 @@ Checks that must pass: `kicad.drc`, `release.complete`, `verification.status` (a
 ## Read first
 
 `kb_read` → `review.release` (the checklist the critics answer), `design.silkscreen-assembly`,
-`design.connectors-mounting`, `design.routability` (rule 5, vias); `kb_fab_rules`.
+`design.connectors-mounting`, `design.routability` (rule 5, vias), `design.fab-cost` (rule 8, assembly files);
+`kb_fab_rules`.
 
 {{reviewPackage}}

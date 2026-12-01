@@ -82,8 +82,9 @@ distributor pages by URL and store them as evidence. Two limits you should know 
   shows up as a failing `parts.bom` check, not as an invented price, and the run may escalate at
   `concept-integration` for that reason. A supplier API (Nexar, DigiKey, Mouser) is a small addition to the
   parts package behind the existing `SupplierProvider` interface; none is configured today.
-- The fab profile is AdvancedPCB "standard", the most conservative value across their facilities, and has no
-  confirmed stackup (`docs/PLAN.md` D8 and §11).
+- The fab profile is JLCPCB's normal-priced standard capabilities (`jlcpcb-standard`, `docs/PLAN.md` D8 and §11);
+  cost is estimated as JLCPCB would charge (`design.fab-cost`). Its 4-layer 1.6 mm stackup JLC04161H-7628 is in
+  the profile.
 
 ## Running it
 

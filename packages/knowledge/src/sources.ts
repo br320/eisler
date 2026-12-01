@@ -154,6 +154,8 @@ export interface ImportReport {
 	adopted: string[];
 	/** Sources still without a copy. */
 	missing: string[];
+	/** Sources whose raw file is absent (git-ignored, not in this checkout); their extracted text and hash were kept. */
+	rawMissing: string[];
 	worklists: string[];
 }
 
@@ -165,7 +167,7 @@ export interface ImportReport {
 export function importSources(options: { root?: string; quoted?: readonly string[] } = {}): ImportReport {
 	const root = options.root ?? SOURCES_ROOT;
 	const entries = readSourceRegistry(root);
-	const report: ImportReport = { imported: [], adopted: [], missing: [], worklists: [] };
+	const report: ImportReport = { imported: [], adopted: [], missing: [], rawMissing: [], worklists: [] };
 	const known = new Set(entries.map((entry) => entry.file).filter((file) => file !== undefined));
 	for (const relative of rawFilesIn(root)) {
 		if (!known.has(relative)) report.adopted.push(adoptFile(entries, relative, root).id);
@@ -176,7 +178,14 @@ export function importSources(options: { root?: string; quoted?: readonly string
 			continue;
 		}
 		const absolute = path.join(root, entry.file);
-		if (!existsSync(absolute)) throw new Error(`sources/${REGISTRY_FILE}: source "${entry.id}" names ${entry.file}, which does not exist`);
+		if (!existsSync(absolute)) {
+			// Raw HTML is git-ignored: a fresh checkout has only the extracted text, which is what citations are checked against.
+			if (entry.text !== undefined && existsSync(path.join(root, entry.text))) {
+				report.rawMissing.push(entry.id);
+				continue;
+			}
+			throw new Error(`sources/${REGISTRY_FILE}: source "${entry.id}" names ${entry.file}, which does not exist, and has no extracted text`);
+		}
 		const textRelative = `${path.dirname(entry.file)}/text/${path.basename(entry.file, path.extname(entry.file))}.txt`;
 		mkdirSync(path.dirname(path.join(root, textRelative)), { recursive: true });
 		writeFileSync(path.join(root, textRelative), extractText(absolute));

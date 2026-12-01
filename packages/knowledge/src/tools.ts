@@ -36,7 +36,7 @@ const kbSearch = defineEislerTool<{ query: string; limit?: number }>({
 
 const kbRead = defineEislerTool<{ id: string; offset?: number }>({
 	name: "kb_read",
-	description: "Read one section of the design-rules reference by id (e.g. design.decoupling, fab.advancedpcb-standard, style.symbol, iec.conventions). Long sections come in parts; pass the offset the result names to continue.",
+	description: "Read one section of the design-rules reference by id (e.g. design.decoupling, fab.jlcpcb-standard, style.symbol, iec.conventions). Long sections come in parts; pass the offset the result names to continue.",
 	parameters: { type: "object", properties: { id: { type: "string" }, offset: { type: "integer", minimum: 0, description: "Character offset to continue from (default 0)." } }, required: ["id"], additionalProperties: false },
 	effect: "read",
 	async execute(args) {

@@ -34,7 +34,7 @@ export interface EislerConfig {
 	maxParallelAgents?: number;
 	/** Lowest library status a design may use. Default `datasheet-verified`. */
 	library?: { minimumStatus?: ReleaseStatus };
-	/** Knowledge fab profile id. Default `advancedpcb-standard`. */
+	/** Knowledge fab profile id. Default `jlcpcb-standard` (owner, 2026-11-30); `advancedpcb-standard` is the alternative. */
 	fab?: string;
 	kicad?: { cli?: string; python?: string; timeoutMs?: number; sandboxRoot?: string | null };
 	/** Lets `source_fetch` reach loopback addresses (demo and tests only). */

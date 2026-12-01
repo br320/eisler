@@ -7,6 +7,7 @@ import { libraryPaths, workspacePaths } from "@eisler/contracts";
 import { serialize } from "@eisler/kicad-core";
 import type { List } from "@eisler/kicad-core";
 import { checkData } from "@eisler/kicad-runner";
+import { fabProfile } from "@eisler/knowledge";
 import { createBoardEditor, createChecks, createToolPackage, describeBoard, escapeReport, netConnectivity, openBoard, withDrcFeedback } from "../src/index.js";
 import { Board } from "../src/board.js";
 import { boardProject, corpus, DEMO_BOARD, demoProject, deps, emptyProject, escapeProject, kicad, scratch, TMP } from "./fixture.js";
@@ -231,14 +232,17 @@ describe.skipIf(!corpus)("kicad-pcb against KiCad 10", () => {
 		const project = await boardProject("rules");
 		const editor = createBoardEditor(project, deps());
 		const wide = { name: "Wide", trackWidthMm: 0.4, clearanceMm: 0.5, viaDiameterMm: 0.8, viaDrillMm: 0.4 };
-		await expect(editor.setRules({ netClasses: [{ ...wide, trackWidthMm: 0.1 }] })).rejects.toThrow(/below the fab minimum 0\.1397 mm \(fab rule trace\.outer-1oz\.min-width\)/);
-		await expect(editor.setRules({ netClasses: [{ ...wide, viaDrillMm: 0.155 }] })).rejects.toThrow(/hole\.aspect-ratio/);
+		await expect(editor.setRules({ netClasses: [{ ...wide, trackWidthMm: 0.08 }] })).rejects.toThrow(/below the fab minimum 0\.1 mm \(fab rule trace\.outer-1oz\.min-width\)/);
+		await expect(editor.setRules({ netClasses: [{ ...wide, viaDrillMm: 0.25 }] })).rejects.toThrow(/below the fab minimum 0\.3 mm \(fab rule via\.min-drill\)/);
+		// JLCPCB states no aspect ratio; the AdvancedPCB profile does (10:1), so a 1.6 mm board refuses a 0.155 mm drill.
+		const advanced = createBoardEditor(project, { ...deps(), fab: () => fabProfile("advancedpcb-standard") });
+		await expect(advanced.setRules({ netClasses: [{ ...wide, viaDrillMm: 0.155 }] })).rejects.toThrow(/hole\.aspect-ratio/);
 		await expect(editor.setRules({ netClasses: [wide], extraRules: '(rule "loose" (constraint clearance (min 0.1mm)))' })).rejects.toThrow(/rule "loose" sets clearance without a \(condition/);
 		await expect(editor.setRules({ netClasses: [wide], extraRules: '(rule "broken" (constraint clearance (min 0.1mm))' })).rejects.toThrow(/not valid KiCad rule syntax/);
 		// A condition does not make a rule harmless: it replaces the fab minimum for what it matches.
 		const forWide = (rest: string): string => `(rule "r" (condition "A.NetClass == 'Wide'") ${rest})`;
-		await expect(editor.setRules({ netClasses: [wide], extraRules: forWide("(constraint edge_clearance (min 0.01mm))") })).rejects.toThrow(/edge_clearance \(min 0\.01mm\) is below the fab minimum 0\.381 mm \(fab rule edge\.copper-inner\)/);
-		await expect(editor.setRules({ netClasses: [wide], extraRules: forWide("(constraint hole_size (min 0.2mm))") })).rejects.toThrow(/below the fab minimum 0\.4572 mm/);
+		await expect(editor.setRules({ netClasses: [wide], extraRules: forWide("(constraint edge_clearance (min 0.01mm))") })).rejects.toThrow(/edge_clearance \(min 0\.01mm\) is below the fab minimum 0\.2 mm \(fab rule edge\.copper-routed\)/);
+		await expect(editor.setRules({ netClasses: [wide], extraRules: forWide("(constraint hole_size (min 0.2mm))") })).rejects.toThrow(/below the fab minimum 0\.5 mm/);
 		await expect(editor.setRules({ netClasses: [wide], extraRules: forWide("(constraint clearance (min 8mil)) (severity ignore)") })).rejects.toThrow(/\(severity ignore\)/);
 		// A rule file KiCad cannot parse (unknown constraint) passes our syntax check but not the probe.
 		await expect(editor.setRules({ netClasses: [wide], extraRules: '(rule "odd" (condition "A.NetClass == \'Wide\'") (constraint no_such_constraint (min 1mm)))' })).rejects.toThrow(/KiCad did not apply custom rule/);
@@ -249,7 +253,7 @@ describe.skipIf(!corpus)("kicad-pcb against KiCad 10", () => {
 		const written = JSON.parse(readFileSync(project.kicadProject, "utf8")) as { net_settings: { classes: Record<string, unknown>[] }; board: { design_settings: { rules: Record<string, number> } } };
 		expect(written.net_settings.classes.map((entry) => entry.name)).toEqual(["Default", "Wide"]);
 		for (const entry of written.net_settings.classes) expect(Object.keys(entry)).toHaveLength(17);
-		expect(written.board.design_settings.rules.min_track_width).toBe(0.1397);
+		expect(written.board.design_settings.rules.min_track_width).toBe(0.1);
 
 		// 0.3 mm between a Wide track and another net: allowed by the fab, not by the 0.5 mm class.
 		await editor.route({ net: "Net-(D8-A)", layer: "F.Cu", widthMm: 0.4, points: [{ x: 100, y: 60 }, { x: 120, y: 60 }] });
@@ -265,13 +269,15 @@ describe.skipIf(!corpus)("kicad-pcb against KiCad 10", () => {
 		expect((await run("pcb.outline")).status).toBe("pass");
 		const stackup = await run("pcb.stackup");
 		expect(stackup.status).toBe("pass");
-		expect(stackup.issues.map((issue) => issue.code)).toEqual(["fab-stackups-unknown"]);
+		// The 2-layer 1.6 mm board matches one of the fab's stackups.
+		expect(stackup.issues.map((issue) => issue.code)).toEqual([]);
 
 		const projectText = readFileSync(project.kicadProject, "utf8");
-		writeFileSync(project.kicadProject, projectText.replace('"min_clearance": 0.1524', '"min_clearance": 0.1'));
+		expect(projectText).toContain('"min_clearance": 0.1,');
+		writeFileSync(project.kicadProject, projectText.replace('"min_clearance": 0.1,', '"min_clearance": 0.05,'));
 		const lowered = await run("pcb.fab-rules");
 		expect(lowered.status).toBe("fail");
-		expect(lowered.issues.map((issue) => issue.message).join("\n")).toMatch(/min_clearance is 0\.1 mm, below the fab minimum 0\.1524 mm \(fab rule trace\.outer-1oz\.min-space\)/);
+		expect(lowered.issues.map((issue) => issue.message).join("\n")).toMatch(/min_clearance is 0\.05 mm, below the fab minimum 0\.1 mm \(fab rule trace\.outer-1oz\.min-space\)/);
 		writeFileSync(project.kicadProject, projectText);
 
 		const rulesFile = project.kicadBoard.replace(".kicad_pcb", ".kicad_dru");

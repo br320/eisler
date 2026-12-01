@@ -18,6 +18,6 @@ compare; look at every rendered picture the report shows.
   per stage (rounds, check failures, findings, cost).
 - **RP-7 Honesty.** Deviations, arbitration rulings, assumptions and anything unverified are shown as such.
 - **RP-8 Manufacturing.** The release package, the fab rules it was designed to, the DFM review and the owner's
-  FreeDFM step before ordering.
+  JLCDFM and quote step before ordering.
 - **RP-9 Pictures.** Renders of the schematic and the board are readable at the size shown; charts carry axes with
   units.

@@ -44,7 +44,7 @@ const intake: StageScript = {
 		[
 			write(
 				"spec/spec.md",
-				`# Status LED board — derived specification\n\n- Supply: 5 V and ground on a two-pin 2.54 mm header (A-01).\n- Function: one red indicator LED at 5 mA to 15 mA, nominally 9 mA (A-03).\n- Mechanical: 20 mm x 15 mm, two copper layers, 1.6 mm, two unplated M2 mounting holes.\n- Environment: bench use, ambient up to 40 °C (A-02).\n- Quantity: ${quantityBuilt} boards, fabricated at AdvancedPCB (standard service).\n- Cost: as low as is reasonable; no stated limit.\n`,
+				`# Status LED board — derived specification\n\n- Supply: 5 V and ground on a two-pin 2.54 mm header (A-01).\n- Function: one red indicator LED at 5 mA to 15 mA, nominally 9 mA (A-03).\n- Mechanical: 20 mm x 15 mm, two copper layers, 1.6 mm, two unplated M2 mounting holes.\n- Environment: bench use, ambient up to 40 °C (A-02).\n- Quantity: ${quantityBuilt} boards, fabricated and assembled at JLCPCB (standard FR-4, Economic PCBA).\n- Cost: as low as is reasonable; no stated limit.\n`,
 			),
 			write("spec/assumptions.json", json(ASSUMPTIONS)),
 			write(
@@ -253,7 +253,21 @@ function concept(fixtures: FixtureServer): StageScript {
 
 // ── concept integration ──────────────────────────────────────────────
 
-const OTHER_UNIT_COST = 2;
+/**
+ * Board and assembly at JLCPCB for the build, in USD, from the fab profile's cost rules (`kb_fab_rules`). The board
+ * price is the advertised floor (the real price needs the online quote); assembly is Economic PCBA, one side.
+ */
+const JLCPCB_COSTS = [
+	{ item: "boards: from $2.00 / 5 pcs, x2 (cost.pcb-from; an advertised floor, not a quote)", usd: 4.0 },
+	{ item: "Economic PCBA setup (cost.pcba-setup)", usd: 8.18 },
+	{ item: "stencil (cost.pcba-stencil)", usd: 1.53 },
+	{ item: `SMT: 4 joints x ${quantityBuilt} boards x $0.0016 (cost.smt-joint)`, usd: 4 * quantityBuilt * 0.0016 },
+	{ item: `header: 2 joints x ${quantityBuilt} boards x $0.0164 (cost.manual-joint)`, usd: 2 * quantityBuilt * 0.0164 },
+	{ item: "hand-soldering labour (cost.hand-soldering)", usd: 3.58 },
+	{ item: "extended-part fees: none, R1 and D1 are taken as basic parts (cost.extended-part-fee)", usd: 0 },
+] as const;
+const OTHER_UNIT_COST = Number((JLCPCB_COSTS.reduce((sum, cost) => sum + cost.usd, 0) / quantityBuilt).toFixed(2));
+const OTHER_COST_NOTE = `otherUnit is board fabrication plus assembly at JLCPCB for ${quantityBuilt} boards, divided by ${quantityBuilt}: ${JLCPCB_COSTS.map((cost) => `${cost.item} $${cost.usd.toFixed(2)}`).join("; ")}. Prices from the jlcpcb-standard fab profile; the DEMO parts have no LCSC numbers.`;
 
 function conceptIntegration(): StageScript {
 	const estimatedUnit = Number((unitCost() + OTHER_UNIT_COST).toFixed(4));
@@ -281,7 +295,7 @@ function conceptIntegration(): StageScript {
 						cost: { estimatedUnit, otherUnit: OTHER_UNIT_COST, currency: "USD", quantity: quantityBuilt },
 						area: { availableMm2: BOARD.width * BOARD.height, requiredMm2: 95, basis: "Sum of the courtyards (header 15, resistor 4, LED 4, two holes 2 x 15) times 1.4 for routing." },
 						thermal: { ambientC: 40, analyses: ["led-thermal"] },
-						notes: "otherUnit is an allowance for the bare board and hand assembly; it is not a quote.",
+						notes: OTHER_COST_NOTE,
 					}),
 				),
 				write(
@@ -297,7 +311,7 @@ function conceptIntegration(): StageScript {
 							{ id: "G-3", kind: "assumption", title: "Bench use, 40 °C ambient (A-02)", proposal: "Use 40 °C as the ambient for the thermal estimate." },
 							{ id: "G-4", kind: "question", title: "Header orientation (Q-1)", proposal: "Use a vertical header, as the default of question Q-1 says." },
 							{ id: "G-5", kind: "bom", title: "Bill of materials", proposal: "Three parts per board: header, resistor, LED. Mounting holes are board features and not on the BOM.", evidence: [{ path: "concept/bom.json" }] },
-							{ id: "G-6", kind: "budget", title: "Cost, area and thermal budget", proposal: `About ${estimatedUnit} USD per board at ${quantityBuilt} boards (${unitCost()} USD of parts plus an allowance of ${OTHER_UNIT_COST} USD); 95 of 300 mm² used.`, evidence: [{ path: "concept/budgets.json" }] },
+							{ id: "G-6", kind: "budget", title: "Cost, area and thermal budget", proposal: `About ${estimatedUnit} USD per board at ${quantityBuilt} boards (${unitCost()} USD of parts plus ${OTHER_UNIT_COST} USD of JLCPCB board and assembly); 95 of 300 mm² used.`, evidence: [{ path: "concept/budgets.json" }] },
 							{ id: "G-7", kind: "risk", feature, title: `Stock of ${NAMES.headerIpn} is not stated`, proposal: `Accept the header ${PRODUCTS.header.mpn} although the distributor page shows no stock figure; confirm the lead time before ordering.`, rationale: "parts.bom reports the line as stock-unknown; the owner decides.", evidence: [{ path: "concept/bom.json", anchor: { kind: "text", quote: NAMES.headerIpn } }] },
 						],
 						bom: { path: "concept/bom.json" },
@@ -412,7 +426,7 @@ function pcbSetup(): StageScript {
 			...reviewTurns(
 				"pcb-setup",
 				{ key: "two-layer-ground-pour", title: "Two layers with a ground pour on both", decision: "Use a two-layer 1.6 mm board; ground is a pour on F.Cu and B.Cu.", rationale: "Three nets and 9 mA need nothing more; the pour connects the through-hole header pin and the LED cathode without a track." },
-				"Fab rules: the AdvancedPCB standard profile is applied by pcb_set_rules (project minimums and rule file). Plan: pcb/plan.md.",
+				"Fab rules: the JLCPCB standard profile is applied by pcb_set_rules (project minimums and rule file). Plan: pcb/plan.md.",
 			),
 		],
 	};

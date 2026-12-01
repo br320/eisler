@@ -1,0 +1,848 @@
+Hot-SellingCouponsAPI
+Language
+Help
+Contact Us
+Upload a BOM
+Sign In
+USD
+Cart
+Catalog
+Cable Assemblies
+Barrel Connector Cables Assemblies
+Barrel Audio Cables
+Barrel Power Cables
+View All
+Between Series Adapter Cables
+Circular Cable Assemblies
+Coaxial Cables (RF)
+D-Shaped, Centronics Cables
+D-Sub Cables
+Fiber Optic Cables
+Firewire Cables (IEEE 1394)
+Firewire Cables (IEEE 1394) Assemblies
+Flat Flex Jumpers, Cables (FFC, FPC)
+Flat Flex Ribbon Jumpers, Cables
+Jumper Wires, Pre-Crimped Leads
+Modular/Ethernet Cables (RJ45, RJ11)
+Pluggable Cables
+Power, Line Cables and Extension Cords
+Rectangular Cable Assemblies
+Smart Cables
+Solid State Lighting Cables
+Specialized Cable Assemblies
+USB Cables
+Video Cables (DVI, HDMI)
+View All
+Cables, Wires
+Fiber Optic Cables
+Flat Flex Cables (FFC, FPC)
+Flat Ribbon Cables
+Multiple Conductor Cables
+Single Conductor Cables (Hook-Up Wire)
+View All
+Circuit Protection
+Circuit breaker accessories
+Circuit Breakers
+Circuit Protection Accessories
+Electrical, Specialty Fuses
+Fuseholders
+Fuses
+Gas Discharge Tube Arresters (GDT)
+Inrush Current Limiters (ICL)
+PTC Resettable Fuses
+Surge Suppression ICs
+Thermal Cutoffs (Thermal Fuses)
+Transient Voltage Suppressors (TVS)
+Mixed Technology
+Surge Protection Devices (SPDs)
+Thyristors
+TVS Diodes
+View All
+Varistors, MOVs
+View All
+Connectors, Interconnects
+AC Power Connectors
+Plugs and Receptacles
+Power Entry Connector Accessories
+Power Entry Modules (PEM)
+View All
+Backplane Connectors
+ARINC
+ARINC Inserts
+Backplane Connector Accessories
+Backplane Connector Contacts
+Backplane Connector Housings
+DIN 41612
+Hard Metric, Standard
+Specialized
+Specialized Connectors
+View All
+Banana and Tip Connectors
+Jacks, Plugs
+View All
+Barrel Connectors
+Audio Connectors
+Barrel Connector Adapters
+Power Connectors
+View All
+Between Series Adapters
+Blade Type Power Connectors
+Blade Type Power Connector Accessories
+Blade Type Power Connector Assemblies
+Blade Type Power Connector Contacts
+Blade Type Power Connector Housings
+View All
+Card Edge Connectors
+Card Edge Connector Accessories
+Card Edge Connector Adapters
+Card Edge Connector Contacts
+Card Edge Connector Housings
+Edgeboard Connectors
+View All
+Circular Connectors
+Backshells and Cable Clamps
+Circular Connector Accessories
+Circular Connector Adapters
+Circular Connector Assemblies
+Circular Connector Contacts
+Circular Connector Housings
+View All
+Coaxial Connectors (RF)
+Coaxial Connector (RF) Accessories
+Coaxial Connector (RF) Adapters
+Coaxial Connector (RF) Assemblies
+Coaxial Connector (RF) Contacts
+Coaxial Connector (RF) Terminators
+View All
+Contacts
+Contacts, Spring Loaded (Pogo Pins), and Pressure
+Leadframe
+Multi Purpose
+View All
+D-Sub, D-Shaped Connectors
+Centronics Connectors
+D-Sub Connector Assemblies
+D-Sub, D-Shaped Connector Accessories
+D-Sub, D-Shaped Connector Adapters
+D-Sub, D-Shaped Connector Backshells, Hoods
+D-Sub, D-Shaped Connector Contacts
+D-Sub, D-Shaped Connector Housings
+D-Sub, D-Shaped Connector Jackscrews
+D-Sub, D-Shaped Connector Terminators
+View All
+FFC, FPC (Flat Flexible) Connectors
+FFC, FPC (Flat Flexible) Connector Accessories
+FFC, FPC (Flat Flexible) Connector Assemblies
+FFC, FPC (Flat Flexible) Connector Contacts
+FFC, FPC (Flat Flexible) Connector Housings
+View All
+Fiber Optic Connectors
+Fiber Optic Connector Accessories
+Fiber Optic Connector Adapters
+Fiber Optic Connector Assemblies
+Fiber Optic Connector Housings
+View All
+Heavy Duty Connectors
+Heavy Duty Connector Accessories
+Heavy Duty Connector Assemblies
+Heavy Duty Connector Contacts
+Heavy Duty Connector Frames
+Heavy Duty Connector Housings, Hoods, Bases
+Heavy Duty Connector Inserts, Modules
+View All
+Keystone Connectors
+Keystone Faceplates, Frames
+Keystone Inserts
+View All
+LGH Connectors
+Memory Connectors
+Inline Module Sockets
+Memory Connector Accessories
+PC Card Sockets
+View All
+Modular Connectors
+Modular/Ethernet Connector Accessories
+Modular/Ethernet Connector Adapters
+Modular/Ethernet Connector Plug Housings
+View All
+Modular/Ethernet Connectors
+Modular/Ethernet Connector (RJ45) Jacks With Magnetics
+Modular/Ethernet Connector (RJ45, RJ11) Jacks
+Modular/Ethernet Connector (RJ45, RJ11) Plugs
+Modular/Ethernet Connector Adapters
+View All
+Patchbay, Jack Panel Accessories
+Photovoltaic (Solar Panel) Connectors
+Photovoltaic (Solar Panel) Connector Accessories
+Photovoltaic (Solar Panel) Connector Assemblies
+View All
+Pluggable Connectors
+Pluggable Connector Accessories
+Pluggable Connector Assemblies
+View All
+Rectangular Connectors
+Arrays, Edge Type, Mezzanine (Board to Board)
+Board In, Direct Wire to Board
+Board Spacers, Stackers (Board to Board)
+Free Hanging, Panel Mount
+Headers, Male Pins
+Headers, Receptacles, Female Sockets
+Headers, Specialty Pin
+Rectangular Connector Accessories
+Rectangular Connector Adapters
+Rectangular Connector Contacts
+Rectangular Connector Housings
+Spring Loaded
+View All
+Shunts, Jumpers
+Sockets for ICs, Transistors
+IC Sockets
+Socket Accessories
+Socket Adapters
+View All
+Solid State Lighting Connectors
+Solid State Lighting Connector Accessories
+Solid State Lighting Connector Assemblies
+Solid State Lighting Connector Contacts
+View All
+Terminal Blocks
+Barrier Blocks
+Din Rail, Channel
+Headers, Plugs and Sockets
+Interface Modules
+Panel Mount
+Power Distribution
+Specialized
+Specialized Terminal Blocks
+Terminal Block Accessories
+Accessories
+Terminal Block Jumpers
+Terminal Block Marker Strips
+Terminal Block Wire Ferrules
+View All
+Terminal Block Adapters
+Terminal Block Contacts
+Wire to Board
+View All
+Terminal Junction Systems
+Terminal Strips and Turret Boards
+Terminals
+Barrel, Bullet Connectors
+Foil Connectors
+Housings, Boots
+Knife Connectors
+Lugs
+Magnetic Wire Connectors
+PC Pin Receptacles, Socket Connectors
+PC Pin, Single Post Connectors
+Quick Connects, Quick Disconnect Connectors
+Ring Connectors
+Screw Connectors
+Solder Lug Connectors
+Spade Connectors
+Terminal Accessories
+Terminal Adapters
+Turret Connectors
+Wire Pin Connectors
+Wire Splice Connectors
+Wire to Board Connectors
+View All
+USB, DVI, HDMI Connectors
+USB, DVI, HDMI Connector Accessories
+USB, DVI, HDMI Connector Adapters
+USB, DVI, HDMI Connector Assemblies
+View All
+View All
+Custom Cables
+Terminal & Connector Harnesses
+JST / Molex / TE Compatible Harnesses
+D-Sub & Circular Connector Cables
+FFC / FPC Jumper Assemblies
+IDC & Flat Ribbon Assemblies
+Terminal Harnesses & Single-Ended Pigtails
+Bulk Wire & Connectors
+PVC Hook-up Wire
+Silicone & PTFE / FEP Wire
+Shielded & Multi-Conductor Cable
+Flat Ribbon & FFC Raw Material
+Industrial & Automation Cables
+M8 / M12 / M23 / 7 / 8 Sensor & Actuator Cables
+High-Flex & Drag Chain Cables
+Servo & Stepper Motor Harnesses
+Industrial Ethernet & Fieldbus Cables
+Power, Battery & Energy Cables
+AC Power Cords
+BMS & Battery Pack Harnesses
+DC Power & Internal Wiring Harnesses
+Solar / PV & Energy Storage Wiring
+High-Current Power Cable Assemblies
+Data, Communication & Audio/Video
+Custom USB & Type-C Assemblies
+LVDS / eDP & Micro-Coaxial Assemblies
+RF Coaxial Assemblies
+Serial & Fieldbus Cables
+Audio & Video Cable Assemblies
+Automotive & EV Wiring Harnesses
+Automotive ECU & Sensor Harnesses
+Agricultural & Off-Highway Harnesses
+Automotive Diagnostic & OBD Cables
+Vehicle Lighting & Instrument Panel Harnesses
+EV Charging & High-Voltage Cable Assemblies
+Medical & Harsh Environment Cables
+Overmolded & Waterproof Cable Assemblies (IP67/IP68)
+Medical Instrument Wiring Harnesses
+High-Temperature Cables (PTFE / FEP / Silicone)
+Multi-Core Coaxial & Micro-Coaxial Cables
+Custom Wire Harness
+Consumer Electronics Cables
+Specific Application Cables
+Wire
+Development Boards, Kits, Programmers
+Accessories
+Development Boards, Kits, Programmers Accessories
+Evaluation Boards
+Analog to Digital Converters (ADCs) Evaluation Boards
+Audio Amplifier Evaluation Boards
+DC/DC & AC/DC (Off-Line) SMPS Evaluation Boards
+Digital to Analog Converters (DACs) Evaluation Boards
+Embedded Complex Logic (FPGA, CPLD) Evaluation Boards
+Embedded MCU, DSP Evaluation Boards
+Evaluation and Demonstration Boards and Kits
+Expansion Boards, Daughter Cards
+LED Driver Evaluation Boards
+Linear Voltage Regulator Evaluation Boards
+Op Amp Evaluation Boards
+RF, RFID, Wireless Evaluation Boards
+Sensor Evaluation Boards
+View All
+Programmers, Emulators, and Debuggers
+Programming Adapters, Sockets
+Software, Services
+Solderless Breadboards
+View All
+Discrete Semiconductors
+Current Regulation - Diodes, Transistors
+Diodes
+Bridge Rectifiers
+Rectifiers
+Diode Arrays
+Single Diodes
+View All
+RF Diodes
+Variable Capacitance (Varicaps, Varactors)
+Zener
+Single Zener Diodes
+Zener Diode Arrays
+View All
+View All
+JFETs
+Power Driver Modules
+Thyristors
+DIACs, SIDACs
+SCRs
+SCRs - Modules
+TRIACs
+View All
+Transistors
+Bipolar (BJT)
+Bipolar RF Transistors
+Bipolar Transistor Arrays
+Bipolar Transistor Arrays, Pre-Biased
+Single Bipolar Transistors
+Single, Pre-Biased Bipolar Transistors
+View All
+FETs, MOSFETs
+FET, MOSFET Arrays
+RF FETs, MOSFETs
+Single FETs, MOSFETs
+View All
+IGBTs
+IGBT Arrays
+IGBT Modules
+Single IGBTs
+View All
+Programmable Unijunction
+Special Purpose
+View All
+View All
+Embedded Computers
+Embedded Computer Interface Boards
+Single Board Computers (SBCs)
+View All
+Hardware, Fasteners, Accessories
+Accessories
+Board Spacers, Standoffs
+Board Supports
+Bumpers, Feet, Pads, Grips
+Clips, Hangers, Hooks
+Component Insulators, Mounts, Spacers
+DIN Rail Channel
+Fastener Assortment Kits
+Hardware Accessories
+Hole Plugs - Tapered Caps
+Knobs
+Miscellaneous
+Mounting Brackets
+Nuts
+Pins
+Reclosable Fasteners
+Rivets
+Screw Grommets
+Screws, Bolts
+Shims
+Taps & Tap Wrenches
+Washers
+Bushing, Shoulder Washers
+Standard Washers
+View All
+View All
+Industrial Automation and Controls
+Graphical/Numeric Displays
+Industrial Automation Accessories
+Industrial Controllers
+PLC Modules
+Process, Temperature
+View All
+Industrial Equipment
+Industrial Lighting Control
+Lighting Control
+View All
+Industrial Sensors
+Color Sensors - Industrial
+Encoders - Industrial
+Float, Level Sensors - Industrial
+Flow Sensors - Industrial
+Force Sensors, Load Cells - Industrial
+Industrial Sensors Accessories
+Photoelectric, Industrial
+Position, Proximity, Speed (Modules) - Industrial
+Pressure Sensors, Transducers - Industrial
+Proximity Sensors - Industrial
+Temperature Sensors - Analog and Digital Output - Industrial
+Thermostats - Mechanical - Industrial
+Ultrasonic Receivers, Transmitters - Industrial
+View All
+Industrial Specialized
+Machine Vision
+Camera/Sensors
+View All
+Monitors
+Current/Voltage Transducer Monitors
+Relay Output Monitors
+View All
+Panel Meters
+Meters
+View All
+Pneumatics, Hydraulics
+Hose Fittings
+Pneumatics Accessories
+Pumps
+Tubing, Hose, Piping
+View All
+Stackable Tower Lighting, Beacons, and Components
+Time Delay Relays
+View All
+Integrated Circuits (ICs)
+Audio Special Purpose
+Clock/Timing
+Application Specific Clock/Timing
+Clock Buffers, Drivers
+Clock Generators, PLLs, Frequency Synthesizers
+Programmable Timers and Oscillators
+Real Time Clocks
+View All
+Data Acquisition
+ADCs/DACs - Special Purpose
+Analog Front End (AFE)
+Analog to Digital Converters (ADC)
+Digital Potentiometers
+Digital to Analog Converters (DAC)
+Touch Screen Controllers
+View All
+Embedded
+Application Specific Microcontrollers
+CPLDs (Complex Programmable Logic Devices)
+DSP (Digital Signal Processors)
+FPGAs (Field Programmable Gate Array)
+FPGAs (Field Programmable Gate Array) with Microcontrollers
+Microcontrollers
+Microcontrollers, Microprocessor, FPGA Modules
+Microprocessors
+PLDs (Programmable Logic Device)
+System On Chip (SoC)
+View All
+Interface
+Analog Switches - Special Purpose
+Analog Switches, Multiplexers, Demultiplexers
+CODECS
+Controllers
+Direct Digital Synthesis (DDS)
+Drivers, Receivers, Transceivers
+Encoders, Decoders, Converters
+Filters - Active
+I/O Expanders
+Interface Controllers
+Modems - ICs and Modules
+Modules
+Sensor and Detector Interfaces
+Sensor, Capacitive Touch
+Serializers, Deserializers
+Signal Buffers, Repeaters, Splitters
+Signal Terminators
+Specialized
+Telecom
+UARTs (Universal Asynchronous Receiver Transmitter)
+Voice Record and Playback
+View All
+Linear
+Amplifiers
+Audio Amplifiers
+Instrumentation, Op Amps, Buffer Amps
+Special Purpose Amplifiers
+Video Amps and Modules
+View All
+Analog Multipliers, Dividers
+Comparators
+Linear Comparators
+Video Processing
+View All
+Logic
+Buffers, Drivers, Receivers, Transceivers
+Comparators
+Counters, Dividers
+FIFOs Memory
+Flip Flops
+Gates and Inverters
+Gates and Inverters - Multi-Function, Configurable
+Latches
+Logic Comparators
+Multivibrators
+Parity Generators and Checkers
+Shift Registers
+Signal Switches, Multiplexers, Decoders
+Specialty Logic
+Translators, Level Shifters
+Universal Bus Functions
+View All
+Memory
+Batteries
+Configuration PROMs for FPGAs
+Controllers
+Memory
+Memory Controllers
+View All
+Power Management (PMIC)
+AC DC Converters, Offline Switchers
+Battery Chargers
+Battery Management
+Current Regulation/Management
+DC DC Switching Controllers
+Display Drivers
+Energy Metering
+Full, Half-Bridge (H Bridge) Drivers
+Gate Drivers
+Hot Swap Controllers
+Laser Drivers
+LED Drivers
+LED Drivers ICs
+Lighting, Ballast Controllers
+Motor Drivers, Controllers
+OR Controllers, Ideal Diodes
+PFC (Power Factor Correction)
+Power Distribution Switches, Load Drivers
+Power Management - Specialized
+Power Over Ethernet (PoE) Controllers
+Power Supply Controllers, Monitors
+RMS to DC Converters
+Special Purpose Regulators
+Supervisors
+Thermal Management
+V/F and F/V Converters
+Voltage Reference
+Voltage Regulators - DC DC Switching Regulators
+Voltage Regulators - Linear + Switching
+Voltage Regulators - Linear Regulator Controllers
+Voltage Regulators - Linear, Low Drop Out (LDO) Regulators
+View All
+Specialized ICs
+View All
+Isolators
+Digital Isolators
+Isolators - Gate Drivers
+Optocouplers, Optoisolators
+Logic Output Optoisolators
+Transistor, Photovoltaic Output Optoisolators
+Triac, SCR Output Optoisolators
+View All
+Special Purpose Isolators
+View All
+Optoelectronics
+Circuit Board Indicators, Arrays, Light Bars, Bar Graphs
+Display Backlights
+Fiber Optic Attenuators
+Fiber Optic Receivers
+Fiber Optic Transceiver Modules
+Fiber Optic Transmitters - Discrete
+Fiber Optic Transmitters - Drive Circuitry Integrated
+Incandescent, Neon Lamps
+Laser Diodes, Modules
+LCD, OLED Character and Numeric
+LCD, OLED, Graphic
+LED Addressable, Specialty
+LED Character and Numeric
+LED COBs, Engines, Modules, Strips
+LED Color Lighting
+LED Dot Matrix and Cluster
+LED Emitters - Infrared, UV, Visible
+LED Indication - Discrete
+LED White Lighting
+Lenses
+Light Pipes
+Optoelectronics Accessories
+Panel Indicators, Pilot Lights
+Reflectors
+Spacers, Standoffs
+Vacuum Fluorescent (VFD)
+Xenon Lighting
+View All
+Passives
+Capacitors
+Aluminum - Polymer Capacitors
+Aluminum Electrolytic Capacitors
+Capacitor Networks, Arrays
+Ceramic Capacitors
+Film Capacitors
+Mica and PTFE Capacitors
+Motor Start, Motor Run Capacitors (AC)
+Niobium Oxide Capacitors
+Silicon Capacitors
+Tantalum - Polymer Capacitors
+Tantalum Capacitors
+Thin Film Capacitors
+Trimmers, Variable Capacitors
+View All
+Crystals, Oscillators, Resonators
+Crystal, Oscillator, Resonator Accessories
+Crystals
+Oscillators
+Pin Configurable/Selectable Oscillators
+Programmable Oscillators
+Resonators
+Stand Alone Programmers
+VCOs (Voltage Controlled Oscillators)
+View All
+Filters
+Cable Ferrites
+Ceramic Filters
+Common Mode Chokes
+EMI/RFI Filters (LC, RC Networks)
+Ferrite Beads and Chips
+Monolithic Crystals
+Power Line Filter Modules
+RF Filters
+SAW Filters
+View All
+Inductors, Coils, Chokes
+Adjustable Inductors
+Arrays, Signal Transformers
+Delay Lines
+Fixed Inductors
+Wireless Charging Coils
+View All
+Magnetics - Transformer, Inductor Components
+Bobbins (Coil Formers), Mounts, Hardware
+Ferrite Cores
+View All
+Potentiometers, Variable Resistors
+Adjustable Power Resistor
+Rotary Potentiometers, Rheostats
+Scale Dials
+Slide Potentiometers
+Thumbwheel Potentiometers
+Trimmer Potentiometers
+Value Display Potentiometers
+View All
+Resistors
+Chassis Mount Resistors
+Chip Resistor - Surface Mount
+Current Sense Resistors
+Resistor Kits
+Resistor Networks, Arrays
+Specialized Resistors
+Through Hole Resistors
+View All
+View All
+Power Supplies
+Power Suppliers - Board Mount
+AC DC Converters
+DC DC Converters
+LED Drivers
+View All
+Power Supplies - External/Internal (Off-Board)
+AC DC Configurable Power Supply Modules
+AC DC Converters (Off-Board)
+AC DC Desktop, Wall Power Adapters
+DC DC Converters (Off-Board)
+External/Internal Power Supply Accessories
+Industrial, DIN Rail Power Supplies
+LED Drivers (Off-Board)
+Power over Ethernet (PoE)
+View All
+View All
+Deals
+Lightning Deals
+Popular Products
+Deals
+View All
+Products
+Manufacturers
+RFQ/BOM
+Deals
+Custom Cables
+Solutions
+Resources
+Home
+Products
+Passives
+Resistors
+Chip Resistor - Surface Mount
+UNI-ROYAL 0603WAF1002T5E
+Pinout
+Footprint
+Images for reference only
+EDA Models EasyEDA
+# UNI-ROYAL 0603WAF1002T5E
+Manufacturer |
+UNI-ROYALAsian Brands
+MPN |
+0603WAF1002T5E
+LCSC Part # |
+C25804
+Packaging |
+0603
+Customer # |
+Key Attributes |
+RES 10kΩ ±1% 100mW 0603
+Datasheet | UNI-ROYAL 0603WAF1002T5E |
+RoHS Compliance | 3 documents available |
+Alternative Parts | 5 |
+## Products Specifications
+All
+Type | Description | |
+Category | Passives/Resistors/Chip Resistor - Surface Mount | |
+Manufacturer | UNI-ROYAL | |
+Packaging | 0603 | |
+Power(Watts) | 100mW | |
+Resistance | 10kΩ | |
+Voltage Rating | 75V | |
+Type | Thick Film Resistor | |
+Temperature Coefficient | ±100ppm/℃ | |
+Tolerance | ±1% | |
+Operating Temperature | -55℃~+155℃ | |
+Type | Description | |
+Category | Passives/Resistors/Chip Resistor - Surface Mount | |
+Manufacturer | UNI-ROYAL | |
+Packaging | 0603 | |
+Power(Watts) | 100mW | |
+Resistance | 10kΩ | |
+Type | Description | |
+Voltage Rating | 75V | |
+Type | Thick Film Resistor | |
+Temperature Coefficient | ±100ppm/℃ | |
+Tolerance | ±1% | |
+Operating Temperature | -55℃~+155℃ | |
+Help & FeedbackShow similar products ( 0 ) >
+Every Order Guarantee
+100% Authentic · 30-Day Return or Replacement
+## Products Specifications
+All
+Type | Description | |
+Category | Passives/Resistors/Chip Resistor - Surface Mount | |
+Manufacturer | UNI-ROYAL | |
+Packaging | 0603 | |
+Power(Watts) | 100mW | |
+Resistance | 10kΩ | |
+Voltage Rating | 75V | |
+Type | Thick Film Resistor | |
+Temperature Coefficient | ±100ppm/℃ | |
+Tolerance | ±1% | |
+Operating Temperature | -55℃~+155℃ | |
+Type | Description | |
+Category | Passives/Resistors/Chip Resistor - Surface Mount | |
+Manufacturer | UNI-ROYAL | |
+Packaging | 0603 | |
+Power(Watts) | 100mW | |
+Resistance | 10kΩ | |
+Type | Description | |
+Voltage Rating | 75V | |
+Type | Thick Film Resistor | |
+Temperature Coefficient | ±100ppm/℃ | |
+Tolerance | ±1% | |
+Operating Temperature | -55℃~+155℃ | |
+Help & FeedbackShow similar products ( 0 ) >
+## C25804 EasyEDA Library
+## Compliance & Export Codes
+Type | Details |
+RoHS | ROHS Compliant |
+ECCN | |
+CNHTS | 8533211000 |
+USHTS | 8533210020 |
+TARIC | 8533210000 |
+CAHTS | 8533210000 |
+BRHTS | 85332110 |
+INHTS | 85332111 |
+MXHTS | 8533.21.01 |
+Type | Details |
+RoHS | ROHS Compliant |
+ECCN | |
+CNHTS | 8533211000 |
+USHTS | 8533210020 |
+TARIC | 8533210000 |
+Type | Details |
+CAHTS | 8533210000 |
+BRHTS | 85332110 |
+INHTS | 85332111 |
+MXHTS | 8533.21.01 |
+| |
+Information
+About LCSC
+Contact Us
+LCSC Seller
+Quality Assurance
+Terms and Conditions
+Privacy Policy
+Cookie Notice
+Blog
+Tools
+BOM Tool/RFQ
+API
+LCSC Calculator Hub
+Cross Reference
+Customer Service
+Track Order
+Return Policy
+How to Checkout
+Orders & Payment Terms
+International Shipping
+Feedback
+FAQ
+Help Center
+Electronic Components
+EasyEDA
+JLCPCB
+LCSC
+CUSTOM CABLES
+FRONT PANELS
+Connect With Us
+Customer Service : 0086-755-83210457
+Logistics Dept. : 0086-755-83233027
+Email : support@lcsc.com
+9:30 am - 12 am, 1:30 pm - 10 pm
+Monday - Friday, UTC/GMT +8
+Current Time :
+Follow Us
+Encrypted
+Payment
+Terms & Conditions | Privacy Notice | Cookie Settings | Do Not Sell / Do Not Share My Personal Information
+© 2026 LCSC.COM All Rights Reserved.
+粤ICP备17041818号 ISO/IEC

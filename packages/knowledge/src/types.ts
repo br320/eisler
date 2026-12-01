@@ -106,9 +106,12 @@ export const KICAD_CONSTRAINT_KEYS: readonly KicadConstraintKey[] = [
 export interface FabRule {
 	id: string;
 	description: string;
-	/** The value in inches exactly as the fab prints it (the fab's pages are in inches). */
+	/** The value in inches exactly as the fab prints it, for a fab whose pages are in inches. */
 	valueIn?: number;
-	/** `valueIn` × 25.4, rounded to 0.1 µm. The loader rejects a file where the two disagree. */
+	/**
+	 * The value in mm. With `valueIn` it is `valueIn` × 25.4 rounded to 0.1 µm (the loader rejects a file where the two
+	 * disagree); without, it is the value as a fab that prints millimetres prints it.
+	 */
 	valueMm?: number;
 	/** A dimensionless limit, e.g. 10 for a 10:1 plated-hole aspect ratio. */
 	valueRatio?: number;
@@ -123,12 +126,24 @@ export interface FabRule {
 	provenance: Provenance;
 }
 
+/** One ply of a fab stackup, listed top to bottom. */
+export interface FabStackupPly {
+	kind: "copper" | "prepreg" | "core";
+	thicknessMm: number;
+	/** Copper weight (`1 oz`), prepreg style (`7628`) or core material. */
+	material?: string;
+}
+
 export interface FabStackup {
 	id: string;
 	layers: number;
 	thicknessMm: number;
 	copperOz: { outer: number; inner?: number };
 	note?: string;
+	/** The ply construction, when the fab publishes it. */
+	layerStack?: FabStackupPly[];
+	/** Where the stackup is published; a `verified` stackup needs locator and quote, checked like a rule's. */
+	source?: SourceRef;
 	provenance: Provenance;
 }
 

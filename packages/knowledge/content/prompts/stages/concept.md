@@ -47,6 +47,9 @@ Checks that must pass: `harness.artifacts`, `sim.analyses`, `parts.selection`, `
      stock), and the page must name the MPN. A page that shows only a reel price cannot back a per-piece offer.
    - A line whose stock is unknown is allowed, but it **must be listed as a gate item** (kind `risk`) so the
      owner decides: name it as a risk in the proposal and the package.
+   - The board is built and assembled at JLCPCB (`design.fab-cost`): give every part its JLCPCB / LCSC part
+     number and class from a fetched JLCPCB part page, prefer basic parts (each distinct extended part adds a
+     feeder fee), and say why any extended part was needed.
 8. Area and dissipation: the feature's area as courtyards plus escape rings plus routing channels
    (`design.routability` rule 9) — courtyard fill alone does not predict routability; a thermal estimate for
    every part that dissipates significantly.
@@ -55,8 +58,8 @@ Record decisions as you make them.
 
 ## Read first
 
-`kb_read` → `review.concept` (the checklist the critics answer), `design.routability`, and the design sections for
-the feature's technology (find them with `kb_search`; for power conversion: `design.switching-converters`,
-`design.current-capacity`, `design.thermal-vias`, `design.decoupling`).
+`kb_read` → `review.concept` (the checklist the critics answer), `design.routability`, `design.fab-cost`, and the
+design sections for the feature's technology (find them with `kb_search`; for power conversion:
+`design.switching-converters`, `design.current-capacity`, `design.thermal-vias`, `design.decoupling`).
 
 {{reviewPackage}}

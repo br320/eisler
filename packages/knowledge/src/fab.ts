@@ -175,6 +175,7 @@ export function minDrillForThickness(profile: FabProfile, boardThicknessMm: numb
 function ruleValue(rule: FabProfile["rules"][number]): string {
 	const parts: string[] = [];
 	if (rule.valueIn !== undefined && rule.valueMm !== undefined) parts.push(`${rule.valueIn}" (${rule.valueMm} mm)`);
+	else if (rule.valueMm !== undefined) parts.push(`${rule.valueMm} mm`);
 	if (rule.valueText !== undefined) parts.push(rule.valueText);
 	else if (rule.valueRatio !== undefined) parts.push(`${rule.valueRatio}:1`);
 	return parts.join("; ");
@@ -190,7 +191,10 @@ export function describeFabProfile(profile: FabProfile): string {
 	}
 	lines.push("", "## Stackups", "");
 	if (profile.stackups.length === 0) lines.push("None recorded: the fab's standard stackups were not readable (see open questions). Design a symmetric stackup from the thickness options and prepreg guidance above and state it on the fabrication drawing.");
-	for (const stackup of profile.stackups) lines.push(`- ${stackup.id} [${stackup.provenance}]: ${stackup.layers} layers, ${stackup.thicknessMm} mm, outer ${stackup.copperOz.outer} oz${stackup.copperOz.inner === undefined ? "" : `, inner ${stackup.copperOz.inner} oz`}${stackup.note === undefined ? "" : ` — ${stackup.note}`}`);
+	for (const stackup of profile.stackups) {
+		const plies = stackup.layerStack === undefined ? "" : ` Plies (top to bottom, mm): ${stackup.layerStack.map((ply) => `${ply.kind}${ply.material === undefined ? "" : ` ${ply.material}`} ${ply.thicknessMm}`).join(" / ")}.`;
+		lines.push(`- ${stackup.id} [${stackup.provenance}]: ${stackup.layers} layers, ${stackup.thicknessMm} mm, outer ${stackup.copperOz.outer} oz${stackup.copperOz.inner === undefined ? "" : `, inner ${stackup.copperOz.inner} oz`}${stackup.note === undefined ? "" : ` — ${stackup.note}`}${plies}`);
+	}
 	if (profile.openQuestions !== undefined && profile.openQuestions.length > 0) lines.push("", "## Open questions for the fab", "", ...profile.openQuestions.map((question) => `- ${question}`));
 	return `${lines.join("\n")}\n`;
 }

@@ -52,7 +52,12 @@ Throughout:
   available for review.
 - **(owner)** Tooling for thermal analysis and simulation management (define, run, store, compare, and present
   simulations and thermal estimates; results tied to the design revision they were run against).
-- **(owner)** Fab house for design rules: AdvancedPCB.
+- **(owner)** Fab house for design rules: AdvancedPCB. **(owner, 2026-11-30)** Replaced: "I don't want it to be
+  AdvancedPCB anymore. Use JLCPCB as the baseline for design rules and cost." **(design)** Profile
+  `jlcpcb-standard` (JLCPCB's normal-priced standard capabilities) is the default; the AdvancedPCB profile stays as
+  a selectable alternative (`fab` in the app config). Cost is estimated as JLCPCB would charge: boards and
+  assembly from its price pages, parts from its library with LCSC part numbers, basic parts preferred over
+  extended ones (`design.fab-cost`).
 
 ## 3. Libraries and parts
 - **(owner)** Custom tools for interacting with schematic and PCB files (and symbols/footprints). Use KiCad itself

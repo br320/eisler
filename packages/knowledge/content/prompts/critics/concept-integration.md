@@ -10,7 +10,9 @@ gate, the last time a person sees the design before release: judge it as that.
   every converter's input is inside its range at every corner.
 - **CI-3 BOM.** Consolidated, one part number per function where possible; every line evidence-backed and active;
   every package the circuits need is present, so the library stage can build its footprint.
-- **CI-4 Cost.** Unit cost at the build quantity against the target, from the BOM.
+- **CI-4 Cost.** Unit cost at the build quantity against the target: BOM total plus boards and assembly at JLCPCB,
+  broken down in `budgets.json` notes with the `cost.*` rule or evidence behind each amount, floors and allowances
+  named and made gate items (`design.fab-cost` rules 4–7); the assembly service fits the board (rule 5).
 - **CI-5 Area.** Required area (courtyards, escape rings, routing channels; `design.routability` rule 9) against
   the usable area (outline minus edge clearance and the keep-outs of holes and connectors).
 - **CI-6 Thermal.** Total dissipation against what the board can shed at maximum ambient with the spec's cooling;

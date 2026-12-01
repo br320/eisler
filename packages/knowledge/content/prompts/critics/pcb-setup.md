@@ -19,7 +19,8 @@ package or the decision log: the blind critic answers them `n.a.`. Read `pcb/pla
   size and sites, the channels it needs — consistent with its pad pitch and the fab minimums
   (`design.routability` rules 1–5).
 - **PS-7 Via strategy.** Sizes, via-in-pad or beside the pad, tented or filled, each with the fab rule that allows
-  it; via drills meet the aspect ratio of the board thickness.
+  it and its price (`via.small-drill-surcharge`, `via.fill-price`); via drills meet the aspect ratio where the
+  profile states one.
 - **PS-8 Thermal paths.** Copper and vias for each hot part, with the analysis behind them.
 - **PS-9 Checkable plan.** Every statement in `pcb/plan.md` can be checked on the finished board; the placement and
   routing order are given.

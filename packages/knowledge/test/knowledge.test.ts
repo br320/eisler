@@ -12,6 +12,7 @@ import {
 	customRuleKeys,
 	checkQuote,
 	fabProfile,
+	fabProfileIds,
 	findSource,
 	importSources,
 	inchToMm,
@@ -109,7 +110,7 @@ describe("content and provenance", () => {
 		expect(() => {
 			(styleRules()[0] as StyleRule).provenance = "unverified";
 		}).toThrow(TypeError);
-		expect(fabProfile().kicad.minTrackWidth).toBe(0.1397);
+		expect(fabProfile().kicad.minTrackWidth).toBe(0.1);
 	});
 
 	it("gives a power symbol a checklist without datasheet items and leaves the ordinary one alone", async () => {
@@ -140,23 +141,37 @@ describe("content and provenance", () => {
 });
 
 describe("fab profile", () => {
-	it("maps inch values to KiCad constraints in mm", () => {
+	it("maps each profile's values to KiCad constraints in mm", () => {
 		const profile = fabProfile();
-		expect(profile.id).toBe("advancedpcb-standard");
-		const mapped = profile.rules.filter((rule) => rule.kicad !== undefined);
-		expect(mapped.length).toBe(Object.keys(profile.kicad).length);
-		for (const rule of mapped) {
-			const key = rule.kicad;
-			if (key === undefined || rule.valueIn === undefined) throw new Error(`${rule.id} has no inch value`);
-			expect(profile.kicad[key], rule.id).toBeCloseTo(rule.valueIn * 25.4, 4);
-			expect(profile.kicad[key], rule.id).toBe(inchToMm(rule.valueIn));
+		expect(profile.id).toBe("jlcpcb-standard");
+		for (const id of fabProfileIds()) {
+			const each = fabProfile(id);
+			const mapped = each.rules.filter((rule) => rule.kicad !== undefined);
+			expect(mapped.length, id).toBe(Object.keys(each.kicad).length);
+			for (const rule of mapped) {
+				const key = rule.kicad;
+				if (key === undefined) continue;
+				expect(each.kicad[key], rule.id).toBe(rule.valueIn === undefined ? rule.valueMm : inchToMm(rule.valueIn));
+			}
 		}
-		expect(profile.kicad.minTrackWidth).toBe(0.1397);
-		expect(profile.stackups).toEqual([]);
+		expect(fabProfile("advancedpcb-standard").kicad.minTrackWidth).toBe(0.1397);
+		expect(profile.kicad.minTrackWidth).toBe(0.1);
 		const rules = (projectRulePatch(profile) as { board: { design_settings: { rules: Record<string, number> } } }).board.design_settings.rules;
-		expect(rules.min_track_width).toBe(0.1397);
+		expect(rules.min_track_width).toBe(0.1);
 		expect(rules.min_through_hole_diameter).toBe(profile.kicad.minViaDrill);
 		expect(() => fabProfile("nope")).toThrow(/unknown fab profile "nope"/);
+	});
+
+	it("lists JLCPCB's standard stackups with plies that add up to the board", () => {
+		const { stackups } = fabProfile();
+		for (const layers of [2, 4, 6]) expect(stackups.some((stackup) => stackup.layers === layers && stackup.thicknessMm === 1.6), `${layers} layers at 1.6 mm`).toBe(true);
+		const detailed = stackups.filter((stackup) => stackup.layerStack !== undefined);
+		expect(detailed.map((stackup) => stackup.id)).toEqual(["JLC04161H-7628", "JLC06161H-3313"]);
+		for (const stackup of detailed) {
+			const total = (stackup.layerStack ?? []).reduce((sum, ply) => sum + ply.thicknessMm, 0);
+			// Plies are before mask and plating; the finished board is within the fab's ±10 %.
+			expect(Math.abs(total - stackup.thicknessMm), stackup.id).toBeLessThan(stackup.thicknessMm * 0.1);
+		}
 	});
 });
 
@@ -285,13 +300,13 @@ describe("prompts", () => {
 describe("search and tools", () => {
 	it("finds the fab rule for 'annular ring'", async () => {
 		const [top] = search("annular ring");
-		expect(top?.section.id).toBe("fab.advancedpcb-standard");
+		expect(top?.section.id).toBe("fab.jlcpcb-standard");
 		expect(top?.excerpt).toMatch(/annular\.(via|component-hole)/);
 		const result = await callTool("kb_search", { query: "annular ring" });
-		expect(result.text).toContain("fab.advancedpcb-standard");
+		expect(result.text).toContain("fab.jlcpcb-standard");
 		expect((await callTool("kb_read", { id: "design.decoupling" })).text).toContain("Decoupling");
 		expect((await callTool("kb_read", { id: "missing" })).isError).toBe(true);
-		expect((await callTool("kb_fab_rules", {})).text).toContain("minTrackWidth: 0.1397 mm");
+		expect((await callTool("kb_fab_rules", {})).text).toContain("minTrackWidth: 0.1 mm");
 		expect((await callTool("kb_checklist", { kind: "footprint" })).text).toContain("footprint.pad-pitch");
 		const symbolRules = (await callTool("kb_style_rules", { kind: "symbol" })).text;
 		expect(symbolRules).toMatch(/house style[\s\S]*authoritative[\s\S]*sym\.pin-grid/);
@@ -372,9 +387,9 @@ describe.skipIf(!haveKicad)("design rules in KiCad 10", () => {
 
 		const violations = drcWithFabRules("dru-real", profile, 0.5);
 		// KiCad drops a rule file with a syntax error silently, so loading is shown by a rule firing: the demo's
-		// 0.12 mm silkscreen lines are below the fab's 0.127 mm.
-		expect(ruleNames(violations)).toContain("fab:advancedpcb-standard:silk.min-line");
-		// The guard: a 0.5 mm net-class clearance, above the fab's 0.1524 mm, still fails the demo's 0.3 mm gaps.
+		// 0.12 mm silkscreen lines are below the fab's 0.15 mm.
+		expect(ruleNames(violations)).toContain("fab:jlcpcb-standard:silk.min-line");
+		// The guard: a 0.5 mm net-class clearance, above the fab's 0.1 mm, still fails the demo's 0.3 mm gaps.
 		const netClassClearance = violations.filter((violation) => violation.type === "clearance" && /netclass '[^']+' clearance 0\.5000 mm/.test(violation.description));
 		expect(netClassClearance.length).toBeGreaterThan(10);
 	});

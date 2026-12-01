@@ -1,0 +1,200 @@
+Coupons
+Assembly Parts LibFor PCBA Only
+Upload BOMSearch
+0Parts Cart
+Sign In
+Sign In
+Upload BOMSearch
+Products
+In Stock Parts
+Bom Tool
+Request a Quote
+Support
+Online Chat >
+Chat with our live agent for fast reply.
+Mon-Fri: 24 hours, Sat: 9am-6pm, GMT+8
+Email Us >
+Contact us at support@jlcpcb.com
+Typically reply within hours.
+Help Center >
+Get instant answers.
+24/7 Available.
+Services & Tools
+Electronic Parts
+BOM Tool
+Request a Quote
+Manufacturers
+PCB Assembly
+Support
+Contact Us
+How to Order
+User Guides
+Sourcing Tips
+Payment Methods
+Company
+About Us
+Quality Assurance
+How We Work
+Certifications
+Security
+JLCAPI
+News
+Cooperation
+Electronics
+EasyEDA
+JLCPCB
+JLCDFM
+LCSC
+OSHWLAB
+Mechanical
+JLC3DP
+JLCCNC
+JLCMC
+Download JLCONE Desktop—Get $524 Exclusive Coupons
+CONNECT WITH US
+Services & Tools
+Electronic PartsBOM ToolRequest a QuoteManufacturersPCB Assembly
+Support
+Contact UsHow to OrderUser GuidesSourcing TipsPayment Methods
+Company
+About UsQuality AssuranceHow We WorkCertificationsSecurityJLCAPINewsCooperation
+Electronics
+EasyEDAJLCPCBJLCDFMLCSCOSHWLAB
+Mechanical
+JLC3DPJLCCNCJLCMC
+Download JLCONE Desktop—Get $524 Exclusive Coupons
+CONNECT WITH US
+© 2026 JLCPCB.COM All Rights Reserved.Privacy PolicyTerms & ConditionsCookies PolicyDo Not Sell or Share My Personal Information
+JLCPCB
+Parts Library
+All Components
+Resistors
+Chip Resistor - Surface Mount
+0603WAF1002T5E
+Basic1 / 4
+* Images are for reference only
+0603WAF1002T5E
+Attributes
+Value
+Manufacturer
+UNI-ROYAL(Uniroyal Elec)
+MFR.Part #
+0603WAF1002T5E
+JLCPCB Part #
+C25804
+Package
+0603
+Description
+-55℃~+155℃ 100mW 10kΩ 75V Thick Film Resistor ±1% ±100ppm/℃ 0603 Chip Resistor - Surface Mount ROHS
+EasyEDA Libraries
+PCB Footprint or Symbol
+Datasheet
+Download
+Source
+JLCPCB
+Assembly Type
+SMT Assembly
+PCBA Type
+Economic and Standard
+Note: The purchased components are stored in your JLCPCB parts library for future PCBA orders only, and cannot be shipped separately.
+## Specifications
+| Attributes | Value |
+| Category | Resistors/Chip Resistor - Surface Mount |
+| Manufacturer | UNI-ROYAL(Uniroyal Elec) |
+| Package | 0603 |
+| Resistance | 10kΩ |
+| Operating Temperature | -55℃~+155℃ |
+| Power(Watts) | 100mW |
+| Type | Thick Film Resistor |
+| Voltage-Supply(Max) | 75V |
+| Tolerance | ±1% |
+| Temperature Coefficient | ±100ppm/℃ |
+Results remaining : 0View Similar
+## PCB Assembly Tips
+## Documents
+## PCB Footprint/Symbol
+## Related Products
+JLCPCB
+Parts Library
+All Components
+Resistors
+Chip Resistor - Surface Mount
+0603WAF1002T5E
+* Images are for reference only
+# 0603WAF1002T5E
+Basic
+Manufacturer
+## UNI-ROYAL(Uniroyal Elec)
+MFR.Part #
+0603WAF1002T5E
+JLCPCB Part #
+C25804
+Package
+0603
+Description
+-55℃~+155℃ 100mW 10kΩ 75V Thick Film Resistor ±1% ±100ppm/℃ 0603 Chip Resistor - Surface Mount ROHS
+EasyEDA Libraries
+PCB Footprint or Symbol
+Datasheet
+Download
+Source
+JLCPCB
+Assembly Type
+SMT Assembly
+PCBA Type
+Economic and Standard
+Note: The purchased components are stored in your JLCPCB parts library for future PCBA orders only, and cannot be shipped separately.
+* Images are for reference only
+0603WAF1002T5E
+Basic
+Manufacturer
+## UNI-ROYAL(Uniroyal Elec)
+MFR.Part #
+0603WAF1002T5E
+JLCPCB Part #
+C25804
+Package
+0603
+Description
+-55℃~+155℃ 100mW 10kΩ 75V Thick Film Resistor ±1% ±100ppm/℃ 0603 Chip Resistor - Surface Mount ROHS
+EasyEDA Libraries
+PCB Footprint or Symbol
+Datasheet
+Download
+Source
+JLCPCB
+Assembly Type
+SMT Assembly
+PCBA Type
+Economic and Standard
+Note: The purchased components are stored in your JLCPCB parts library for future PCBA orders only, and cannot be shipped separately.
+SpecificationsPCB Assembly TipsDocumentsPCB Footprint/Symbol
+## 0603WAF1002T5E Specifications
+0603WAF1002T5E technical specifications, attributes, and parameters.
+Report an Error?
+| Attributes | Value |
+| Category | Resistors/Chip Resistor - Surface Mount |
+| Manufacturer | UNI-ROYAL(Uniroyal Elec) |
+| Package | 0603 |
+| Resistance | 10kΩ |
+| Operating Temperature | -55℃~+155℃ |
+| Power(Watts) | 100mW |
+| Type | Thick Film Resistor |
+| Voltage-Supply(Max) | 75V |
+| Tolerance | ±1% |
+| Temperature Coefficient | ±100ppm/℃ |
+Results remaining : 0View Similar
+## PCB Assembly Tips
+From components to fully assembled PCBs. JLCPCB supports PCB assembly for the 0603WAF1002T5E . Sign up to receive and start your assembly today →
+1
+Step 1 - Pre-order the parts you need from JLCPCB.
+2
+Step 2 - Place a PCBA order to have those parts assembled onto your boards.
+3
+Step 3 - JLCPCB manufactures and assembles your boards in as fast as 3 days.
+Learn more about JLCPCB Assembly
+## 0603WAF1002T5E Documents
+0603WAF1002T5E datasheets or manufacturer documentation.
+Datasheet: 0603WAF1002T5E Datasheet (PDF)
+## 0603WAF1002T5E Schematic Symbol & PCB Footprint
+The 0603WAF1002T5E schematic symbol and PCB footprint are available in the EasyEDA PCB design tool.

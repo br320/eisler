@@ -36,7 +36,7 @@ Checks that must pass: `report.valid`, `harness.feedback-resolved`, `harness.pro
 6. Verification: check results, review findings and how each was resolved, deviations and arbitration rulings.
 7. Parts and library: BOM, cost, the release status of every symbol, footprint and model used, and the items left
    `unsettled` with what the first article must confirm for each.
-8. The manufacturing package, the fab rules it was designed to, the DFM review, and the owner's FreeDFM step.
+8. The manufacturing package, the fab rules it was designed to, the DFM review, and the owner's JLCDFM and quote step.
 9. How the run went: each upstream change (from which stage, what changed) and each stall action the harness took
    (`metrics/progress.jsonl`, the decision log); metrics per stage (rounds, check failures, findings, cost).
 10. Known limitations and what the first prototype must confirm.

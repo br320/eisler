@@ -13,7 +13,8 @@ package must put before the owner every decision and assumption they should conf
   and stock figure comes from an evidence-backed offer. It names every package the circuits need (at least one part
   of each passive type and size), so the library stage can build each footprint before the schematic.
 - `concept/budgets.json` — `Budgets`: `cost` (estimated unit cost against the brief's target, at the build
-  quantity), `area` (board area required against available, with the `basis`: courtyards plus escape rings plus
+  quantity, built and assembled at JLCPCB: the BOM total plus `otherUnit` for boards and assembly, with the
+  breakdown in `notes` as `design.fab-cost` rules 4–7 say), `area` (board area required against available, with the `basis`: courtyards plus escape rings plus
   routing channels, `design.routability` rule 9), `thermal` (ambient and the ids of the thermal analyses the
   budget rests on).
 - `gate/package.json` — the gate items: each a **proposal to approve or change** (key decisions, assumptions,
@@ -31,6 +32,8 @@ Checks that must pass: `harness.artifacts`, `parts.bom`, `sim.analyses`, `harnes
 
 1. Check the interfaces between features: voltages, currents, sequencing, signal levels, shared parts.
 2. Consolidate parts: one part number per function where possible; note where consolidation changed a feature.
+   Each distinct extended JLCPCB part adds a feeder fee, so consolidation onto basic parts lowers the assembly
+   cost (`design.fab-cost` rule 2); choose the assembly service (Economic or Standard PCBA, rule 5).
 3. Sum the budgets against the spec's cost, size and thermal limits. If a budget is exceeded, resolve it here.
    An offer that is missing or stale is refreshed with `source_fetch` (`source_text` re-reads a stored page by
    evidence id) and `parts_add_offer`, never from memory. Every BOM line whose stock is unknown **must be a gate
@@ -40,6 +43,6 @@ Checks that must pass: `harness.artifacts`, `parts.bom`, `sim.analyses`, `harnes
 ## Read first
 
 `kb_read` → `review.concept-integration` (the checklist the critics answer), `design.pcb-workflow`,
-`design.routability`, `design.connectors-mounting`, `design.thermal-vias`.
+`design.routability`, `design.connectors-mounting`, `design.thermal-vias`, `design.fab-cost`.
 
 {{reviewPackage}}

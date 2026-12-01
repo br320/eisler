@@ -19,7 +19,7 @@ so and runs are refused. **Whoever works on this next must leave the service ins
 | `kill-stray-kicad.sh` | the unit's `ExecStopPost`: kills Flatpak scopes that carry the unit's mark and outlived it (see Decisions) |
 | `eisler.service.in` | unit template; `@REPO@`, `@NODE@`, `@NODE_BIN@`, `@MEMORY_HIGH@`, `@MEMORY_MAX@`; lines starting `# ` are dropped |
 | `lib.sh` | sourced by the three scripts: paths, `find_node`, `load_env`, `eisler`, `bare_urls`, `config_port`, `build_fingerprint`, `wait_for_server`, `LOGIN_USER` (`id -un`; `$USER` is unset for cron-like callers) |
-| `demo-board/` | the demo's finished KiCad project (status LED board, with its `lib/` snapshot), copied from a demo run; `check-host.sh` runs KiCad on a scratch copy |
+| `demo-board/` | the demo's finished KiCad project (status LED board, with its `lib/` snapshot), copied from a demo run (last: 2026-11-30, JLCPCB fab rules; DRC 0 violations); `check-host.sh` runs KiCad on a scratch copy |
 | `kicad-remote/` | `kicad-cli`, `kicad-python`, `remote.sh`, `README.md`: KiCad over SSH. **Untested** |
 | `README.md` | install, operate, back up, troubleshoot, Raspberry Pi, evidence |
 

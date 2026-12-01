@@ -90,8 +90,9 @@ npx vitest run    # tests; most need KiCad 10 and take a few minutes in total
 
 - No completed run with a real model yet.
 - No distributor API: prices and stock must be fetched from pages with stored evidence, which some sites refuse.
-- The fab rule profile (AdvancedPCB) is the most conservative reading across facilities; some values are unverified
-  and the default stackup is a placeholder.
+- The fab rule profile is JLCPCB's normal-priced standard capabilities (`jlcpcb-standard`; AdvancedPCB remains as an
+  alternative). JLCPCB's board price and LCSC part prices are not readable from fetched pages, so budgets state the
+  board as a floor or allowance and the owner confirms it in JLCPCB's online quote.
 - Schematic reference and value text positions are computed and cannot be adjusted by an agent.
 - Raspberry Pi deployment, Firefox and tablets are untested.
 

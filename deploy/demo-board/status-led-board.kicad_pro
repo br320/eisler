@@ -2,16 +2,16 @@
   "board": {
     "design_settings": {
       "rules": {
-        "min_clearance": 0.1524,
-        "min_copper_edge_clearance": 0.381,
-        "min_hole_clearance": 0.254,
-        "min_hole_to_hole": 0.381,
-        "min_text_height": 0.508,
-        "min_text_thickness": 0.127,
-        "min_through_hole_diameter": 0.1524,
-        "min_track_width": 0.1397,
-        "min_via_annular_width": 0.127,
-        "min_via_diameter": 0.4064
+        "min_clearance": 0.1,
+        "min_copper_edge_clearance": 0.2,
+        "min_hole_clearance": 0.2,
+        "min_hole_to_hole": 0.2,
+        "min_text_height": 1,
+        "min_text_thickness": 0.15,
+        "min_through_hole_diameter": 0.3,
+        "min_track_width": 0.1,
+        "min_via_annular_width": 0.05,
+        "min_via_diameter": 0.4
       }
     }
   },

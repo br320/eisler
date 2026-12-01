@@ -9,7 +9,7 @@ export const DEMO_PROJECT = { name: "Status LED board", slug: "status-led-board"
 
 export const DEMO_BRIEF = `A tiny status LED board for the bench. It gets 5 V and ground on a two-pin 2.54 mm header and lights one
 red LED at roughly 10 mA. Two M2 mounting holes, 20 x 15 mm, two layers. Ten boards, as cheap as is reasonable,
-built at AdvancedPCB. (This is the Eisler end-to-end demo: every datasheet and price in it is fictitious.)
+built and assembled at JLCPCB. (This is the Eisler end-to-end demo: every datasheet and price in it is fictitious.)
 `;
 
 const pin = (number: string, name: string, side: SymbolSpecPin["side"], electrical: SymbolSpecPin["electrical"] = "passive"): SymbolSpecPin => ({ number, name, electrical, side });

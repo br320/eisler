@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { LibraryItemKind } from "@eisler/contracts";
-import { checklist, fabProfile, fabProfileIds, isEnforceable, ruleScope, styleRules } from "./content.js";
+import { checklist, DEFAULT_FAB_PROFILE, fabProfile, fabProfileIds, isEnforceable, ruleScope, styleRules } from "./content.js";
 import { describeFabProfile } from "./fab.js";
 import { CONTENT_ROOT, PACKAGE_ROOT, SOURCES_ROOT } from "./paths.js";
 import { readSourceRegistry, sourceText } from "./sources.js";
@@ -73,7 +73,11 @@ function describeChecklists(kind: LibraryItemKind): string {
 }
 
 function generatedSections(): KnowledgeSection[] {
-	const fab = fabProfileIds().map((id) => ({ id: `fab.${id}`, title: `Fab rules: ${fabProfile(id).fab} ${fabProfile(id).tier}`, path: `content/fab/${id}.json`, tags: ["fab", "manufacturing", "rules", "drc"], text: describeFabProfile(fabProfile(id)) }));
+	const fab = fabProfileIds().map((id) => {
+		const alternative = id !== DEFAULT_FAB_PROFILE;
+		const title = `Fab rules: ${fabProfile(id).fab} ${fabProfile(id).tier}${alternative ? ` (alternative profile; the default is ${DEFAULT_FAB_PROFILE})` : ""}`;
+		return { id: `fab.${id}`, title, path: `content/fab/${id}.json`, tags: ["fab", "manufacturing", "rules", "drc", ...(alternative ? [ALTERNATIVE_FAB_TAG] : [])], text: describeFabProfile(fabProfile(id)) };
+	});
 	const style = (Object.keys(STYLE_TITLES) as StyleRule["appliesTo"][]).map((kind) => ({ id: `style.${kind}`, title: STYLE_TITLES[kind], path: "content/style", tags: ["style", "library", kind], text: describeStyleRules(kind) }));
 	const lists = LIBRARY_ITEM_KINDS.map((kind) => ({ id: `checklist.${kind}`, title: `Verification checklist: ${kind}`, path: `content/checklists/${kind}.json`, tags: ["checklist", "verification", kind], text: describeChecklists(kind) }));
 	return [...fab, ...style, ...lists];
@@ -125,6 +129,7 @@ function countOccurrences(haystack: string, needle: string): number {
 }
 
 const MAX_TERM_HITS = 5;
+const ALTERNATIVE_FAB_TAG = "alternative-fab";
 const MAX_PHRASE_HITS = 3;
 
 function score(candidate: KnowledgeSection, terms: readonly string[], phrase: string): number {
@@ -138,7 +143,8 @@ function score(candidate: KnowledgeSection, terms: readonly string[], phrase: st
 		total += inBody + inHeading;
 	}
 	if (terms.length > 1) total += 10 * Math.min(countOccurrences(body, phrase), MAX_PHRASE_HITS);
-	return total;
+	// A fab profile other than the default matches the same words; rank it below the profile designs use.
+	return candidate.tags.includes(ALTERNATIVE_FAB_TAG) ? total / 2 : total;
 }
 
 function excerpt(candidate: KnowledgeSection, terms: readonly string[], phrase: string): string {

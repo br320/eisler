@@ -19,14 +19,15 @@ sections further down are history; where they differ (paths, owner waivers), rev
 content/style/{symbols,footprints,models,naming}.json   StyleRule[]: the house style (+ properties.json: check vocabulary,
                                                          rule scopes, item classes)
 content/iec/rules.json, conventions.md                   IEC-tradition rules (internal) and their prose
-content/fab/advancedpcb-standard.json                    FabProfile: 54 rules, 15 KiCad constraints, no stackups
-content/design/*.md                                      11 guidance notes (summary + sources at the top of each)
+content/fab/jlcpcb-standard.json                         FabProfile (default): 100 rules, 15 KiCad constraints, 15 stackups
+content/fab/advancedpcb-standard.json                    FabProfile (alternative): 54 rules, 15 KiCad constraints, no stackups
+content/design/*.md                                      12 guidance notes (summary + sources at the top of each; fab-cost: JLCPCB cost)
 content/checklists/{symbol,footprint,model3d}.json       ChecklistItem[] (10 / 10 / 6 items; symbol: 8 ordinary + 2 power-symbol only)
 content/prompts/roles/*.md, prompts/stages/*.md          5 role prompts, 11 stage briefs (+ shared includes _*.md)
 content/prompts/critics/<stage>.md                       10 review checklists (every stage but gate), also sections review.<stage>
 sources/sources.json                                     registry: every cited document, status, how obtained
 sources/SOURCES.md                                       generated from the registry
-sources/advancedpcb/*.html + text/*.txt                  raw fab pages as fetched + extracted text
+sources/{jlcpcb,advancedpcb}/*.html + text/*.txt         raw fab pages as fetched (HTML git-ignored) + extracted text
 src/  types, content (load+validate), fab, prompts, sections (search), tools, sources (import), extract, cli
 ```
 
@@ -40,22 +41,22 @@ kb.styleRules({ appliesTo: "symbol" });                         // every symbol 
 kb.isEnforceable(rule);                                         // verified|internal AND has a check
 kb.ruleScope(rule);                                             // "library-item" | "placed-symbol" | "part-number" | "schematic"
 kb.ruleAppliesTo(rule, ["power-symbol"]);                       // false → skip the rule for this item, do not fail it
-kb.fabProfile();                                                // "advancedpcb-standard"; throws naming known ids otherwise
-kb.fabProfile().kicad.minTrackWidth;                            // 0.1397 (mm)
+kb.fabProfile();                                                // "jlcpcb-standard" (DEFAULT_FAB_PROFILE); fabProfile("advancedpcb-standard") the alternative
+kb.fabProfile().kicad.minTrackWidth;                            // 0.1 (mm)
 kb.fabRuleFor(profile, "minClearance")?.id;                     // "trace.outer-1oz.min-space" — to name the rule in a refusal
 kb.projectRulePatch(profile);                                   // the floors: { board: { design_settings: { rules: { min_track_width: … } } } }
 kb.projectRuleOrigins(profile);                                 // { min_track_width: "trace.outer-1oz.min-width", … } to name a floor's fab rule
 kb.renderDesignRules(profile);                                  // .kicad_dru text: only what the project cannot express
 kb.customRuleKeys(profile);                                     // ["minThroughHole", "minPadAnnularRing", "minSilkLineWidth"]
-kb.designRuleName(profile, "minThroughHole");                   // "fab:advancedpcb-standard:hole.component-min"
-kb.minDrillForThickness(profile, 1.6);                          // 0.16 — from the 10:1 aspect-ratio rule
+kb.designRuleName(profile, "minThroughHole");                   // "fab:jlcpcb-standard:hole.component-min"
+kb.minDrillForThickness(profile, 1.6);                          // undefined for JLCPCB (no aspect ratio published); 0.16 for AdvancedPCB (10:1)
 kb.checklist("symbol");                                         // ChecklistItem[] for an ordinary symbol; ids like "symbol.pin-map"
 kb.checklist("symbol", ["power-symbol"]);                       // the list for that item class: 3 items, none needs a datasheet
 kb.rolePrompt("blind-critic");                                  // system prompt text
 kb.stageBriefVariables("concept");                              // ["item", "slug", "stageKey"]
 kb.stageBrief("schematic", { slug: "led-board", stageKey: "schematic" });  // throws listing any missing {{var}}
 kb.sections(); kb.section("design.decoupling");                 // KnowledgeSection[]
-kb.search("annular ring", 3);                                   // [{ section, excerpt }], fab profile first
+kb.search("annular ring", 3);                                   // [{ section, excerpt }], default fab profile first (alternatives score half)
 kb.toolPackage;                                                 // kb_search, kb_read, kb_fab_rules, kb_checklist, kb_style_rules
 kb.readSourceRegistry(); kb.checkQuote(rule.source, registry);  // provenance audit: is the quote in the saved page?
 kb.importSources();                                             // what `npm run sources:import -w @eisler/knowledge` runs
@@ -232,9 +233,12 @@ Text only again; signatures, variables and brief ids are unchanged. A test asser
 
 ## Provenance model (how honesty is enforced)
 
-- `Provenance` = `verified | second-hand | internal | unverified`. Counts today: fab rules 51 verified + 1 internal
-  (derived); style/IEC rules 65, all `internal` (Eisler's own, each with a `basis`), none second-hand or
-  unverified. 48 have a check; 43 of those are `library-item` rules for lint.
+- `Provenance` = `verified | second-hand | internal | unverified`. Counts today: fab rules — JLCPCB 98 verified +
+  2 internal (derived), its 15 stackups verified; AdvancedPCB 51 verified + 1 internal; style/IEC rules 65, all
+  `internal` (Eisler's own, each with a `basis`), none second-hand or unverified. 48 have a check; 43 of those are
+  `library-item` rules for lint.
+- A stackup may carry `source` (and `layerStack`, its plies); a `verified` stackup's quote is checked like a
+  rule's (`allCitations()` lists it as `fab:<profile>:stackup:<id>`).
 - The loader rejects a `verified` rule without `source.locator` **and** `source.quote`; a test (`checkQuote`) then
   requires every verified quote to occur (whitespace/quote-mark-insensitive) in the extracted text of the saved
   source. So "verified" cannot be typed in by hand without the page being on disk and containing the words.
@@ -245,7 +249,72 @@ Text only again; signatures, variables and brief ids are unchanged. A test asser
   `valueRatio`, `kicad`, `basis`, `derivedFrom`; `FabProfile.selectionPolicy`, `openQuestions`;
   `kicad.minPadAnnularRing`, `kicad.minHoleClearance`. `styleRules()` also returns `iec/rules.json`.
 
-## AdvancedPCB profile — what was read and how values were chosen
+## JLCPCB profile (the default since 2026-11-30) — what was read and how values were chosen
+
+The owner, 2026-11-30: "I don't want it to be AdvancedPCB anymore. Use JLCPCB as the baseline for design rules and
+cost." `DEFAULT_FAB_PROFILE` is `jlcpcb-standard`; `advancedpcb-standard` stays, selectable with `fab` in the app
+config, and its search hits score half so agents see the profile in use first. The profile file was generated
+once by a throw-away script (`packages/knowledge/.tmp/scripts/make_profile.py`, scratch, not kept) and is now
+hand-maintained.
+
+Read directly (raw HTML by `curl`, default client, no headers, no login, 2026-11-30, all HTTP 200, saved in
+`sources/jlcpcb/`): Rigid PCB capabilities, Impedance (stackups), PCBA capabilities, PCBA price, Extra Charges,
+Via Covering, SMD component spacing, PCBA FAQ, the home page (advertised board price), JLCDFM, BOM and CPL format
+articles, and one JLCPCB and one LCSC part page (C25804) as evidence of what part pages show.
+
+Facts discovered:
+
+- **The capabilities, impedance and help pages are server-rendered**: every value is in the HTML. JLCPCB prints
+  mm (sometimes mil in brackets), so JLCPCB rules carry `valueMm` only; the loader accepts `valueMm` without
+  `valueIn` (it compares the two only when both exist).
+- The impedance page holds the 4-layer and 6-layer **1.6 mm** stackups (JLC04161H-* and JLC06161H-*, ply by ply)
+  in the HTML; other thicknesses (4-layer 0.8/1.0/1.2/2.0, 6-layer 1.2/2.0) are listed but their constructions
+  render only after a browser selection. The profile records those as offered stackups without plies.
+- JLCPCB publishes **no plated-hole aspect ratio**, so the profile has no `hole.aspect-ratio` and
+  `minDrillForThickness` returns undefined (no thickness check on vias).
+- **Two pages disagree on which vias cost more**: the capabilities page surcharges 0.1–0.15 mm drills and
+  0.2–0.25 mm drills with a pad under 0.45 mm; the Extra Charges page says any hole under 0.3 mm costs more than
+  "standard holes". The profile uses 0.3 mm (`via.min-drill`); the via pad floor 0.4 mm and ring 0.05 mm are
+  derived (`internal`) from the page's "via diameter 0.1 mm larger than the hole" (0.15 mm preferred).
+- The page prints ENIG as "ENlG" (lower-case L); `finish.options` quotes it as printed.
+- Mask: JLCPCB's LDI accepts 1:1 openings, so `mask.swell` is 0 (KiCad `pad_to_mask_clearance` 0).
+- Price facts: the PCBA price page (updated Oct 22, 2026) gives Economic setup $8.18, stencil $1.53, $0.0016 per
+  SMT joint, $0.0164 per manual joint, $3.58 hand-soldering per order, **$3.07 per extended part** (Economic;
+  Standard $1.53 per part); the PCBA FAQ still says "$3 per extended component" (older). The board price is only in
+  the online quote (cart.jlcpcb.com, JavaScript); the home page gives "From $2.00 / 5 pcs" and the Extra Charges
+  page the surcharges. All are `cost.*` rules.
+- **LCSC and JLCPCB part pages carry price and stock only in embedded script data** (`productPriceList`,
+  `stockNumber`), not in visible text; the JLCPCB part page does show the MPN, the C-number and Basic/Extended in
+  its text. So an LCSC offer cannot be recorded with today's parts tooling (contract request
+  `docs/contract-requests/jlcpcb-fab.md`, item 3).
+- JLCDFM (`https://jlcdfm.com/`) is JLCPCB's free online DFM tool (gerber zip upload; traces, mask, drilling,
+  silkscreen, assembly); the release brief's owner step uses it instead of AdvancedPCB's FreeDFM.
+
+**KiCad mapping** (mm): track 0.10 and clearance 0.10 (1–2 layer 1 oz; multilayer 0.09 not used), copper to
+routed edge 0.20, via drill 0.30, via pad 0.40 (derived), via ring 0.05 (derived), component hole 0.50 (the
+"recommended PTH ≥ 0.5 mm"), component ring 0.18 (2-layer 1 oz absolute minimum), hole to track 0.20 (via value),
+hole to hole 0.20 (via value), plated slot 0.50, mask expansion 0, mask web 0.10 (green; black/white 0.13), silk
+line 0.15, silk text 1.0. KiCad has one floor each for clearance, hole clearance and hole-to-hole, so these JLCPCB
+limits are **not** enforced by DRC and are left to footprints and critics (RL-1 names them): SMD pad to pad 0.15
+(`smd.pad-to-pad`), component hole to track 0.28 (`hole.pth-to-track`), pad hole to hole 0.45
+(`hole.pad-to-hole`), inner plane to component hole 0.3 (`plane.inner-clearance`), NPTH 0.5 / NPTH slot 1.0, silk
+to pad 0.15. The `.kicad_dru` (three conditional rules, as before) loads in `kicad-cli` 10 (knowledge and
+kicad-pcb tests).
+
+**Not sourced / open** (also `openQuestions` in the profile): board price per configuration; aspect ratio;
+the non-1.6 mm multilayer constructions; via-fill price on 1–4 layers; general hole-to-edge; LCSC prices.
+Nothing in the profile is marked `provisional`: every value is either quoted from a saved page or derived and
+marked `internal`; what could not be read is absent and listed as an open question.
+
+**Cost guidance** lives in `content/design/fab-cost.md` (section `design.fab-cost`): parts with JLCPCB/LCSC
+numbers and class from a fetched JLCPCB part page, basic before extended, boards as the advertised floor or an
+allowance (a gate assumption), assembly from the `cost.*` rules, and `Budgets.notes` with the breakdown. The concept,
+concept-integration, release and report briefs and critics (CO-4, CI-4, PS-7, RL-1, RL-11, RP-8) point at it.
+
+`importSources()` no longer fails when a raw HTML file is absent (they are git-ignored, so a fresh checkout has
+only the text): it keeps the extracted text and hash and reports the id in `rawMissing`.
+
+## AdvancedPCB profile (alternative since 2026-11-30) — what was read and how values were chosen
 
 Read directly (raw HTML by `curl`, 2026-11-27, saved with SHA-256 in `sources/`): Tolerances, Manufacturing
 Capabilities, Stackups, Finishes. Every number in the profile is `verified` against those files except
@@ -427,7 +496,8 @@ this for the library style any more (the Octopart drop folder and its registry e
 
 ## Not done / limits
 
-- AdvancedPCB stackups (images). No second fab profile or per-facility profile.
+- AdvancedPCB stackups (images). JLCPCB: board price, aspect ratio, non-1.6 mm multilayer plies, via-fill price on
+  1–4 layers and LCSC prices are not in the saved pages (profile `openQuestions`).
 - The style checks are defined here but computed by kicad-lib; until it implements a property, that rule is
   "not checked". Nothing in this package measures a symbol or footprint.
 - The content JSON was generated once by throw-away scripts and is now hand-maintained; there is no generator.
@@ -437,7 +507,8 @@ this for the library style any more (the Octopart drop folder and its registry e
 - Two tests need KiCad (`bin/kicad-cli` + the `pic_programmer` demo; `KICAD_APP` overrides the path) and are
   skipped with a console message when absent. One is the guard for B1: a 0.5 mm net-class clearance must still
   produce violations with the fab project minimums and rule file in place. Scratch goes to `packages/knowledge/.tmp/`.
-- Raw third-party HTML (≈ 600 kB, AdvancedPCB) is stored in the repo as the evidence behind `verified`.
+- Raw third-party HTML (AdvancedPCB ≈ 600 kB, JLCPCB ≈ 2.4 MB) is kept locally and git-ignored; the extracted text
+  in `sources/*/text/` is committed and is what `verified` quotes are checked against.
 - Revision 4 planning figures are Eisler judgement, not measurements: the 60 % courtyard-fill risk threshold and the
   1–2 mm escape ring (`design.routability` rule 9), the 3 mm capacitor distance (`design.connectors-mounting`
   rule 10). Refine them with data from real boards.
