@@ -1,0 +1,10 @@
+# Build output and Gradle state
+.gradle/
+build/
+app/build/
+dist/
+local.properties
+# The release signing key and its password: never commit them. Back them up (see README.md).
+keystore/
+*.jks
+*.keystore

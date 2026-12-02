@@ -167,3 +167,24 @@ Recorded in `docs/notes/app.md`, `server.md`, `web.md`. Rebuilt; tests rerun: ap
   `eislerctl doctor` still ends "Ready to serve. Design runs cannot start until the models are configured."
 - The credential file is not in the build fingerprint and needs no restart: sign-in applies at once.
 - Backup: add `~/.config/eisler/credentials.json` only if the sign-in should be restored with the data.
+
+## Android app and tailnet sign-in (added 2026-12-02)
+
+- **`deploy/build-apk.sh [--if-sdk]`**: finds the SDK (`ANDROID_HOME`, `ANDROID_SDK_ROOT`, `~/Documents/android`,
+  `~/Android/Sdk`; needs `platforms/android-34` + `build-tools/34.0.0`) and Java 17+ (`JAVA_HOME` or `java`). On
+  first use creates `android/keystore/eisler-release.jks` (PKCS12, RSA 3072, alias `eisler`, 10 000 days) and
+  `android/keystore/keystore.properties` with a random password (dir 700, files 600; git-ignored). Then
+  `./gradlew --no-daemon -q assembleRelease`, `apksigner verify`, and copies to `android/dist/eisler.apk` only when
+  the bytes differ. Idempotent: the build is reproducible (same SHA-256 from a clean `app/build`), the key is never
+  regenerated; a `.jks` without its properties file is refused ("restore it from your backup"). `--if-sdk` exits 0
+  with a note when the SDK or Java is missing. ~17 s the first time with Gradle 8.2.1 and AGP 8.2.1 cached in
+  `~/.gradle`, ~10 s after.
+- **`install.sh`** runs `build-apk.sh --if-sdk` after the web build; a failure is a `WARNING` line, not a failed
+  install (the service does not need the APK). The APK is **not** in `build_fingerprint`: the server reads the file
+  per request, so a rebuilt APK needs no restart.
+- **The keystore must survive.** It is git-ignored, so it exists only where it was generated. Copy `android/keystore/`
+  to every checkout that builds the APK, and back it up; a new key means the owner has to uninstall the app first.
+- **`check-host.sh`** still reports "401 without token" on the Tailscale address: requests from this host's own
+  Tailscale address are deliberately not let in by tailnet sign-in. Not re-run here (it would touch the live service).
+- Tailnet sign-in itself: `docs/notes/server.md`. It is on in the installed config because `install.sh` writes
+  `"bind": ["127.0.0.1", "tailscale"]`; nothing in the config file has to change.

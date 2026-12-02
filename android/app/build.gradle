@@ -1,0 +1,104 @@
+plugins {
+    id "com.android.application"
+}
+
+// The release key lives in android/keystore/ (git-ignored); deploy/build-apk.sh creates it on first use.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("keystore/keystore.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+// The Eisler host is given at build time (deploy/build-apk.sh passes this machine's Tailscale name), so the
+// repository names no host: -PeislerHost=myhost.example.ts.net [-PeislerPort=8081].
+def eislerHost = (project.findProperty("eislerHost") ?: "").toString().trim().replaceAll(/\.$/, "")
+def eislerPort = (project.findProperty("eislerPort") ?: "8081").toString().trim()
+def hostResDir = layout.buildDirectory.dir("generated/eisler-host/res")
+
+android {
+    namespace "dev.eisler.android"
+    compileSdk 34
+    buildToolsVersion "34.0.0"
+
+    defaultConfig {
+        applicationId "dev.eisler.android"
+        // Android 10: DownloadManager writes to Downloads without a storage permission from here on.
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        resValue "string", "default_server", "http://${eislerHost}:${eislerPort}/"
+        resValue "string", "settings_note", "Plain http:// is allowed only for ${eislerHost}. Other servers need https://."
+    }
+
+    sourceSets {
+        main.res.srcDirs += hostResDir
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile rootProject.file("keystore/" + keystoreProperties["storeFile"])
+                storePassword keystoreProperties["storePassword"]
+                keyAlias keystoreProperties["keyAlias"]
+                keyPassword keystoreProperties["keyPassword"]
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            if (keystorePropertiesFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    dependenciesInfo {
+        includeInApk false
+        includeInBundle false
+    }
+}
+
+// Cleartext HTTP only to the Eisler host on the tailnet: WireGuard encrypts that path end to end.
+def writeHostConfig = tasks.register("writeEislerHostConfig") {
+    inputs.property("eislerHost", eislerHost)
+    outputs.dir(hostResDir)
+    doLast {
+        if (!(eislerHost ==~ /[A-Za-z0-9.-]+/)) {
+            throw new GradleException("Give the Eisler host: -PeislerHost=<name> (deploy/build-apk.sh passes this machine's Tailscale name)")
+        }
+        def file = hostResDir.get().file("xml/network_security_config.xml").asFile
+        file.parentFile.mkdirs()
+        file.text = """<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">${eislerHost}</domain>
+    </domain-config>
+</network-security-config>
+"""
+    }
+}
+tasks.named("preBuild") { dependsOn writeHostConfig }
+
+// A release without the key would come out unsigned; refuse it by name instead.
+tasks.configureEach { task ->
+    if (task.name == "preReleaseBuild") {
+        task.doFirst {
+            if (!keystorePropertiesFile.exists()) {
+                throw new GradleException("No release key: run deploy/build-apk.sh (it creates android/keystore/) or put keystore.properties there")
+            }
+        }
+    }
+}

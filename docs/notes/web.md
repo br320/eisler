@@ -717,3 +717,9 @@ screenshots. What someone extending the app needs:
 - **Android WebView.** The page is ready for a wrapper: `viewport-fit=cover` with safe-area insets on the app bar,
   bottom navigation and sheets; `theme-color` follows the theme; history navigation only (`pushState`), so the
   wrapper's back button should call `goBack()` while `canGoBack()`. Not tried in a WebView.
+
+## "Get the Android app" (added 2026-12-02)
+
+`App.tsx`, rail footer: a plain `<a href="/eisler.apk" download>` above the theme switch, hidden when the user agent
+contains `EislerAndroid/` (the app's WebView). The server guards `/eisler.apk` like `/api` (token or tailnet
+identity); 404 until `deploy/build-apk.sh` has run. No test added.

@@ -436,3 +436,11 @@ Full account: `docs/notes/model-login.md`. What changed here:
 - `src/parallel.ts` `withParallelSetting(service, setting, persist, log)`: the models service the server gets,
   with `maxParallelAgents` in every status and `setMaxParallelAgents`. `compose` passes the harness
   `maxParallelAgents: () => setting.value` and `ownedPaths` = `analysis/<id>` of analyses defined by that stage.
+
+## Tailnet sign-in and the Android app (added 2026-12-02)
+
+- Config `server.tailnetSignIn?: boolean`. Default (`tailnetSignInEnabled`, `src/bind.ts`): on when `server.bind`
+  contains `"tailscale"` or a Tailscale-range address. It only matters with `EISLER_TOKEN` set (which a non-loopback
+  bind requires anyway): `compose` then passes one `createTailnetIdentity()` to every listener and logs
+  "Tailnet sign-in is on". Reasoning and rules: `docs/notes/server.md`, "Tailnet identity sign-in".
+- `compose` passes `androidApk: ANDROID_APK` = `<repo>/android/dist/eisler.apk` (built by `deploy/build-apk.sh`).

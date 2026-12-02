@@ -5,7 +5,7 @@ export type { ComposeOptions, Composition } from "./compose.js";
 export { WorkspaceLockedError, lockWorkspace } from "./lock.js";
 export type { WorkspaceLock } from "./lock.js";
 export { STAGE_WRITE_TOOLS, stageOffersWriteTool, toolPolicy } from "./policy.js";
-export { BindError, planBind, tailscaleAddress } from "./bind.js";
+export { BindError, planBind, tailnetSignInEnabled, tailscaleAddress } from "./bind.js";
 export type { BindPlan } from "./bind.js";
 export { NO_MODEL_MESSAGE, createModelSetup, mostCapable } from "./models.js";
 export type { ConfiguredRoles, FauxBrain, FauxTurn, ModelSetup, ModelSetupOptions } from "./models.js";

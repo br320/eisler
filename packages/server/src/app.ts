@@ -39,10 +39,14 @@ import { ProjectEvents } from "./events.js";
 import { decodeWildcard, fileResponse, jsonResponse, safePath } from "./files.js";
 import { readChecks, readFeedback, readReviews } from "./project-data.js";
 import type { ServerOptions } from "./server.js";
+import { isTailscaleAddress, unmapped } from "./tailnet.js";
 import * as validate from "./validate.js";
 import { describeView } from "./views.js";
 
 const TOKEN_COOKIE = "eisler_token";
+/** The Android app's download; guarded like the API. */
+export const APK_PATH = "/eisler.apk";
+const APK_TYPE = "application/vnd.android.package-archive";
 const LIBRARY_URL = "/api/library";
 const PROJECTS_URL = "/api/projects/";
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -64,7 +68,8 @@ interface Root {
 }
 
 export interface EislerApp {
-	readonly fetch: (request: Request) => Response | Promise<Response>;
+	/** `env` is what `@hono/node-server` passes (`{ incoming, outgoing }`); it carries the peer's address. */
+	readonly fetch: (request: Request, env?: NodeEnv) => Response | Promise<Response>;
 	/** Subscribes to every project the controller already knows, so events are buffered before a browser connects. */
 	warmUp(): Promise<void>;
 	close(): void;
@@ -275,15 +280,47 @@ export function createApp(options: ServerOptions, version: string): EislerApp {
 		if (options.authToken === undefined) return next();
 		const fromQuery = c.req.query("token");
 		const queryValid = tokenMatches(fromQuery);
-		if (c.req.path === "/api" || c.req.path.startsWith("/api/")) {
+		if (needsAuth(c.req.path)) {
 			const bearer = /^Bearer\s+(.+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
-			if (!queryValid && !tokenMatches(bearer) && !tokenMatches(cookieToken(c))) {
-				throw new HttpError("unauthorized", "This server needs its access token: open /?token=<token> once, or send Authorization: Bearer <token>");
-			}
+			if (!queryValid && !tokenMatches(bearer) && !tokenMatches(cookieToken(c))) await requireTailnetIdentity(c);
 		}
 		await next();
 		// Images, iframes and EventSource cannot send a header; the cookie carries the token for them from now on.
 		if (queryValid) c.res.headers.append("Set-Cookie", `${TOKEN_COOKIE}=${encodeURIComponent(options.authToken)}; HttpOnly; SameSite=Strict; Path=/`);
+	});
+
+	/** Lets a request without a token in when Tailscale vouches for its device; throws 401 otherwise. */
+	async function requireTailnetIdentity(c: Context): Promise<void> {
+		const tokenHint = "open /?token=<token> once, or send Authorization: Bearer <token>";
+		const remote = remoteOf(c);
+		if (options.tailnetIdentity === undefined || remote === undefined || !isTailscaleAddress(remote.address)) {
+			throw new HttpError("unauthorized", `This server needs its access token: ${tokenHint}`);
+		}
+		const verdict = await options.tailnetIdentity.check(remote.address, remote.port);
+		if (verdict.allowed) {
+			if (!admitted.has(verdict.who)) log(`auth: let in ${verdict.who} from ${unmapped(remote.address)} by Tailscale identity`);
+			admitted.add(verdict.who);
+			return;
+		}
+		if (refusedReasons.size < 100 && !refusedReasons.has(verdict.reason)) log(`auth: refused ${unmapped(remote.address)}: ${verdict.reason}`);
+		refusedReasons.add(verdict.reason);
+		throw new HttpError("unauthorized", `This device was not recognised as one of the owner's: ${verdict.reason}. Otherwise ${tokenHint}`);
+	}
+	/** Logged once each, so a phone polling the API does not fill the journal. */
+	const admitted = new Set<string>();
+	const refusedReasons = new Set<string>();
+
+	app.get(APK_PATH, (c) => {
+		if (options.androidApk === undefined) throw notFound("This server offers no Android app");
+		return fileResponse(c.req.raw, options.androidApk, { contentType: APK_TYPE, cacheControl: "no-cache" }).then(
+			(response) => {
+				response.headers.set("Content-Disposition", 'attachment; filename="eisler.apk"');
+				return response;
+			},
+			(error: unknown) => {
+				throw error instanceof HttpError && error.code === "not_found" ? notFound("The Android app has not been built on this server (deploy/build-apk.sh)") : error;
+			},
+		);
 	});
 
 	app.get("/api/health", async (c) => json(c, await health()));
@@ -565,7 +602,7 @@ export function createApp(options: ServerOptions, version: string): EislerApp {
 	app.all("*", (c) => { throw notFound(`No route ${c.req.method} ${c.req.path}`); });
 
 	return {
-		fetch: (request) => app.fetch(request),
+		fetch: (request, env) => app.fetch(request, env),
 		async warmUp() {
 			for (const summary of await controller.listProjects()) if (PROJECT_SLUG_PATTERN.test(summary.slug)) track(summary.slug);
 		},
@@ -574,6 +611,19 @@ export function createApp(options: ServerOptions, version: string): EislerApp {
 			projects.clear();
 		},
 	};
+}
+
+/** What `@hono/node-server` hands the app beside the request: the Node request, whose socket names the peer. */
+export interface NodeEnv {
+	readonly incoming?: { readonly socket?: { readonly remoteAddress?: string; readonly remotePort?: number } };
+}
+
+/** The API and the APK need a token or a vouched-for device; the application shell does not (it holds no data). */
+const needsAuth = (path: string): boolean => path === "/api" || path.startsWith("/api/") || path === APK_PATH;
+
+function remoteOf(c: Context): { address: string; port: number } | undefined {
+	const socket = (c.env as NodeEnv | undefined)?.incoming?.socket;
+	return socket?.remoteAddress === undefined ? undefined : { address: socket.remoteAddress, port: socket.remotePort ?? 0 };
 }
 
 /** The prebuilt frontend: a file when the path names one, otherwise `index.html` (client-side routing). */

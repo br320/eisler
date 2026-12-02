@@ -5,6 +5,8 @@ import type { AnalysisService, HealthResponse, LibraryService, ModelsService, Ru
 import type { KicadRunner } from "@eisler/kicad-runner";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
+import type { EislerApp } from "./app.js";
+import type { TailnetIdentity } from "./tailnet.js";
 
 export interface ServerOptions {
 	workspace: WorkspacePaths;
@@ -42,6 +44,14 @@ export interface ServerOptions {
 	models?: ModelsService;
 	/** When set, `/api/*` needs this token (bearer header, `?token=`, or the `eisler_token` cookie). */
 	authToken?: string;
+	/**
+	 * Tailnet identity sign-in (only with `authToken`): a request from a Tailscale address that carries no token is
+	 * let in when this says the device belongs to this host's Tailscale user. Loopback keeps the token rule.
+	 * Build it with `createTailnetIdentity()` (see `tailnet.ts` for the reasoning).
+	 */
+	tailnetIdentity?: TailnetIdentity;
+	/** The signed Android app, served at `/eisler.apk` behind the same auth as the API. Absent → 404. */
+	androidApk?: string;
 	log?: (line: string) => void;
 }
 
@@ -62,7 +72,7 @@ function packageVersion(): string {
 }
 
 /** Binds one address and resolves once it is listening. Rejects naming the address when it cannot be bound. */
-function listen(fetch: (request: Request) => Response | Promise<Response>, host: string, port: number): Promise<Server> {
+function listen(fetch: EislerApp["fetch"], host: string, port: number): Promise<Server> {
 	return new Promise<Server>((resolve, reject) => {
 		const created = serve({ fetch, hostname: host, port }) as Server;
 		const failed = (error: Error): void => reject(new Error(`Could not bind ${host}:${port}: ${error.message}`, { cause: error }));
@@ -111,7 +121,7 @@ export async function startServer(options: ServerOptions): Promise<EislerServer>
 		throw error;
 	}
 	for (const host of hosts) {
-		log(`server: listening on ${host}:${port}${options.authToken === undefined ? "" : " (token mode)"}`);
+		log(`server: listening on ${host}:${port}${options.authToken === undefined ? "" : options.tailnetIdentity === undefined ? " (token mode)" : " (token mode; the owner's Tailscale devices need none)"}`);
 		if (options.authToken === undefined && !isLoopback(host)) {
 			log(`server: WARNING: ${host} is reachable from other machines and no authToken is set; anyone who can connect can start runs and decide gates`);
 		}
