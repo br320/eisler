@@ -604,9 +604,11 @@ export class ProjectRuntime {
 					const stored = await tx.doc(AgentDoc, id);
 					// A running generator follows the current compaction policy too, not the one it was created with.
 					if (listed.role === "generator") {
-						const compaction = this.#context.agentChange("generator", stage.stage).compaction ?? null;
-						if (JSON.stringify(stored.compaction ?? null) !== JSON.stringify(compaction)) {
-							await configure(tx, id, { compaction });
+						const current = this.#context.agentChange("generator", stage.stage);
+						const compaction = current.compaction ?? null;
+						const instructions = current.instructions ?? null;
+						if (JSON.stringify(stored.compaction ?? null) !== JSON.stringify(compaction) || (stored.instructions ?? null) !== instructions) {
+							await configure(tx, id, { compaction, instructions });
 							count += 1;
 						}
 					}
