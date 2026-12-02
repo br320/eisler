@@ -14,3 +14,4 @@ export { TextViewer } from "./viewers/TextViewer.js";
 export { CheckResultView } from "./views/CheckResultView.js";
 export { DecisionLogView } from "./views/DecisionLogView.js";
 export { ReviewView } from "./views/ReviewView.js";
+export type { ReviewViewProps } from "./views/ReviewView.js";

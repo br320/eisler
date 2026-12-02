@@ -8,9 +8,9 @@ const SEVERITY_TITLES: Readonly<Record<FindingSeverity, string>> = { blocker: "B
 const SEVERITY_TONES: Readonly<Record<FindingSeverity, Tone>> = { blocker: "error", major: "error", minor: "warning", note: "info" };
 const CRITIC_NAMES: Readonly<Record<Review["critic"], string>> = { blind: "Blind review", "design-review": "Design review" };
 
-function FindingCard({ finding, onOpenFinding }: { finding: Finding; onOpenFinding?: (at: ArtifactRef) => void }): ReactNode {
+function FindingCard({ finding, onOpenFinding, extra }: { finding: Finding; onOpenFinding?: (at: ArtifactRef) => void; extra?: ReactNode }): ReactNode {
 	return (
-		<li className="ev-issue" data-finding={finding.id}>
+		<li className="ev-issue" data-finding={finding.id} id={`finding-${finding.id}`}>
 			<div className="ev-issue__head">
 				<code>{finding.id}</code>
 				<strong>{finding.title}</strong>
@@ -37,12 +37,20 @@ function FindingCard({ finding, onOpenFinding }: { finding: Finding; onOpenFindi
 				</div>
 			) : null}
 			{finding.relatesTo && finding.relatesTo.length > 0 ? <div className="ev-muted">Relates to {finding.relatesTo.join(", ")}</div> : null}
+			{extra}
 		</li>
 	);
 }
 
+export interface ReviewViewProps {
+	review: Review;
+	onOpenFinding?: (at: ArtifactRef) => void;
+	/** Shown at the end of each finding: the app puts the generator's answer there. */
+	renderFindingExtra?: (finding: Finding) => ReactNode;
+}
+
 /** One critic's review: verdict, summary, then findings from most to least severe. */
-export function ReviewView({ review, onOpenFinding }: { review: Review; onOpenFinding?: (at: ArtifactRef) => void }): ReactNode {
+export function ReviewView({ review, onOpenFinding, renderFindingExtra }: ReviewViewProps): ReactNode {
 	return (
 		<article className="ev-root ev-card" data-view="review" aria-label={`${CRITIC_NAMES[review.critic]} of ${review.stageKey}`}>
 			<header className="ev-card__header">
@@ -71,7 +79,7 @@ export function ReviewView({ review, onOpenFinding }: { review: Review; onOpenFi
 						</h3>
 						<ul className="ev-issues">
 							{findings.map((finding) => (
-								<FindingCard key={finding.id} finding={finding} onOpenFinding={onOpenFinding} />
+								<FindingCard key={finding.id} finding={finding} onOpenFinding={onOpenFinding} extra={renderFindingExtra?.(finding)} />
 							))}
 						</ul>
 					</section>

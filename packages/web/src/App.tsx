@@ -3,7 +3,7 @@ import { statusRank } from "@eisler/contracts";
 import type { StatusReport } from "@eisler/contracts";
 import { api, ApiError, onUnauthorized } from "./api.js";
 import { routes } from "./links.js";
-import { Link, matchRoute, useLocation } from "./router.js";
+import { Link, matchRoute, navigate, useLocation } from "./router.js";
 import { ProjectStore, ProjectStoreContext, useProjectLive } from "./store.js";
 import { nextTheme, useTheme } from "./theme.js";
 import { Button, ErrorPanel, Icon, Loading, RELEASE_STATUS, RUN_STATUS, StatusBadge, cx, formatMoney, useAsync, type IconName } from "./ui.js";
@@ -11,15 +11,12 @@ import { usesLibrary } from "./unsettled.js";
 
 const Projects = lazy(() => import("./screens/Projects.js"));
 const Run = lazy(() => import("./screens/Run.js"));
-const Gate = lazy(() => import("./screens/Gate.js"));
 const Artifacts = lazy(() => import("./screens/Artifacts.js"));
-const Reviews = lazy(() => import("./screens/Reviews.js"));
+const Review = lazy(() => import("./screens/Review.js"));
 const Decisions = lazy(() => import("./screens/Decisions.js"));
-const Analyses = lazy(() => import("./screens/Analyses.js"));
 const Metrics = lazy(() => import("./screens/Metrics.js"));
 const FeedbackScreen = lazy(() => import("./screens/Feedback.js"));
 const Report = lazy(() => import("./screens/Report.js"));
-const Transcript = lazy(() => import("./screens/Transcript.js"));
 const Library = lazy(() => import("./screens/Library.js"));
 const Models = lazy(() => import("./screens/Models.js"));
 
@@ -29,11 +26,13 @@ interface NavItem {
 	readonly icon: IconName;
 	/** Pathnames under `to` belong to this item too. */
 	readonly prefix?: boolean;
+	/** Overrides the match by `to` and `prefix`. */
+	readonly current?: (pathname: string) => boolean;
 	readonly attention?: boolean;
 }
 
 function NavLink({ item, pathname }: { item: NavItem; pathname: string }): ReactNode {
-	const current = pathname === item.to || (item.prefix === true && pathname.startsWith(`${item.to}/`));
+	const current = item.current ? item.current(pathname) : pathname === item.to || (item.prefix === true && pathname.startsWith(`${item.to}/`));
 	return (
 		<Link to={item.to} className="rail__link" aria-current={current ? "page" : undefined} title={item.label}>
 			<Icon name={item.icon} />
@@ -64,11 +63,10 @@ function Rail({ pathname, project, open }: { pathname: string; project?: RailPro
 			? []
 			: [
 					{ to: routes.run(slug), label: "Run", icon: "run" },
+					{ to: routes.review(slug), label: "Review", icon: "review", current: (path) => (path === routes.review(slug) || path.startsWith(`${routes.review(slug)}/`)) && path !== routes.gate(slug) },
 					{ to: routes.gate(slug), label: "Gate", icon: "gate", attention: project?.gateOpen },
 					{ to: routes.artifacts(slug), label: "Artifacts", icon: "files", prefix: true },
-					{ to: routes.reviews(slug), label: "Checks and reviews", icon: "review" },
 					{ to: routes.decisions(slug), label: "Decision log", icon: "log" },
-					{ to: routes.analyses(slug), label: "Analyses", icon: "chart", prefix: true },
 					{ to: routes.metrics(slug), label: "Capability", icon: "gauge" },
 					{ to: routes.feedback(slug), label: "Feedback", icon: "comment" },
 					{ to: routes.report(slug), label: "Report", icon: "slides" },
@@ -227,22 +225,30 @@ function GateBanner({ slug }: { slug: string }): ReactNode {
 	);
 }
 
+/** Replaces an address that moved (the screens the review workspace replaced) with its new one. */
+function Redirect({ to }: { to: string }): ReactNode {
+	useEffect(() => navigate(to, { replace: true }), [to]);
+	return null;
+}
+
 function ProjectScreen({ slug, rest, search, count }: { slug: string; rest: string; search: string; count: number }): ReactNode {
 	const [section = "", ...tail] = rest.split("/");
 	const sub = tail.join("/");
 	switch (section) {
 		case "":
 			return <Run slug={slug} />;
+		case "review":
+			return <Review slug={slug} node={rest.split("/").slice(1).join("/")} search={search} />;
 		case "gate":
-			return <Gate slug={slug} />;
+			return <Redirect to={`${routes.gate(slug)}${search}`} />;
 		case "artifacts":
 			return <Artifacts slug={slug} path={sub} search={search} openCount={count} />;
 		case "reviews":
-			return <Reviews slug={slug} />;
+			return <Redirect to={routes.review(slug)} />;
 		case "decisions":
 			return <Decisions slug={slug} />;
 		case "analyses":
-			return <Analyses slug={slug} id={sub === "" ? undefined : sub} />;
+			return <Redirect to={routes.analyses(slug, sub === "" ? undefined : sub)} />;
 		case "metrics":
 			return <Metrics slug={slug} />;
 		case "feedback":
@@ -250,7 +256,7 @@ function ProjectScreen({ slug, rest, search, count }: { slug: string; rest: stri
 		case "report":
 			return <Report slug={slug} />;
 		case "agents":
-			return <Transcript slug={slug} conversation={Number.parseInt(sub, 10)} />;
+			return <Redirect to={routes.transcript(slug, Number.parseInt(sub, 10))} />;
 		default:
 			return <NotFound />;
 	}
@@ -364,5 +370,7 @@ export function App(): ReactNode {
 			</Frame>
 		);
 	}
-	return <div className={cx("ev-root", "app")}>{body}</div>;
+	// The review workspace has its own tree: the app's rail shrinks to icons there to leave room for three panes.
+	const reviewing = /^\/projects\/[^/]+\/review(\/|$)/.test(pathname);
+	return <div className={cx("ev-root", "app", reviewing && "app--workspace")}>{body}</div>;
 }

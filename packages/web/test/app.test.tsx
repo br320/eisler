@@ -238,7 +238,7 @@ describe("run", () => {
 });
 
 describe("library items that need an in-person check", () => {
-	it("lists them on the checks screen, and marks them in a failing status check instead of offering a waiver", async () => {
+	it("lists them on the review overview, and marks them in a failing status check instead of offering a waiver", async () => {
 		// As `verification.status` reports them: an unsettled item is a warning, an unverified one an error.
 		const below = (name: string, kind: "footprint" | "symbol", path: string, unsettledIds?: string[]) => ({
 			issue: { code: unsettledIds ? "unsettled" : "below-minimum-status", severity: unsettledIds ? "warning" : "error", message: `${kind} ${name} is draft, below the required datasheet-verified`, at: { path: `library:${path}` } },
@@ -248,13 +248,14 @@ describe("library items that need an in-person check", () => {
 		const other = below("XT30", "symbol", "symbols/XT30.kicad_sym");
 		const failing = { ...data.checks[0]!.result, checkId: "verification.status", stageKey: "routing", iteration: 10, title: "Library release status", summary: "2 problem(s)", issues: [unsettled.issue, other.issue], data: { belowMinimum: [unsettled.item, other.item] } };
 		backend.overrides.push((request) => (request.path.endsWith("/checks") ? { status: 200, body: { results: [{ stageKey: "routing", iteration: 10, result: failing }] } } : undefined));
-		open(`${PROJECT}/reviews`);
+		open(`${PROJECT}/reviews`); // the old address of the checks screen leads to the review workspace
 
 		const listed = (await screen.findByRole("heading", { name: /Needs an in-person check/ })).closest("section") ?? expect.fail("no section");
 		expect(within(listed).getByText("footprint.pin1")).toBeTruthy();
 		expect(within(listed).getByText(data.inductorPin1.reason)).toBeTruthy();
 		expect(within(listed).getByRole("link", { name: /Footprint L_Coilcraft_XAL7070/ }).getAttribute("href")).toBe("/library/items/footprint/L_Coilcraft_XAL7070");
 
+		navigate(`${PROJECT}/review/stage/routing/round/10/check/verification.status`);
 		const items = (await screen.findByText("Library items below the minimum status")).closest(".waivers") ?? expect.fail("no waiver panel");
 		const row = (name: string): HTMLElement => [...items.querySelectorAll<HTMLElement>(".waiver")].find((entry) => entry.textContent?.includes(name)) ?? expect.fail(`no row for ${name}`);
 		expect(within(row("L_Coilcraft_XAL7070")).getByText("needs an in-person check")).toBeTruthy();
@@ -379,8 +380,8 @@ describe("gate", () => {
 
 	it("approves with one click and exactly the decision shown", async () => {
 		open("/projects/bench-supply/gate");
-		await screen.findByText("Four-switch buck-boost with TPS55288");
-		expect(screen.getByText(/6 of 6 items approved as proposed/)).toBeTruthy();
+		await screen.findByRole("heading", { name: "Four-switch buck-boost with TPS55288" });
+		expect(screen.getByText(/6 of 6 decisions approved as proposed/)).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Approve and continue" }));
 		await screen.findByText("You approved this round.");
 		expect(bodyOf(backend.last("POST", GATE))).toEqual({ round: 1, action: "approve" });
@@ -416,13 +417,42 @@ describe("gate", () => {
 
 	it("refreshes when the gate was already decided elsewhere (409)", async () => {
 		open("/projects/bench-supply/gate");
-		await screen.findByText("Four-switch buck-boost with TPS55288");
+		await screen.findByRole("heading", { name: "Four-switch buck-boost with TPS55288" });
 		// Another window approved in the meantime.
 		backend.decisions.set("bench-supply", { round: 1, action: "approve", decidedBy: "someone else" });
 		backend.setRun("bench-supply", { ...backend.run("bench-supply"), status: "running", gate: { open: false, round: 1 } });
 		fireEvent.click(screen.getByRole("button", { name: "Approve and continue" }));
 		await screen.findByText(/The gate is not open: it was already decided/);
 		await screen.findByText("You approved this round.");
+	});
+});
+
+describe("review workspace", () => {
+	const review = (node = ""): string => `${PROJECT}/review${node === "" ? "" : `/${node}`}`;
+
+	it("puts the generator's answer under each blocking finding and lists the findings beside the review", async () => {
+		open(review("stage/placement/round/1/review/blind"));
+		await screen.findByText("C14 now sits beside Q3; the planned loop measures 31 mm².");
+		const related = screen.getByRole("complementary", { name: "Related to this item" });
+		expect(within(related).getByRole("link", { name: /C14 is 9 mm from Q3/ }).getAttribute("href")).toBe(`${review("stage/placement/round/1/review/blind")}?finding=B1`);
+		expect(within(related).getByRole("link", { name: "Conversation #20" })).toBeTruthy();
+		expect(within(screen.getByRole("navigation", { name: "Where you are" })).getByRole("link", { name: "Placement" })).toBeTruthy();
+	});
+
+	it("moves through the run with the keyboard, and old addresses lead into it", async () => {
+		open(`${PROJECT}/agents/22`);
+		await waitFor(() => expect(window.location.pathname).toBe(review("conversation/22")));
+		navigate(review());
+		await screen.findByRole("tree");
+		const press = (key: string): void => void fireEvent.keyDown(window, { key });
+		press("]");
+		await waitFor(() => expect(window.location.pathname).toBe(review("stage/intake")));
+		press("]");
+		await waitFor(() => expect(window.location.pathname).toBe(review("stage/concept%3Apower-stage")));
+		press("u");
+		await waitFor(() => expect(window.location.pathname).toBe(review()));
+		press("g");
+		await waitFor(() => expect(window.location.pathname).toBe(review("gate")));
 	});
 });
 

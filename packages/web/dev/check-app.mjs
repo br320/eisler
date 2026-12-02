@@ -9,6 +9,9 @@
 // it runs in the page after the wait and before the screenshot (clicks, typing), and its result is printed;
 // a result that starts with "FAIL" fails the route. Steps also get `touch` (tap, longPress, drag, pinch,
 // doubleTap in CSS pixels of the viewport, dispatched as real touch events) and `send` (raw DevTools call).
+// `--intercept <module>` answers every request to the `--url` origin in-process with the module's default export
+// `{ handle(Request): Response, close() }` (see dev/inprocess-app.ts) instead of a server on a port; the event
+// stream is replaced by one that stays open and silent, so live updates are not shown in that mode.
 // Exits 1 when a route logs an error or makes an off-origin request.
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -38,6 +41,8 @@ if (deviceName && !device) throw new Error(`unknown --device ${deviceName}; one 
 const [width, height] = device ? [device.width, device.height] : option("size", "1280x800").split("x").map(Number);
 const settle = Number(option("wait", "2500"));
 const stepsFile = option("steps");
+const interceptFile = option("intercept");
+const intercept = interceptFile ? (await import(pathToFileURL(resolve(interceptFile)).href)).default : undefined;
 const steps = stepsFile ? (await import(pathToFileURL(resolve(stepsFile)).href)).default : {};
 const chromium = process.env.CHROMIUM ?? "chromium";
 const routes = args.map((arg) => {
@@ -86,6 +91,23 @@ const send = (method, params = {}, sessionId) =>
 	});
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const origin = new URL(baseUrl).origin;
+
+/** An EventSource that opens and then says nothing: the in-process app cannot hold a stream open over the interception. */
+const SILENT_EVENTS = `window.EventSource = class {
+	constructor(url) { this.url = url; this.readyState = 0; setTimeout(() => { this.readyState = 1; this.onopen?.(new Event("open")); }, 0); }
+	addEventListener() {} removeEventListener() {} close() { this.readyState = 2; }
+};`;
+
+/** Answers one paused request from the in-process app. */
+async function answer(params, sessionId) {
+	const { request } = params;
+	const init = { method: request.method, headers: request.headers };
+	if (request.postData !== undefined && request.method !== "GET" && request.method !== "HEAD") init.body = request.postData;
+	const response = await intercept.handle(new Request(request.url, init));
+	const body = Buffer.from(await response.arrayBuffer());
+	const responseHeaders = [...response.headers.entries()].map(([name, value]) => ({ name, value }));
+	await send("Fetch.fulfillRequest", { requestId: params.requestId, responseCode: response.status, responseHeaders, body: body.toString("base64") }, sessionId);
+}
 
 /** Empty when the page does not scroll sideways; otherwise the widest offenders. */
 const OVERFLOW_PROBE = `(() => {
@@ -157,6 +179,12 @@ try {
 			if (method === "Runtime.exceptionThrown") problems.push(`exception: ${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`);
 			if (method === "Runtime.consoleAPICalled" && (params.type === "error" || params.type === "warning")) problems.push(`console.${params.type}: ${params.args.map((arg) => arg.value ?? arg.description ?? "").join(" ")}`);
 			if (method === "Log.entryAdded" && params.entry.level === "error") problems.push(`log: ${params.entry.text} ${params.entry.url ?? ""}`);
+			if (method === "Fetch.requestPaused" && intercept) {
+				answer(params, sessionId).catch((error) => {
+					problems.push(`in-process answer failed for ${params.request.url}: ${error.message}`);
+					send("Fetch.failRequest", { requestId: params.requestId, errorReason: "Failed" }, sessionId).catch(() => undefined);
+				});
+			}
 			if (method === "Network.requestWillBeSent") {
 				const url = params.request.url;
 				if (/^https?:/.test(url) && new URL(url).origin !== origin) offOrigin.add(url);
@@ -164,6 +192,10 @@ try {
 		};
 		listeners.add(listener);
 		for (const domain of ["Runtime", "Log", "Page", "Network"]) await send(`${domain}.enable`, {}, sessionId);
+		if (intercept) {
+			await send("Page.addScriptToEvaluateOnNewDocument", { source: SILENT_EVENTS }, sessionId);
+			await send("Fetch.enable", { patterns: [{ urlPattern: `${origin}/*` }] }, sessionId);
+		}
 		await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: device?.scale ?? 1, mobile: device?.touch ?? false, screenOrientation: width > height ? { type: "landscapePrimary", angle: 90 } : { type: "portraitPrimary", angle: 0 } }, sessionId);
 		if (device?.touch) {
 			await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 }, sessionId);
@@ -201,6 +233,7 @@ try {
 } finally {
 	socket.close();
 	browser.kill();
+	await intercept?.close();
 	await sleep(300);
 	rmSync(profile, { recursive: true, force: true });
 }

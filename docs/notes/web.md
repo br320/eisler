@@ -129,8 +129,21 @@ address".
 - **Mock data is one self-contained file** (`src/mock/data.ts`, type imports only) so mock mode, the tests and
   the fixture server all show the same project, and Node can load it without a build.
 
+## Review workspace (concept A, branch `ui-concept-a`)
+
+`/projects/:slug/review/<address>` replaces the Checks-and-reviews, Analyses, Transcript and Gate screens (their old
+addresses redirect). Idea, addresses, keys, the gate's decision cards and trade-offs: `packages/web/docs/concepts/a/README.md`.
+Code: `src/review/` (tree model, navigator, item views, conversation), `src/gate/` (consolidation, decision cards),
+`src/screens/Review.tsx`. `dev/check-app.mjs --intercept dev/inprocess-app.ts` runs the real app in-process on
+`$EISLER_WORKSPACE` (faux models, in-memory sign-ins, runs stopped) for screenshots without binding a port.
+
 ## Facts discovered
 
+- **`scrollIntoView()` also scrolls ancestors that clip** (`overflow: hidden` boxes are still scrollable by script), which
+  shifts the whole app out of the window. The workspace scrolls only the pane that holds the element (`reveal()` in
+  `src/review/layout.tsx`).
+- **Agents cite evidence as plain strings** as well as `ArtifactRef`s, in gate items and in decision-log entries
+  (`"datasheets/x.pdf p.1-3"`, `"spec/spec.md R-EMC-01"`); code that reads `.path` must accept both.
 - **`Element.scrollIntoView()` returns a promise in Chromium 158.** `useEffect(() => el.scrollIntoView())`
   therefore returns a non-function and React throws "destroy is not a function" on unmount. Always use a block
   body in effects that call it.
