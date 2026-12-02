@@ -1,7 +1,7 @@
 // Opens app routes in headless Chromium, saves a screenshot of each, and reports console errors, uncaught
 // exceptions, failed requests and any request that leaves the server's origin.
 //   node dev/check-app.mjs --url http://127.0.0.1:8090 [--theme light|dark] [--out .tmp/browser] [--size 1280x800]
-//        [--wait 2500] [--steps dev/flows.mjs] [--device phone|small|landscape|tablet|keyboard|desktop] name=/path[@waitMs] ...
+//        [--wait 2500] [--full] [--steps dev/flows.mjs] [--device phone|small|landscape|tablet|keyboard|desktop] name=/path[@waitMs] ...
 // `--device` emulates a touch device (touch events, `pointer: coarse`, deviceScaleFactor 3; tablet 2) at the
 // preset's size instead of `--size`, and fails a route whose page scrolls horizontally (or whose document, rather
 // than the content area, scrolls at all).
@@ -37,6 +37,10 @@ const device = deviceName ? DEVICES[deviceName] : undefined;
 if (deviceName && !device) throw new Error(`unknown --device ${deviceName}; one of ${Object.keys(DEVICES).join(", ")}`);
 const [width, height] = device ? [device.width, device.height] : option("size", "1280x800").split("x").map(Number);
 const settle = Number(option("wait", "2500"));
+// --full: after the checks, grow the viewport to the content's whole height so the screenshot shows the full page.
+const fullIndex = args.indexOf("--full");
+const full = fullIndex >= 0;
+if (full) args.splice(fullIndex, 1);
 const stepsFile = option("steps");
 const steps = stepsFile ? (await import(pathToFileURL(resolve(stepsFile)).href)).default : {};
 const chromium = process.env.CHROMIUM ?? "chromium";
@@ -187,6 +191,11 @@ try {
 		if (device?.touch) {
 			const wide = await evaluate(OVERFLOW_PROBE);
 			if (wide) problems.push(`page scroll: ${wide}`);
+		}
+		if (full) {
+			const tall = await evaluate(`(() => { const c = document.querySelector(".content"); return c ? Math.ceil(c.scrollHeight + c.getBoundingClientRect().top) : document.body.scrollHeight; })()`);
+			await send("Emulation.setDeviceMetricsOverride", { width, height: Math.min(Math.max(tall, height), 16000), deviceScaleFactor: Math.min(device?.scale ?? 1, 2), mobile: device?.touch ?? false }, sessionId);
+			await sleep(800);
 		}
 		const shot = await send("Page.captureScreenshot", { format: "png" }, sessionId);
 		const file = join(outDir, `${route.name}-${theme}.png`);

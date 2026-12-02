@@ -8,6 +8,7 @@ import { MockBackend, type MockRequest } from "../src/mock/backend.js";
 import * as data from "../src/mock/data.js";
 import { installMock } from "../src/mock/install.js";
 import { navigate } from "../src/router.js";
+import { foldGate } from "../src/gatefold.js";
 import { feedRows, mainArtifact } from "../src/screens/Run.js";
 import { ProjectStore, type ActivityItem } from "../src/store.js";
 
@@ -65,7 +66,7 @@ describe("projects", () => {
 		fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Bench Meter" } });
 		fireEvent.change(screen.getByLabelText(/^Brief/), { target: { value: "something like a USB power meter" } });
 		fireEvent.click(screen.getByRole("button", { name: "Create and start" }));
-		await screen.findByRole("heading", { name: "Run" });
+		await screen.findByRole("heading", { name: "Overview" });
 		expect(bodyOf(backend.last("POST", "/api/projects"))).toEqual({ name: "Bench Meter", brief: "something like a USB power meter", start: true });
 		expect(window.location.pathname).toBe("/projects/bench-meter");
 	});
@@ -124,9 +125,47 @@ describe("models", () => {
 	});
 });
 
+describe("overview and stage pages", () => {
+	it("gives one row per stage whose numbers open the stage's tabs, and a stage page with its round's checks", async () => {
+		open(PROJECT);
+		const stages = await screen.findByRole("list", { name: "Stages" });
+		const row = stages.querySelector<HTMLElement>('[data-stage="routing"]') ?? expect.fail("no routing row");
+		const failing = within(row).getByRole("link", { name: /1\s*checks failing/ });
+		expect(failing.getAttribute("href")).toBe(`${PROJECT}/stages/routing/checks`);
+		expect(within(row).getByRole("link", { name: /2\s*blocking/ }).getAttribute("href")).toBe(`${PROJECT}/stages/routing/reviews`);
+
+		fireEvent.click(failing);
+		await screen.findByRole("heading", { level: 1, name: "Routing" });
+		const tabs = screen.getByRole("navigation", { name: "Stage sections" });
+		expect(within(tabs).getByRole("link", { name: /Checks/ }).getAttribute("aria-current")).toBe("page");
+		// The latest round is shown; failing checks first and open.
+		expect(await screen.findByText(/checks fail\. Deterministic checks run before any critic\./)).toBeTruthy();
+		fireEvent.click(within(tabs).getByRole("link", { name: /Reviews/ }));
+		expect(window.location.pathname).toBe(`${PROJECT}/stages/routing/reviews`);
+	});
+});
+
+describe("gate cards", () => {
+	it("folds an assumption or risk into the decision it shares decision-log entries with, and leaves the rest loose", () => {
+		const item = (id: string, kind: string, decisionIds: string[], feature?: string) => ({ id, kind, title: id, proposal: "", decisionIds, ...(feature ? { feature } : {}) }) as unknown as Parameters<typeof foldGate>[0][number];
+		const folded = foldGate([
+			item("G-STACKUP", "decision", ["D-1", "D-2", "D-3"], "mech"),
+			item("G-BUDGET", "budget", ["D-3", "D-9"]),
+			item("G-RISK-THERMAL", "risk", ["D-2", "D-3"]),
+			item("G-A-ENV", "assumption", ["D-3"]),
+			item("G-RISK-EMC", "risk", ["D-7"]),
+		]);
+		expect(folded.cards.map((card) => [card.item.id, card.related.map((entry) => entry.id)])).toEqual([
+			["G-STACKUP", ["G-RISK-THERMAL", "G-A-ENV"]],
+			["G-BUDGET", []],
+		]);
+		expect(folded.loose.map((entry) => entry.id)).toEqual(["G-RISK-EMC"]);
+	});
+});
+
 describe("run", () => {
 	it("updates the timeline from the event stream and shows an owner-accepted stage as such", async () => {
-		open(PROJECT);
+		open(`${PROJECT}/live`);
 		const stages = await screen.findByRole("list", { name: "Stages" });
 		const row = (key: string): HTMLElement => stages.querySelector<HTMLElement>(`[data-stage="${key}"]`) ?? expect.fail(`no row for ${key}`);
 		expect(within(row("pcb-setup")).getByText("Accepted by owner")).toBeTruthy();
@@ -163,7 +202,7 @@ describe("run", () => {
 	});
 
 	it("shows a stage reopened by a later one, the later one waiting, and what the harness did in the activity", async () => {
-		open(PROJECT);
+		open(`${PROJECT}/live`);
 		const stages = await screen.findByRole("list", { name: "Stages" });
 		const row = (key: string): HTMLElement => stages.querySelector<HTMLElement>(`[data-stage="${key}"]`) ?? expect.fail(`no row for ${key}`);
 		await within(row("routing")).findByText("Reviewing");
@@ -192,7 +231,7 @@ describe("run", () => {
 		const thinking = { conversationId: 22, role: "generator", stageKey: "routing", phase: "thinking", since, lastActivityAt: new Date().toISOString(), thinking: "Weighing the return path of the VBUS loop", thinkingChars: 12_400 } as const;
 		// As after a reload or a restart of the service: the first state already says an answer is streaming.
 		backend.setRun(data.SLUG, { ...backend.run(data.SLUG), live: [thinking], lastActivityAt: thinking.lastActivityAt });
-		open(PROJECT);
+		open(`${PROJECT}/live`);
 		const now = await screen.findByRole("status", { name: "What the agents are doing now" });
 		expect(within(now).getByText("Thinking")).toBeTruthy();
 		expect(within(now).getByText(/for 1 min 3\d s/)).toBeTruthy();
@@ -216,7 +255,7 @@ describe("run", () => {
 		["Accept as is", "accept-as-is"],
 		["Stop the run", "stop"],
 	] as const)("the escalation window sends “%s”", async (button, action) => {
-		open("/projects/led-driver");
+		open("/projects/led-driver/live");
 		const dialog = await screen.findByRole("dialog");
 		expect(within(dialog).getByText(/reached the cost limit set for it/)).toBeTruthy();
 		expect(within(dialog).getByText(data.escalation.summary)).toBeTruthy();
@@ -228,7 +267,7 @@ describe("run", () => {
 
 	it("still shows an escalation of a run recorded when stages had a round limit", async () => {
 		backend.setRun("led-driver", { ...backend.run("led-driver"), escalation: data.oldEscalation });
-		open("/projects/led-driver");
+		open("/projects/led-driver/live");
 		const dialog = await screen.findByRole("dialog");
 		expect(within(dialog).getByText("iteration-limit")).toBeTruthy();
 		expect(within(dialog).getByText(/used every review round an older run allowed/)).toBeTruthy();
@@ -379,7 +418,7 @@ describe("gate", () => {
 
 	it("approves with one click and exactly the decision shown", async () => {
 		open("/projects/bench-supply/gate");
-		await screen.findByText("Four-switch buck-boost with TPS55288");
+		await screen.findByRole("heading", { name: "Four-switch buck-boost with TPS55288" });
 		expect(screen.getByText(/6 of 6 items approved as proposed/)).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Approve and continue" }));
 		await screen.findByText("You approved this round.");
@@ -416,7 +455,7 @@ describe("gate", () => {
 
 	it("refreshes when the gate was already decided elsewhere (409)", async () => {
 		open("/projects/bench-supply/gate");
-		await screen.findByText("Four-switch buck-boost with TPS55288");
+		await screen.findByRole("heading", { name: "Four-switch buck-boost with TPS55288" });
 		// Another window approved in the meantime.
 		backend.decisions.set("bench-supply", { round: 1, action: "approve", decidedBy: "someone else" });
 		backend.setRun("bench-supply", { ...backend.run("bench-supply"), status: "running", gate: { open: false, round: 1 } });

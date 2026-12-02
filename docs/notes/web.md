@@ -674,3 +674,12 @@ Issues for other owners:
   after a reload. `PartsListResponse` could carry `unsettled: number` per part for the parts list.
 - **harness**: the web reads `StageState.progress` for the row and `progress` events for the feed's stall rows; an
   action is listed when it is `critics`, `change-method`, `effort` or `arbitrate`.
+
+## Concept B: overview and drill-down (2026-12-02, branch `ui-concept-b`)
+
+A UI concept built for the owner's review, answering the 2026-12-01 complaints in `run-observations.md`.
+`packages/web/docs/concepts/b/README.md` has what is built, the screenshots and the limits. Routes: `/projects/:slug` is the overview (the Run
+screen moved to `/projects/:slug/live`), `/projects/:slug/stages/:key[/:tab]` the stage pages,
+`/projects/:slug/analyses/:id` the full-page analysis reader. The gate's body was rewritten
+(`src/gatefold.ts` folds assumptions and risks into decision cards by shared `decisionIds`). Rule for the new pages:
+the content area is the only scroll area.

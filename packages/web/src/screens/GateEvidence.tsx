@@ -7,7 +7,7 @@ import { groupEvidence, type CitedAnalysis, type ItemEvidence } from "../evidenc
 import { artifactLink, routes } from "../links.js";
 import { Link, navigate } from "../router.js";
 import { Badge, Button, ErrorPanel, Icon, cx, formatMoney, formatTime, useAsync, type AsyncState, type IconName, type Tone } from "../ui.js";
-import { analysisVerdict } from "./Analyses.js";
+import { analysisVerdict } from "../analysisList.js";
 
 /* ---------- Data the whole gate page shares ---------- */
 

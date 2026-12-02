@@ -10,6 +10,9 @@ import { Button, ErrorPanel, Icon, Loading, RELEASE_STATUS, RUN_STATUS, StatusBa
 import { usesLibrary } from "./unsettled.js";
 
 const Projects = lazy(() => import("./screens/Projects.js"));
+const Overview = lazy(() => import("./screens/Overview.js"));
+const Stage = lazy(() => import("./screens/Stage.js"));
+const AnalysisReader = lazy(() => import("./screens/AnalysisReader.js"));
 const Run = lazy(() => import("./screens/Run.js"));
 const Gate = lazy(() => import("./screens/Gate.js"));
 const Artifacts = lazy(() => import("./screens/Artifacts.js"));
@@ -63,7 +66,8 @@ function Rail({ pathname, project, open }: { pathname: string; project?: RailPro
 		slug === undefined
 			? []
 			: [
-					{ to: routes.run(slug), label: "Run", icon: "run" },
+					{ to: routes.overview(slug), label: "Overview", icon: "overview" },
+					{ to: routes.live(slug), label: "Live activity", icon: "run" },
 					{ to: routes.gate(slug), label: "Gate", icon: "gate", attention: project?.gateOpen },
 					{ to: routes.artifacts(slug), label: "Artifacts", icon: "files", prefix: true },
 					{ to: routes.reviews(slug), label: "Checks and reviews", icon: "review" },
@@ -232,7 +236,11 @@ function ProjectScreen({ slug, rest, search, count }: { slug: string; rest: stri
 	const sub = tail.join("/");
 	switch (section) {
 		case "":
+			return <Overview slug={slug} />;
+		case "live":
 			return <Run slug={slug} />;
+		case "stages":
+			return <Stage slug={slug} rest={sub} search={search} />;
 		case "gate":
 			return <Gate slug={slug} />;
 		case "artifacts":
@@ -242,7 +250,7 @@ function ProjectScreen({ slug, rest, search, count }: { slug: string; rest: stri
 		case "decisions":
 			return <Decisions slug={slug} />;
 		case "analyses":
-			return <Analyses slug={slug} id={sub === "" ? undefined : sub} />;
+			return sub === "" ? <Analyses slug={slug} id={undefined} /> : <AnalysisReader slug={slug} id={sub} search={search} />;
 		case "metrics":
 			return <Metrics slug={slug} />;
 		case "feedback":

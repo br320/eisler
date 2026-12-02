@@ -1,10 +1,19 @@
 import type { Anchor, ArtifactRef } from "@eisler/contracts";
 import { encodePath } from "./api.js";
 
+export const STAGE_TABS = ["summary", "checks", "reviews", "conversation", "artifacts", "analyses"] as const;
+export type StageTab = (typeof STAGE_TABS)[number];
+
 /** Client routes. Every `href` in the app is built here. */
 export const routes = {
 	projects: (): string => "/",
 	run: (slug: string): string => `/projects/${encodeURIComponent(slug)}`,
+	/** The project overview is the project's home; the live activity screen (the former home) sits under it. */
+	overview: (slug: string): string => routes.run(slug),
+	live: (slug: string): string => `${routes.run(slug)}/live`,
+	/** A stage page: `tab` is one of `STAGE_TABS` (default summary), `round` picks a round on Checks and Reviews. */
+	stage: (slug: string, key: string, tab?: StageTab, round?: number): string =>
+		`${routes.run(slug)}/stages/${encodeURIComponent(key)}${tab === undefined || tab === "summary" ? "" : `/${tab}`}${round === undefined ? "" : `?round=${round}`}`,
 	gate: (slug: string): string => `${routes.run(slug)}/gate`,
 	artifacts: (slug: string): string => `${routes.run(slug)}/artifacts`,
 	reviews: (slug: string): string => `${routes.run(slug)}/reviews`,
