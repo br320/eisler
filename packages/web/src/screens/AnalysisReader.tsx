@@ -2,12 +2,13 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { AnalysisAssertion, AnalysisRun, AnalysisSummary, SourceRef } from "@eisler/contracts";
 import { api, urls } from "../api.js";
 import { sourceLink } from "../components.js";
+import { splitTitle } from "../analysisList.js";
 import { Breadcrumbs, Clamp, Fold, JumpBar, useProjectRecords } from "../concept.js";
 import { routes } from "../links.js";
 import { Link } from "../router.js";
 import { stageName } from "../rounds.js";
 import { useProjectLive } from "../store.js";
-import { Async, Badge, Empty, ErrorPanel, Loading, formatDuration, formatTime, useAsync } from "../ui.js";
+import { Async, Badge, Empty, cx, ErrorPanel, Loading, formatDuration, formatTime, useAsync } from "../ui.js";
 import { analysisVerdict } from "../analysisList.js";
 
 /**
@@ -303,6 +304,20 @@ function ReaderBody({ slug, summary, search }: { slug: string; summary: Analysis
 	);
 }
 
+function AnalysisHeader({ crumbs, title, children }: { crumbs: ReactNode; title: string; children: ReactNode }): ReactNode {
+	const { head, rest } = splitTitle(title);
+	return (
+		<header className="page-header">
+			<div className="page-header__text">
+				{crumbs}
+				<h1 className={cx("page-header__title", head.length > 80 && "page-header__title--long")}>{head}</h1>
+				{rest ? <p className="page-header__subtitle">{rest}</p> : null}
+				{children}
+			</div>
+		</header>
+	);
+}
+
 export default function AnalysisReader({ slug, id, search }: { slug: string; id: string; search: string }): ReactNode {
 	const live = useProjectLive();
 	const records = useProjectRecords(slug);
@@ -322,10 +337,8 @@ export default function AnalysisReader({ slug, id, search }: { slug: string; id:
 					const verdict = analysisVerdict(summary);
 					return (
 						<>
-							<Breadcrumbs items={crumbs} />
-							<header className="stagehead">
-								<h1 className="page-header__title">{summary.definition.title || id}</h1>
-								<div className="stagehead__facts">
+							<AnalysisHeader crumbs={<Breadcrumbs items={crumbs} />} title={summary.definition.title || id}>
+								<div className="page-header__meta">
 									<Badge tone={verdict.tone} icon={verdict.icon}>
 										{verdict.label}
 									</Badge>
@@ -334,7 +347,7 @@ export default function AnalysisReader({ slug, id, search }: { slug: string; id:
 								</div>
 								<Clamp text={summary.loadError ?? summary.definition.purpose} />
 								{summary.stale ? <p className="ev-notice ev-notice--warning">The inputs or the files this analysis depends on changed after the latest run: its results describe an older design.</p> : null}
-							</header>
+							</AnalysisHeader>
 							{summary.loadError ? null : <ReaderBody slug={slug} summary={summary} search={search} />}
 						</>
 					);

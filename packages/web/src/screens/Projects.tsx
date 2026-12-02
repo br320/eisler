@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
-import type { HealthResponse, ProjectResponse } from "@eisler/contracts";
+import type { HealthResponse, ProjectResponse, ProjectSummary } from "@eisler/contracts";
 import { api } from "../api.js";
 import { routes } from "../links.js";
 import { Link, navigate } from "../router.js";
-import { Async, Badge, Button, Empty, ErrorPanel, Field, PageHeader, RUN_STATUS, StatusBadge, formatAge, useAsync } from "../ui.js";
+import { Async, Badge, Button, Empty, ErrorPanel, Field, Icon, PageHeader, RUN_STATUS, StatusBadge, formatAge, formatMoney, useAsync } from "../ui.js";
 
 type Health = HealthResponse;
 
@@ -131,10 +131,13 @@ function NewProject({ onCreated, blockers }: { onCreated: () => void; blockers: 
 	}
 
 	return (
-		<section className="section" aria-labelledby="new-project">
-			<h2 id="new-project" className="section__title">
-				New project
-			</h2>
+		<section className="section new-project" aria-labelledby="new-project">
+			<div className="new-project__head">
+				<h2 id="new-project" className="section__title">
+					New project
+				</h2>
+				<p className="ev-muted">Describe the board; Eisler takes it from there.</p>
+			</div>
 			<form
 				className="stack"
 				onSubmit={(event) => {
@@ -143,7 +146,7 @@ function NewProject({ onCreated, blockers }: { onCreated: () => void; blockers: 
 				}}
 			>
 				<Field label="Name">
-					<input className="ev-input" value={name} onChange={(event) => setName(event.target.value)} placeholder="USB-PD source" />
+					<input id="new-project-name" className="ev-input" value={name} onChange={(event) => setName(event.target.value)} placeholder="USB-PD source" />
 				</Field>
 				<Field label="Brief" hint="Loose is fine. Eisler derives the specification, marks every assumption, and asks you to confirm them once, at the gate.">
 					<textarea
@@ -167,59 +170,107 @@ function NewProject({ onCreated, blockers }: { onCreated: () => void; blockers: 
 	);
 }
 
+/** What a project row shows beyond the summary: the current stage's title and the cost so far, when they load. */
+interface RunFacts {
+	readonly stageTitle?: string;
+	readonly costUsd?: number;
+}
+
+async function runFacts(projects: readonly ProjectSummary[]): Promise<ReadonlyMap<string, RunFacts>> {
+	const entries = await Promise.all(
+		projects.map(async (project): Promise<[string, RunFacts]> => {
+			try {
+				const { run } = await api.getProject(project.slug);
+				return [project.slug, { stageTitle: run.stages.find((stage) => stage.key === run.currentStage)?.title, costUsd: run.costUsd }];
+			} catch {
+				// The row still shows everything the list itself says; only these two extras are missing.
+				return [project.slug, {}];
+			}
+		}),
+	);
+	return new Map(entries);
+}
+
+function ProjectCard({ project, facts }: { project: ProjectSummary; facts: RunFacts | undefined }): ReactNode {
+	const waiting = project.status === "awaiting-gate";
+	return (
+		<li>
+			<Link className={waiting ? "proj proj--attention" : "proj"} to={routes.run(project.slug)}>
+				<span className="proj__main">
+					<span className="proj__name">{project.name}</span>
+					<span className="proj__stage">
+						{facts?.stageTitle ?? project.currentStage ?? "Not started"}
+					</span>
+				</span>
+				<span className="proj__side">
+					<StatusBadge table={RUN_STATUS} status={project.status} />
+					<span className="proj__facts">
+						{facts?.costUsd !== undefined ? <span className="proj__cost">{formatMoney(facts.costUsd)}</span> : null}
+						<span title={project.updatedAt}>{formatAge(project.updatedAt)}</span>
+					</span>
+				</span>
+				<Icon name="chevron" className="proj__go" />
+			</Link>
+		</li>
+	);
+}
+
+function ProjectList({ projects }: { projects: readonly ProjectSummary[] }): ReactNode {
+	const sorted = [...projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+	const facts = useAsync(() => runFacts(sorted), [sorted.map((project) => `${project.slug}@${project.updatedAt}`).join("|")]);
+	return (
+		<ul className="proj-list" aria-label="Projects">
+			{sorted.map((project) => (
+				<ProjectCard key={project.slug} project={project} facts={facts.data?.get(project.slug)} />
+			))}
+		</ul>
+	);
+}
+
+/** Takes the owner to the form (on a phone it sits below the list) and puts the cursor in its first field. */
+function focusNewProject(): void {
+	const field = document.getElementById("new-project-name");
+	field?.scrollIntoView({ block: "center", behavior: "smooth" });
+	field?.focus({ preventScroll: true });
+}
+
 export default function Projects(): ReactNode {
 	const projects = useAsync(() => api.listProjects(), []);
 	const health = useAsync(() => api.health(), []);
+	const count = projects.data?.projects.length;
 	return (
-		<div className="page">
-			<PageHeader title="Projects" lead="Each project runs from a brief to manufacturing files, and stops for you once: at the gate after the concept." />
-			{health.data ? <HealthStrip health={health.data} /> : health.error ? <ErrorPanel compact title="Server health is unknown" error={health.error} onRetry={health.reload} /> : null}
-			<div className="split">
-				<section className="section split__main" aria-labelledby="project-list">
-					<h2 id="project-list" className="section__title">
-						All projects
+		<div className="page projects-page">
+			<PageHeader
+				title="Projects"
+				lead="Each project runs from a brief to manufacturing files, and stops for you once: at the gate after the concept."
+				meta={health.data ? <HealthStrip health={health.data} /> : undefined}
+				actions={
+					count !== undefined && count > 0 ? (
+						<Button variant="primary" onClick={focusNewProject}>
+							<Icon name="play" /> New project
+						</Button>
+					) : undefined
+				}
+			/>
+			{health.error ? <ErrorPanel compact title="Server health is unknown" error={health.error} onRetry={health.reload} /> : null}
+			<div className="projects">
+				<section className="projects__list" aria-labelledby="project-list">
+					<h2 id="project-list" className="projects__heading">
+						Your projects {count ? <span className="ev-count">{count}</span> : null}
 					</h2>
 					<Async state={projects} what="the projects">
 						{(data) =>
 							data.projects.length === 0 ? (
-								<Empty title="No projects yet">Write a brief on the right; the project appears here as soon as it is created.</Empty>
+								<Empty title="No projects yet" icon="projects">
+									Write a brief in the form; the project appears here as soon as it is created, and its run starts right away.
+								</Empty>
 							) : (
-								<table className="ev-table table-cards">
-									<thead>
-										<tr>
-											<th>Project</th>
-											<th>Status</th>
-											<th>Stage</th>
-											<th>Last update</th>
-										</tr>
-									</thead>
-									<tbody>
-										{[...data.projects]
-											.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-											.map((project) => (
-												<tr key={project.slug}>
-													<td>
-														<Link className="ev-link strong table-cards__primary" to={routes.run(project.slug)}>
-															{project.name}
-														</Link>
-														<div className="ev-muted ev-ref">{project.slug}</div>
-													</td>
-													<td data-label="Status">
-														<StatusBadge table={RUN_STATUS} status={project.status} />
-													</td>
-													<td data-label="Stage">{project.currentStage ?? "—"}</td>
-													<td data-label="Updated" title={project.updatedAt}>
-														{formatAge(project.updatedAt)}
-													</td>
-												</tr>
-											))}
-									</tbody>
-								</table>
+								<ProjectList projects={data.projects} />
 							)
 						}
 					</Async>
 				</section>
-				<div className="split__side">
+				<div className="projects__new">
 					<NewProject blockers={runBlockers(health.data)} onCreated={projects.reload} />
 				</div>
 			</div>

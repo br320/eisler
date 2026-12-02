@@ -1,91 +1,167 @@
-# Concept B: overview and drill-down
+# Concept B: overview and drill-down (polished)
 
-A calm, page-based layout. The project opens on an **overview** that fits one desktop screen: one row per
-stage or concept feature, and every number in it is a link. A row opens a **stage page** with link tabs
-(Summary, Checks, Reviews, Conversation, Artifacts, Analyses) and breadcrumbs back. An **analysis** is a
-full page of its own. The **gate** is a short decision page: a summary, one card per decision with its
-assumptions and risks folded in, and a drawer for the rest.
+The project opens on an **overview**: one row per stage or concept feature, and every number in it is a link.
+A row opens a **stage page** with link tabs: Summary, Checks, Reviews, Conversation, Artifacts and Analyses. An
+**analysis** is a full page of its own. The **gate** is a short decision page: one card per decision, with its
+assumptions and risks folded in, and a decision bar pinned to the bottom.
 
-One rule holds on every new page: **the content area is the only scroll area.** Long lists start folded,
-tables become rows that wrap, code wraps instead of scrolling sideways. Long things go to their own page. The
-one exception is the gate's details drawer, an overlay that locks the page behind it while open.
+The polish pass (2026-12-02) made B the whole app rather than four new pages beside the old ones:
 
-All screenshots use the real `usb-pd-source` run: 8 stages, 23 rounds, 121 check results, 40 reviews with 180
-findings, 51 analyses and a 27-item gate package. The data is a private copy served on port 8092. Light theme:
-`desktop/` is 1440×900 and `phone/` is 390×844 at scale 3; both show the first screen only. `full-*` holds
-full-page captures.
+- one way to each thing;
+- one shell for desktop and phone;
+- one set of tokens;
+- one scroll area per page.
 
-| Screen | Desktop | Phone |
-|---|---|---|
-| Overview | `desktop/1-overview-light.png` | `phone/1-overview-light.png` |
-| Stage, summary tab | `desktop/2-stage-summary-light.png` | `phone/2-stage-summary-light.png` |
-| Stage, checks of round 2 | `desktop/3-stage-checks-light.png` | `phone/3-stage-checks-light.png` |
-| Stage, reviews of round 4 | `desktop/4-stage-reviews-light.png` | `phone/4-stage-reviews-light.png` |
-| Stage, conversation (and one entry open, tool calls only) | `desktop/5-stage-conversation-light.png`, `desktop/convo-open-light.png` | `phone/5-…`, `phone/convo-open-light.png` |
-| Analysis reader | `desktop/6-analysis-light.png`, `full-desktop/6-analysis-light.png` | `phone/6-analysis-light.png` |
-| Gate | `desktop/7-gate-light.png`, `full-desktop/7-gate-light.png` | `phone/7-gate-light.png`, `full-phone/7-gate-light.png` |
-| Gate, details drawer / budgets and BOM drawer | `desktop/gate-details-light.png`, `desktop/gate-bom-light.png` | `phone/gate-details-light.png`, `phone/gate-bom-light.png` |
+The phone layout is built to be packaged as an Android WebView app.
 
-## What it fixes from the owner's list (run-observations, 2026-12-01)
+## Screenshots
 
-| Complaint | What the concept does |
+`polished/desktop/` is 1440×900; `polished/phone/` is 390×844 at scale 2. Each screen is in light and dark
+(`-light.png`, `-dark.png`), first screen only. The screenshots use three sources:
+
+- **Real data:** a private copy of the `usb-pd-source` run, read through `dev/serve-snapshot.ts`. That is a
+  read-only server: no harness, no model sign-in, nothing resumed.
+- **Real data with the gate open:** the same copy, with the run shown as waiting at its gate and without the
+  stored decision, so the undecided state can be seen.
+- **Mock backend:** `vite --mode mock`, for Models, Report and a running run.
+
+`dev/shots-concept-b.sh` takes them all.
+
+| Screen | Files |
 |---|---|
-| An analysis shows two scroll containers | The analysis reader is a plain page. At a glance: assertions passed, results, runs, last run. Then jump links, then assertions (failing ones first; passing ones folded after 6), results (folded after 12 of 148), charts at full width, inputs with sources, the script and log (fetched when opened, wrapped) and the run history. Nothing scrolls inside it. |
-| Nested scroll areas in general | No new page sets `overflow: auto`. Tables are replaced by wrapping rows (`.kv`, `.list-rows`, `.rt`). Tabs, round chips and filter chips wrap instead of scrolling sideways. |
-| Checks and reviews are one long page of every stage | Each stage has its own Checks and Reviews tabs, with one round at a time chosen by round chips (rounds with a failure are drawn red). Failing checks start open and passing ones are one folded line each. Findings are one line each (severity, id, title, the generator's answer), blocking ones first. A round is an address (`…/stages/concept%3Amechanics-thermal/reviews?round=4`), so the owner can link to it or come back to it. |
-| Conversations are one long page | The Conversation tab lists the stage's conversations: generator, plus each critic labelled with its round. A filter shows everything, answers, tool calls, harness messages or errors, with counts. Harness messages that start a round give jump links. Each entry is one line that opens in place. |
-| Hard to get to what to review | The overview is the project home. Each row shows status, a progress sparkline (failing checks plus blocking findings per round), rounds, failing checks, blocking findings, analyses (with how many to look at), and cost. Each number opens the matching tab. The totals link to the first stage that has the problem. |
-| The gate repeats itself (27 items) | One card per decision, question, BOM or budget item: 15 cards here. An assumption or risk is folded into the card it shares the most decision-log entries (`decisionIds`) with. That folds 8 items here; 4 share no entry and are listed once at the end. The summary shows its first sentence; the rest is folded. A numbered index of the decisions (with "N to change" marks) jumps to each card. Basis, consequence of change, alternatives and evidence move to a per-card details drawer. Budgets and the BOM move to a second drawer. Each item still has its own Approve / Change, so what is sent is unchanged. |
+| Overview | `1-overview` |
+| Stage: summary, checks, reviews (round 4), conversation | `2-stage-summary`, `3-stage-checks`, `4-stage-reviews`, `5-stage-conversation` |
+| Analysis reader, analyses list | `6-analysis`, `7-analyses` |
+| Live activity (stopped run, real), and running (mock) | `8-live`, `32-live-running` |
+| Artifacts: browser, and one open document | `9-artifacts`, `10-artifact` |
+| Decision log, Cost and capability, Feedback | `11-decisions`, `12-metrics`, `13-feedback` |
+| Library, Projects (real), Projects (mock, three projects) | `14-library`, `15-projects`, `33-projects` |
+| Gate, undecided: everything approved, and one item marked Change with no note yet | `20-gate-open`, `21-gate-change` |
+| Gate on mock data (undecided) | `34-gate-mock` |
+| Models, Report | `30-models`, `31-report` |
+| Phone only: the More sheet | `phone/40-more` |
 
-## Built and sketched
+The screenshots of the unpolished concept are still in `desktop/`, `phone/`, `full-desktop/` and `full-phone/`
+for comparison.
 
-Built in `packages/web` against the existing API. There are no server or contract changes.
+## What changed, by screen
 
-- `src/screens/Overview.tsx`: the project home at `/projects/:slug`. The former Run screen is now
-  **Live activity** at `/projects/:slug/live`, unchanged. The overview links to it from the run's status line and from an
-  escalation card.
-- `src/screens/Stage.tsx`: `/projects/:slug/stages/:key[/:tab][?round=N|?c=<conversation>&kind=…]`.
-- `src/screens/ConversationReader.tsx`: the condensed conversation, used by the Conversation tab.
-- `src/screens/AnalysisReader.tsx`: `/projects/:slug/analyses/:id[?run=<runId>]`. `/analyses` is now a list grouped by stage.
-- `src/screens/Gate.tsx`: rewritten body. `buildDecision`, `choicesOf`, the notes rule and the 409 handling are unchanged.
-  A sticky decision bar holds the two buttons; the note and name are folded into it.
-- `src/gatefold.ts` (how items fold into cards), `src/rounds.ts` (per-stage figures from checks, reviews,
-  metrics and analyses), `src/concept.tsx` (breadcrumbs, link tabs, round picker, stat links, folds, the
-  shared record loader), `src/analysisList.tsx`, `src/concept.css`.
-- `dev/check-app.mjs` gained `--full` (full-page capture). `dev/flows-concept-b.mjs` holds the steps behind
-  the drawer and open-entry screenshots.
-- Tests: the run tests now open `/live`. New tests cover the overview's row links leading to a stage tab, and
-  gate folding.
+**Shell (`App.tsx`, `shell.css`)**
+- The rail lists each place once. Project: Overview, Gate, Live activity, Artifacts, Analyses, Decision log,
+  Feedback, Report, Cost and capability. Then Eisler: Projects, Library, Models.
+- "Checks and reviews" is gone from the navigation. Its content lives on the stage pages, and its address
+  (`/projects/:slug/reviews`) redirects to the overview with `replace`, so the back button does not bounce.
+  The waiver panel ("Accept for this design…") moved to the stage's Checks tab, on the failing checks of the
+  latest round. "Needs an in-person check" moved to the overview, and also shows on that Checks tab when the
+  library status check fails. `screens/Reviews.tsx` is deleted; `responsesTo` moved to `rounds.ts`.
+- Rail items stay lit on their sub-pages. Overview stays lit on stage pages, Live activity on transcripts.
+- Desktop top bar: the project name, the run's status, the current stage as a link, the library status and
+  the cost. At 1024–1180 px the rail shrinks to icons.
+- **Phone (below 1024 px):**
+  - **App bar** (52 px plus the safe-area inset): a back arrow and the project's name. The back arrow goes to
+    the page's parent in the app's own hierarchy (`parentOf` in `App.tsx`): stage → overview,
+    analysis → analyses, artifact → artifacts, part → library, overview → projects. The Android back button
+    follows the browser history as usual.
+  - **Bottom navigation** (58 px plus the inset): Overview, Gate (with a dot while it waits), Live, Artifacts,
+    More. Outside a project: Projects, Library, Models, More.
+  - **More** opens the full menu as a bottom sheet with two columns of 48-px rows, the theme switch and a close
+    button. It closes on Escape, a tap outside it, or navigation.
+  - The run's status and cost no longer take a bar of their own; they are on the overview.
+  - First-screen chrome went from about 230 px to 52 px (top), plus 58 px at the bottom.
+  - The gate banner is one line with its button.
+- `index.html`: `theme-color` for light and dark, `mobile-web-app-capable` and `format-detection`, plus the
+  viewport (`viewport-fit=cover`, `interactive-widget=resizes-content`). `theme.ts` keeps `theme-color` in step
+  when the owner picks a theme, so a WebView's system bar matches the app bar.
+- **Tokens (`shell.css`):** one palette per theme, the type scale (14 px body on desktop, 15 px on phone, 24 px
+  page titles), 8/12 px radii, a lift shadow for overlays and hover tones. They override the viewers' `--ev-*`
+  defaults, so the viewers match the app.
+- Neutral badges are visible on the page background. Focus rings show for keyboard focus only.
+- `.content` is positioned on every width, which fixes the document scrolling on desktop: visually hidden
+  labels had made the page scroll away from the rail.
 
-Sketched only, or left as it was:
+**Shared pieces (`ui.tsx`)**
+- `PageHeader` takes breadcrumbs, a title, a lead, a meta line and actions, with the primary action last. Every
+  page uses it. On phones the breadcrumbs hide, because the back arrow does their work.
+- `Empty` has an icon and a calmer frame. `Loading` and `ErrorPanel` match it.
+- `.hide-phone` hides what the bottom navigation already offers.
 
-- The rail still lists the old Checks and reviews, Decision log, Artifacts and Capability screens. In this
-  concept they would become per-stage tabs or links from the overview. They were not removed.
-- The analysis run comparison of the old viewer is not on the reader. History rows switch the shown run
-  (`?run=`), but nothing compares two runs.
-- "Review despite failing checks" and the stage's comment button are still only on Live activity. They
-  belong on the stage page.
-- The gate's decision bar only appears while the run waits at the gate. The real run's round was already
-  decided, so the screenshots show the decided state. The interactive state is covered by the existing
-  gate tests on mock data.
-- The topbar and the menu bar of the app shell are unchanged. On a phone they take about 230 px of the
-  first screen.
+**Overview**
+- The header carries the run's status, where it is and when it last moved. Its action is "Live activity", or
+  "Open the gate" (primary) while the gate waits; on a phone the Live action is left to the bottom navigation.
+- The totals are tiles: five across on desktop, three across on a phone, with the cost taking the rest of the
+  last row.
+- Rows are 52 px tall with a hover tone. The group heading for concept features is quiet.
 
-## Trade-offs and limits
+**Stage page**
+- `PageHeader` with the feature's stage, its status, rounds, cost and start time.
+- On desktop the tabs are a tab bar. On a phone they are a 3×2 segmented control with 44 px targets, and only
+  counts that need attention are shown.
+- The rounds table is in columns on desktop.
+- Conversation tab: on desktop, the 13 conversation chips are grouped into rows. Generator first, then one row
+  per review round with its two critics. On a phone it is a select.
+- Empty states have icons.
 
-- **The overview fits one desktop screen, but not a phone.** At 390×844, 5 of 8 rows show. To save space, a
-  phone row leaves out its zero figures (no failing checks, no blocking findings).
-- **Folding by `decisionIds` is a heuristic** on an agent field outside the contract. With no shared entry an
-  item stays loose, and nothing is ever hidden. It removes repetition from the layout, not from the package.
-  The real fix (one item per decision, about 10–12 items) still belongs in the harness brief and in
-  `harness.gate-package`.
-- **Critic rounds in the conversation list are inferred** from the order of conversations. Critics start
-  once per review round, so the order matches unless a stage was retried or reopened. The run state has no
-  round per conversation; a contract field would make this exact.
-- **The stage page's "now" figures come from the run state's latest round.** A stage reopened after the
-  gate shows round 4 "pending" with 0 checks until its next round runs. Earlier rounds stay on the round chips.
-- **The records loader fetches every round's checks once** (`/checks?iteration=all`, about 120 results here)
-  and caches them per project and event-stream version, so moving between tabs refetches nothing. A much
-  longer run would want a per-stage endpoint.
-- **The drawer is the one place with its own scroll.** It is an overlay with the page locked behind it.
-  Inline expansion would have made the gate long again.
+**Analysis reader and analyses list**
+- A long agent-written title is split at its first colon: the heading, then the rest as a line under it
+  (`splitTitle` in `analysisList.tsx`). The list uses the same split, so rows lead with a short bold name.
+- A list inside a section card no longer draws a second frame.
+
+**Gate**
+- The header reads "Owner gate", with a lead, the round, and either "Waiting for your decision" or "Decided".
+- **Decision bar, undecided state:**
+  - The bar floats at the bottom of the content, with a status icon, a headline ("27 of 27 items approved as
+    proposed" or "26 of 27 …, 1 to change") and a line that says what is missing ("Say what to change for the
+    item marked “Change”.").
+  - It has three actions: Note (opens the note and name fields), Send back with changes, and Approve and
+    continue (primary).
+  - On a phone it is a bottom sheet edge to edge, with 48-px buttons ("Send back" there, with the full name as
+    its accessible label).
+  - What is sent is unchanged.
+- Approve / Change are two pill toggles, green and amber, 44 px tall on a phone.
+- "Folded in" says "1 risk" or "2 assumptions and 1 risk" instead of "0 assumption(s), 1 risk(s)".
+- The summary's figures sit in a ruled band.
+
+**Live activity, transcript** (`screens/Run.tsx`, `screens/Transcript.tsx`, `css/live.css`)
+- One scroll area. The stage list and the activity feed no longer scroll inside their own boxes.
+- The left column holds "Now" (the live agents, or why none is working, and the comment button) and
+  "Activity" (the latest 40 steps, with "Show 40 earlier steps").
+- The right column holds the stages. Each stage links to its stage page and shows only what is happening now.
+- The transcript has breadcrumbs back to the stage's Conversation tab and reads in the normal font.
+
+**Artifacts, Library** (`screens/Artifacts.tsx`, `screens/Library.tsx`, `css/files.css`)
+- The artifact list has a header with a count and a filter, and foldable kinds. Large groups (121 check results,
+  112 datasheets) start folded.
+- Each entry has a context line, so the five `proposal.md` files can be told apart by feature.
+- With nothing open, the page shows a "Start with" grid.
+- An open artifact on desktop: the list pane, then one column. The viewer fills the first screen; Comments and
+  Provenance follow as cards.
+- On a phone you see either the list or the artifact. Documents flow at their own height, and drawings get a
+  fixed-height canvas.
+- Library parts are a linked list: columns on desktop, cards on a phone.
+- Part and item pages use the same header pattern. Their tables become cards on a phone.
+
+**Projects, Models, Cost and capability, Feedback, Decision log, Report** (`css/admin.css`)
+- Brought into the same header, section and card patterns.
+- Tables become cards or priority columns on a phone; there is no sideways scroll.
+
+## Rules every page keeps
+
+- The content area is the only scroll area. The exceptions are overlays (the gate's details drawer and the
+  phone's More sheet) and drawing canvases.
+- No sideways page scroll at 360 px and up. `check-app.mjs --device phone` fails a route that scrolls the
+  document or scrolls sideways.
+- Touch targets are at least 44 px on a phone, and nothing depends on hover: titles only add to what is shown.
+- Status is always an icon and a word; red, amber and green are used only for status.
+
+## Left rough
+
+- The decision bar's note field opens inside the bar. On a phone with the keyboard open, the bar plus keyboard
+  leave little of the cards in view. That is acceptable for a note, but not tried on a device.
+- "Review despite failing checks" and the stage comment button stay on Live activity's stage rows. They are not
+  on the stage page.
+- The analysis reader still has no run comparison.
+- Folding gate items by `decisionIds` is still a heuristic on an agent field. The real fix, one item per
+  decision, belongs in the harness.
+- The phone layout was checked in headless Chromium with touch emulation, not on a device or inside an
+  Android WebView. The WebView wrapper should let the page draw under the system bars (edge to edge) for the
+  safe-area insets to apply, and pass the hardware back button to `history.back()`.

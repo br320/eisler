@@ -8,7 +8,7 @@ import { useProjectLive, useProjectStore } from "../store.js";
 import { Breadcrumbs, Clamp } from "../concept.js";
 import { foldGate, leadSentence, type GateCard } from "../gatefold.js";
 import { BomBreakdown, BudgetMeters, GateDataContext, ItemEvidenceView, type GateData } from "./GateEvidence.js";
-import { Async, Badge, Button, Empty, ErrorPanel, FEEDBACK_STATUS, Field, Icon, RELEASE_STATUS, StatusBadge, cx, formatMoney, formatTime, isConflict, useAsync, useOwnerName } from "../ui.js";
+import { Async, Badge, Button, Empty, ErrorPanel, FEEDBACK_STATUS, Field, Icon, PageHeader, RELEASE_STATUS, StatusBadge, cx, formatMoney, formatTime, isConflict, useAsync, useOwnerName } from "../ui.js";
 
 type Choice = { readonly action: "approve" | "change"; readonly note: string };
 
@@ -187,29 +187,19 @@ function BomTable({ slug, bom }: { slug: string; bom: ProjectBom }): ReactNode {
 	);
 }
 
-function DecisionSummary({ pkg, choices, note }: { pkg: GatePackage; choices: ReadonlyMap<string, Choice>; note: string }): ReactNode {
-	const changed = pkg.items.filter((item) => choices.get(item.id)?.action === "change");
-	return (
-		<div className="gate-summary" aria-live="polite">
-			<h3 className="ev-label">What will be sent</h3>
-			<p>
-				Round {pkg.round}: {pkg.items.length - changed.length} of {pkg.items.length} items approved as proposed{changed.length > 0 ? `, ${changed.length} to change:` : "."}
-			</p>
-			{changed.length > 0 ? (
-				<ul className="plain-list">
-					{changed.map((item) => (
-						<li key={item.id}>
-							<strong>{item.title}</strong> — {choices.get(item.id)?.note.trim() || <span className="unknown">no note yet</span>}
-						</li>
-					))}
-				</ul>
-			) : null}
-			{note.trim() ? <p>Note: {note.trim()}</p> : null}
-		</div>
-	);
-}
-
 /* ---------- Concept B: one card per decision, assumptions and risks folded in ---------- */
+
+/** "2 assumptions and 1 risk": only the kinds present, counted in words a person would write. */
+function foldedLabel(related: readonly GateItem[]): string {
+	const count = (kind: string, one: string, many: string): string | undefined => {
+		const n = related.filter((entry) => entry.kind === kind).length;
+		return n === 0 ? undefined : `${n} ${n === 1 ? one : many}`;
+	};
+	const parts = [count("assumption", "assumption", "assumptions"), count("risk", "risk", "risks")].filter((part): part is string => part !== undefined);
+	const other = related.filter((entry) => entry.kind !== "assumption" && entry.kind !== "risk").length;
+	if (other > 0) parts.push(`${other} other item${other === 1 ? "" : "s"}`);
+	return parts.join(" and ");
+}
 
 /** Approve / Change for one item, with the note field once it is marked Change. */
 function ChoiceField({ item, choice, locked, onChange, small }: { item: GateItem; choice: Choice; locked: boolean; onChange: (choice: Choice) => void; small?: boolean }): ReactNode {
@@ -283,7 +273,7 @@ function DecisionCard({ card, choiceOf, locked, onChange, onDetails, index }: Ca
 			{related.length > 0 ? (
 				<div className="gcard__fold">
 					<p className="ev-label">
-						Folded in: {related.filter((entry) => entry.kind === "assumption").length} assumption(s), {related.filter((entry) => entry.kind === "risk").length} risk(s)
+						Folded in: {foldedLabel(related)}
 					</p>
 					<ul className="plain-list">
 						{related.map((entry) => (
@@ -363,6 +353,7 @@ function GateBody({ slug, pkg, stored, onDecided, onConflict }: { slug: string; 
 	const [busy, setBusy] = useState<GateDecision["action"]>();
 	const [error, setError] = useState<unknown>();
 	const [commenting, setCommenting] = useState(false);
+	const [noteOpen, setNoteOpen] = useState(false);
 	const [drawer, setDrawer] = useState<DrawerContent>();
 	const closeDrawer = useCallback(() => setDrawer(undefined), []);
 	const bom = useAsync(() => api.projectFile<ProjectBom>(slug, pkg.bom.path || "concept/bom.json"), [slug, pkg.bom.path, pkg.round]);
@@ -551,34 +542,52 @@ function GateBody({ slug, pkg, stored, onDecided, onConflict }: { slug: string; 
 			</aside>
 
 			{locked ? null : (
-				<section className="gbar" aria-labelledby="gate-decide">
+				<section className={cx("gbar", changed.length > 0 && "gbar--change")} aria-labelledby="gate-decide">
 					<h2 id="gate-decide" className="visually-hidden">
 						Your decision
 					</h2>
-					<DecisionSummary pkg={pkg} choices={choices} note={note} />
-					<details className="fold2">
-						<summary className="fold2__summary">
-							<span className="fold2__text">Add a note or your name</span>
-						</summary>
-						<div className="fold2__body gate-decide__fields">
+					<div className="gbar__row">
+						<div className="gbar__status" aria-live="polite">
+							<span className="gbar__icon" aria-hidden="true">
+								<Icon name={changed.length > 0 ? "alert" : "check"} />
+							</span>
+							<span className="gbar__text">
+								<strong>
+									{pkg.items.length - changed.length} of {pkg.items.length} items approved as proposed{changed.length > 0 ? `, ${changed.length} to change` : ""}
+								</strong>
+								<span className={cx("gbar__sub", missingNotes.length > 0 && "gbar__sub--warn")}>
+									{missingNotes.length > 0
+										? `Say what to change for ${missingNotes.length === 1 ? "the item" : `the ${missingNotes.length} items`} marked “Change”.`
+										: changed.length === 0 && note.trim() !== ""
+											? "A note alone sends the round back with it."
+											: `Round ${pkg.round}. Nothing is sent until you press a button.`}
+								</span>
+							</span>
+						</div>
+						<div className="gbar__buttons">
+							<Button variant="quiet" className="gbar__note" aria-expanded={noteOpen} aria-controls="gate-note" onClick={() => setNoteOpen(!noteOpen)} aria-label={note.trim() || decidedBy.trim() ? "Edit the note and your name" : "Add a note or your name"}>
+								<Icon name="comment" />
+								<span className="hide-phone">{note.trim() ? "Note added" : "Note"}</span>
+							</Button>
+							<Button className="gbar__back" aria-label="Send back with changes" busy={busy === "redirect"} disabled={busy !== undefined || missingNotes.length > 0 || (changed.length === 0 && note.trim() === "")} title={redirectBlocked} onClick={() => void send("redirect")}>
+								Send back<span className="hide-phone"> with changes</span>
+							</Button>
+							<Button variant="primary" className="gbar__approve" busy={busy === "approve"} disabled={busy !== undefined || changed.length > 0} title={approveBlocked} onClick={() => void send("approve")}>
+								Approve and continue
+							</Button>
+						</div>
+					</div>
+					{noteOpen ? (
+						<div className="gbar__fields" id="gate-note">
 							<Field label="Note (optional)">
-								<textarea className="ev-input textarea textarea--line" rows={1} value={note} placeholder="Goes with the decision, whichever button you press" onChange={(event) => setNote(event.target.value)} />
+								<textarea className="ev-input textarea textarea--line" rows={2} value={note} placeholder="Goes with the decision, whichever button you press" onChange={(event) => setNote(event.target.value)} />
 							</Field>
 							<Field label="Your name (optional)">
 								<input className="ev-input" value={decidedBy} onChange={(event) => setDecidedBy(event.target.value)} />
 							</Field>
 						</div>
-					</details>
+					) : null}
 					{error ? <ErrorPanel compact title="The decision was not recorded" error={error} /> : null}
-					<div className="row gbar__buttons">
-						<Button variant="primary" busy={busy === "approve"} disabled={busy !== undefined || changed.length > 0} title={approveBlocked} onClick={() => void send("approve")}>
-							Approve and continue
-						</Button>
-						<Button busy={busy === "redirect"} disabled={busy !== undefined || missingNotes.length > 0 || (changed.length === 0 && note.trim() === "")} title={redirectBlocked} onClick={() => void send("redirect")}>
-							Send back with changes
-						</Button>
-						{changed.length > 0 && missingNotes.length > 0 ? <span className="ev-muted">Say what to change for each item marked “Change”.</span> : null}
-					</div>
 				</section>
 			)}
 			{drawer?.kind === "items" ? (
@@ -625,8 +634,31 @@ export default function Gate({ slug }: { slug: string }): ReactNode {
 
 	return (
 		<div className="page page--calm">
-			<Breadcrumbs items={[{ label: live.project?.name ?? slug, to: routes.overview(slug) }, { label: "Gate" }]} />
-			<h1 className="page-header__title">Gate{round === undefined ? "" : ` · round ${round}`}</h1>
+			<PageHeader
+				crumbs={<Breadcrumbs items={[{ label: live.project?.name ?? slug, to: routes.overview(slug) }, { label: "Gate" }]} />}
+				title="Owner gate"
+				lead="The one time the run stops for you: approve the concept as proposed, or send it back with what to change."
+				meta={
+					<>
+						{round === undefined ? null : <span className="strong">Round {round}</span>}
+						{live.run?.status === "awaiting-gate" ? (
+							<Badge tone="warning" icon="person">
+								Waiting for your decision
+							</Badge>
+						) : gate.data?.decision && gate.data.decision.round === round ? (
+							gate.data.decision.action === "approve" ? (
+								<Badge tone="ok" icon="check">
+									Approved
+								</Badge>
+							) : (
+								<Badge tone="accent" icon="skip">
+									Sent back with changes
+								</Badge>
+							)
+						) : null}
+					</>
+				}
+			/>
 			{conflict ? <ErrorPanel compact title="The gate had moved on — this is its current state" error={conflict} /> : null}
 			<Async state={gate} what="the gate package">
 				{(data) =>

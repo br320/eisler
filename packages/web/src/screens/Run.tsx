@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { STAGE_IDS } from "@eisler/contracts";
-import type { AgentLive, AgentRole, ArtifactEntry, ArtifactRef, Escalation, EscalationResolution, RunState, StageId, StageRequirement, StageState, UpstreamChange } from "@eisler/contracts";
+import type { AgentLive, AgentRole, ArtifactEntry, FeatureEntry, ArtifactRef, Escalation, EscalationResolution, RunState, StageId, StageRequirement, StageState, UpstreamChange } from "@eisler/contracts";
 import { api } from "../api.js";
 import { FeedbackDialog, LimitWaitBanner, RefLink } from "../components.js";
 import { routes } from "../links.js";
 import { LiveAgents, ROLE_LABELS, agentStatus } from "../live.js";
 import { ROUND_CLASS, StageProgressLine, figureLabel, inSentence, stallLook } from "../progress.js";
 import { Link } from "../router.js";
+import { stageName } from "../rounds.js";
 import { isRunActive, useProjectLive, useProjectStore, type FeedItem, type HarnessItem } from "../store.js";
-import { Async, Badge, Button, CHECK_STATUS, Empty, ErrorPanel, Field, Icon, Modal, PageHeader, STAGE_STATUS, StatusBadge, VERDICT_STATUS, VirtualList, cx, formatTime, look, useAsync, useOwnerName, type IconName } from "../ui.js";
+import { Async, Badge, Button, Empty, ErrorPanel, Field, Icon, Modal, PageHeader, RUN_STATUS, STAGE_STATUS, StatusBadge, cx, formatMoney, formatTime, useAsync, useOwnerName, type IconName } from "../ui.js";
 
 /* ---------- Review despite failing checks ---------- */
 
@@ -100,7 +101,7 @@ function ReviewOverride({ slug, state }: { slug: string; state: StageState }): R
 					Critics review despite failing checks
 				</Badge>
 			) : null}
-			<Button variant="quiet" className="stage__override-button" onClick={() => setOpen(true)} title={on ? overrideTitle(state) : "Let the critics review this stage although checks fail"}>
+			<Button variant="quiet" className="stage__override-button" onClick={() => setOpen(true)}>
 				{on ? "Turn off" : "Review even when checks fail…"}
 			</Button>
 			{open ? <ReviewOverrideDialog slug={slug} state={state} onClose={() => setOpen(false)} /> : null}
@@ -122,6 +123,8 @@ interface RowContext {
 	readonly upstream: readonly UpstreamChange[];
 	/** Title of the stage the run is working on. */
 	readonly current?: string;
+	/** A per-feature stage's feature title ("Power input and protection" for `power-input`). */
+	readonly itemTitle: (state: StageState) => string;
 }
 
 const DONE: readonly StageState["status"][] = ["passed", "accepted", "skipped"];
@@ -149,75 +152,63 @@ function reopenNote(state: StageState, context: RowContext): string | undefined 
 	return reopened ? `Reopened by ${inSentence(context.titleOf(reopened.from))}: ${reopened.items.map((item) => item.what).join("; ")}` : undefined;
 }
 
-/**
- * Centres `row` in the stage list when the list scrolls by itself (desktop). Below 1024 px the list scrolls with the
- * page, and `scrollIntoView` would scroll the whole page past its header, run controls and banners, so nothing moves.
- */
-function revealInStageList(row: HTMLElement): void {
-	const list = row.closest<HTMLElement>(".run__stages");
-	if (!list || list.scrollHeight <= list.clientHeight || getComputedStyle(list).overflowY === "visible") return;
-	const offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
-	list.scrollTop += offset - (list.clientHeight - row.offsetHeight) / 2;
+/** Failing checks and blocking findings of the stage's latest round, in a few words; undefined when there are none. */
+function openSummary(state: StageState): string | undefined {
+	const failing = state.checks.filter((check) => check.status === "fail" || check.status === "error").length;
+	const blocking = state.reviews.reduce((sum, review) => sum + (review.verdict === "pending" ? 0 : review.blocking), 0);
+	const parts = [failing > 0 ? `${failing} check${failing === 1 ? "" : "s"} failing` : undefined, blocking > 0 ? `${blocking} blocking finding${blocking === 1 ? "" : "s"}` : undefined].filter((part) => part !== undefined);
+	return parts.length > 0 ? parts.join(" · ") : undefined;
 }
 
+/**
+ * One stage, about what is happening now: status, round, progress, why it waits, and the agents working on it.
+ * Checks, reviews and past conversations are on the stage's own page, which the title opens.
+ */
 function StageRow({ slug, state, requirement, context, nested, agents }: { slug: string; state: StageState; requirement?: StageRequirement; context: RowContext; nested?: boolean; agents: readonly AgentLive[] }): ReactNode {
 	const working = state.status === "generating" || state.status === "checking" || state.status === "reviewing";
-	const row = useRef<HTMLLIElement>(null);
-	// The stage being worked on is what the owner came to see: bring it into view when the screen opens.
-	useEffect(() => {
-		if (working && row.current) revealInStageList(row.current);
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
 	const rounds = roundLabel(state);
 	// A finished stage shows its progress only when there is a history to tell.
 	const progress = state.progress !== undefined && (state.progress.history.length > 1 || !DONE.includes(state.status)) ? state.progress : undefined;
 	const asked = context.upstream.findLast((change) => change.from === state.key)?.to ?? (requirement?.upstream?.length === 1 ? requirement.upstream[0] : undefined);
 	const note = reopenNote(state, context);
+	const open = openSummary(state);
+	const busy = state.conversations.flatMap((conversation) => {
+		const agent = agents.find((entry) => entry.conversationId === conversation.conversationId);
+		return agent ? [{ conversation, label: agentStatus(agent, Date.now()).label }] : [];
+	});
 	return (
-		<li ref={row} className={cx("stage", nested && "stage--nested", working && "stage--current")} data-stage={state.key} data-status={state.status}>
+		<li className={cx("stage", nested && "stage--nested", working && "stage--current")} data-stage={state.key} data-status={state.status}>
 			<div className="stage__head">
-				<StatusBadge table={STAGE_STATUS} status={state.status} />
-				<span className="stage__title">{nested ? (state.item ?? state.title) : state.title}</span>
-				{rounds ? (
-					<span className="stage__iteration" title="Generator → checks → critics rounds; numbering continues across retries. A stage runs until it passes or you stop it.">
-						{rounds}
-					</span>
-				) : null}
+				<Link className="stage__title" to={routes.stage(slug, state.key)}>
+					{nested ? context.itemTitle(state) : state.title}
+				</Link>
+				{rounds ? <span className="stage__iteration">{rounds}</span> : null}
 			</div>
-			{progress ? <StageProgressLine progress={progress} iteration={state.iteration} reopened={asked === undefined ? undefined : inSentence(context.titleOf(asked))} /> : null}
+			<div className="stage__status">
+				<StatusBadge table={STAGE_STATUS} status={state.status} />
+				{progress ? <StageProgressLine progress={progress} iteration={state.iteration} reopened={asked === undefined ? undefined : inSentence(context.titleOf(asked))} /> : null}
+			</div>
+			{open && !DONE.includes(state.status) ? (
+				<p className="stage__open">
+					<Icon name="alert" /> <span>{open}</span>
+				</p>
+			) : null}
 			{note ? (
 				<p className="stage__note">
 					<Icon name="back" /> <span>{note}</span>
 				</p>
 			) : null}
-			{state.checks.length + state.reviews.length + state.conversations.length > 0 ? (
-				<div className="stage__chips">
-					{state.checks.map((check) => (
-						<Badge key={check.checkId} tone={look(CHECK_STATUS, check.status).tone} icon={look(CHECK_STATUS, check.status).icon} title={check.summary ?? `${check.checkId}: ${look(CHECK_STATUS, check.status).label}`}>
-							{check.checkId} {look(CHECK_STATUS, check.status).label}
-						</Badge>
+			{busy.length > 0 ? (
+				<ul className="stage__agents">
+					{busy.map(({ conversation, label }) => (
+						<li key={conversation.conversationId}>
+							<Link className="stage__agent" to={routes.transcript(slug, conversation.conversationId)}>
+								<span className="ev-spinner live__spinner" aria-hidden="true" />
+								<strong>{ROLE_LABELS[conversation.role]}</strong> <span className="ev-muted">{label.toLowerCase()}</span>
+							</Link>
+						</li>
 					))}
-					{state.reviews.map((review) => (
-						<Badge key={review.critic} tone={look(VERDICT_STATUS, review.verdict).tone} icon={look(VERDICT_STATUS, review.verdict).icon} title={`${review.total} finding${review.total === 1 ? "" : "s"}, ${review.blocking} blocking`}>
-							{review.critic} critic: {look(VERDICT_STATUS, review.verdict).label}
-							{review.verdict !== "pending" && review.blocking > 0 ? ` · ${review.blocking} blocking` : ""}
-						</Badge>
-					))}
-					{state.conversations.length > 0 ? (
-						<span className="stage__agents">
-							{state.conversations.map((conversation) => {
-								const agent = agents.find((entry) => entry.conversationId === conversation.conversationId);
-								const doing = agent ? agentStatus(agent, Date.now()).label.toLowerCase() : conversation.active ? "active" : undefined;
-								return (
-									<Link key={conversation.conversationId} className="ev-link stage__agent" to={routes.transcript(slug, conversation.conversationId)} title={`Transcript of the ${ROLE_LABELS[conversation.role].toLowerCase()}${doing ? ` (${doing} now)` : ""}`}>
-										{agent ? <span className="ev-spinner live__spinner" aria-hidden="true" /> : null}
-										{ROLE_LABELS[conversation.role]} #{conversation.conversationId}
-									</Link>
-								);
-							})}
-						</span>
-					) : null}
-				</div>
+				</ul>
 			) : null}
 			{canReviewDespiteChecks(state) ? <ReviewOverride slug={slug} state={state} /> : null}
 		</li>
@@ -226,21 +217,22 @@ function StageRow({ slug, state, requirement, context, nested, agents }: { slug:
 
 function PendingRow({ requirement }: { requirement: StageRequirement }): ReactNode {
 	return (
-		<li className="stage" data-stage={requirement.stage} data-status="pending">
+		<li className="stage stage--later" data-stage={requirement.stage} data-status="pending">
 			<div className="stage__head">
 				<StatusBadge table={STAGE_STATUS} status="pending" />
 				<span className="stage__title">{requirement.title}</span>
-				{requirement.perFeature ? <span className="ev-muted">once per feature</span> : null}
+				{requirement.perFeature ? <span className="stage__iteration">once per feature</span> : null}
 			</div>
 		</li>
 	);
 }
 
-function Timeline({ slug, run, requirements, agents, upstream }: { slug: string; run: RunState; requirements: readonly StageRequirement[]; agents: readonly AgentLive[]; upstream: readonly UpstreamChange[] }): ReactNode {
+function Timeline({ slug, run, requirements, agents, upstream, features }: { slug: string; run: RunState; requirements: readonly StageRequirement[]; agents: readonly AgentLive[]; upstream: readonly UpstreamChange[]; features: readonly FeatureEntry[] }): ReactNode {
 	const known = new Set<string>(requirements.map((requirement) => requirement.stage));
 	const orphans = run.stages.filter((state) => !known.has(state.stage));
 	const titleOf = stageTitles(run, requirements);
-	const context: RowContext = { titleOf, upstream, ...(run.currentStage === undefined ? {} : { current: titleOf(run.currentStage) }) };
+	const itemTitle = (state: StageState): string => stageName(state, features).item ?? state.title;
+	const context: RowContext = { titleOf, upstream, itemTitle, ...(run.currentStage === undefined ? {} : { current: titleOf(run.currentStage) }) };
 	return (
 		<ol className="timeline" aria-label="Stages">
 			{requirements.map((requirement) => {
@@ -249,8 +241,8 @@ function Timeline({ slug, run, requirements, agents, upstream }: { slug: string;
 				if (!requirement.perFeature) return states.map((state) => <StageRow key={state.key} slug={slug} state={state} requirement={requirement} context={context} agents={agents} />);
 				return (
 					<li key={requirement.stage} className="stage stage--group">
-						<div className="stage__head">
-							<span className="stage__title">{requirement.title}</span>
+						<div className="stage__grouphead">
+							<span className="stage__grouptitle">{requirement.title}</span>
 							<span className="ev-muted">
 								{states.length} feature{states.length === 1 ? "" : "s"}
 							</span>
@@ -279,7 +271,8 @@ type FeedRow =
 	/** Something the harness did by itself: reopened an earlier stage, or answered a stall. */
 	| { readonly kind: "harness"; readonly key: string; readonly at: string; readonly item: HarnessItem };
 
-const FEED_ROW_HEIGHT = 26;
+/** Steps shown at first and added per "earlier steps" press: the page is the only scroll area, so the log is capped. */
+const FEED_PAGE = 40;
 
 const isHarness = (item: FeedItem): item is HarnessItem => item.kind === "upstream" || item.kind === "stall";
 
@@ -427,7 +420,7 @@ function FeedDetail({ row, onClose, titleOf }: { row: Exclude<FeedRow, { kind: "
 	);
 }
 
-function ActivityFeed({ slug, activity, running, now, titleOf }: { slug: string; activity: readonly FeedItem[]; running: boolean; now: ReactNode; titleOf: (keyOrId: string) => string }): ReactNode {
+function ActivityFeed({ slug, activity, running, titleOf }: { slug: string; activity: readonly FeedItem[]; running: boolean; titleOf: (keyOrId: string) => string }): ReactNode {
 	const [conversation, setConversation] = useState<number>();
 	const [selectedKey, setSelectedKey] = useState<string>();
 	const speakers = useMemo(() => {
@@ -436,32 +429,49 @@ function ActivityFeed({ slug, activity, running, now, titleOf }: { slug: string;
 		return [...seen.entries()];
 	}, [activity]);
 	const rows = useMemo(() => feedRows(activity, conversation), [activity, conversation]);
+	const [shown, setShown] = useState(FEED_PAGE);
+	const hidden = Math.max(0, rows.length - shown);
+	const visible = hidden > 0 ? rows.slice(hidden) : rows;
 	const selected = rows.find((row): row is Exclude<FeedRow, { kind: "head" }> => row.key === selectedKey && row.kind !== "head");
 	const select = (key: string): void => setSelectedKey((current) => (current === key ? undefined : key));
 	return (
 		<section className="section feed" aria-labelledby="activity">
 			<div className="section__head">
 				<h2 id="activity" className="section__title">
-					Activity
+					Activity <span className="ev-muted lv-count">{rows.length > 0 ? `${rows.length} step${rows.length === 1 ? "" : "s"}` : ""}</span>
 				</h2>
-				<div className="ev-tabs" role="tablist" aria-label="Conversation">
-					<button type="button" role="tab" className="ev-tab" aria-selected={conversation === undefined} onClick={() => setConversation(undefined)}>
+			</div>
+			{speakers.length > 0 ? (
+				<div className="lv-filter" role="tablist" aria-label="Conversation">
+					<button type="button" role="tab" className="lv-filter__chip" aria-selected={conversation === undefined} onClick={() => setConversation(undefined)}>
 						All
 					</button>
 					{speakers.map(([id, role]) => (
-						<button key={id} type="button" role="tab" className="ev-tab" aria-selected={conversation === id} onClick={() => setConversation(id)}>
+						<button key={id} type="button" role="tab" className="lv-filter__chip" aria-selected={conversation === id} onClick={() => setConversation(id)}>
 							{ROLE_LABELS[role]} #{id}
 						</button>
 					))}
 				</div>
-			</div>
-			{now}
-			{rows.length === 0 ? (
-				<Empty title={running ? "No finished step yet" : "Nothing yet"}>
-					{running ? "Each answer an agent finishes, every tool it calls and what the harness does about a stall are listed here. What the agents are doing right now is shown above." : "Activity appears here while a run is working. Past conversations are linked from each stage."}
+			) : null}
+			{rows.length === 0 && !running ? (
+				<p className="lv-quiet ev-muted">Steps appear here while the run is working. Past conversations are on each stage's Conversation tab, from the overview.</p>
+			) : rows.length === 0 ? (
+				<Empty title="No finished step yet">
+					{running ? "Each answer an agent finishes, every tool it calls and what the harness does about a stall are listed here. What the agents are doing right now is shown above." : "Steps appear here while a run is working. Past conversations are on each stage's Conversation tab."}
 				</Empty>
 			) : (
-				<VirtualList className="feed__list" label="Agent activity" items={rows} rowHeight={FEED_ROW_HEIGHT} stickToEnd render={(row) => <FeedLine key={row.key} slug={slug} row={row} selected={row.key === selectedKey} onSelect={select} titleOf={titleOf} />} />
+				<>
+					{hidden > 0 ? (
+						<Button variant="quiet" className="feed__earlier" onClick={() => setShown((count) => count + FEED_PAGE)}>
+							Show {Math.min(FEED_PAGE, hidden)} earlier step{Math.min(FEED_PAGE, hidden) === 1 ? "" : "s"} <span className="ev-muted">({hidden} not shown)</span>
+						</Button>
+					) : null}
+					<div className="feed__list" role="log" aria-label="Agent activity">
+						{visible.map((row) => (
+							<FeedLine key={row.key} slug={slug} row={row} selected={row.key === selectedKey} onSelect={select} titleOf={titleOf} />
+						))}
+					</div>
+				</>
 			)}
 			{selected ? <FeedDetail row={selected} onClose={() => setSelectedKey(undefined)} titleOf={titleOf} /> : null}
 		</section>
@@ -676,6 +686,25 @@ function RunControls({ slug, run }: { slug: string; run: RunState }): ReactNode 
 	);
 }
 
+/** What the "Now" card says while no agent can be at work. */
+function quietText(run: RunState): string {
+	const detail = run.detail ? ` ${run.detail}.` : "";
+	switch (run.status) {
+		case "idle":
+			return "Nothing is running yet. Start the run to begin with the intake.";
+		case "awaiting-gate":
+			return "The run waits at the gate for your decision; no agent is working.";
+		case "awaiting-human":
+			return "The run waits for you; no agent is working.";
+		case "completed":
+			return `The run is complete.${detail}`;
+		case "failed":
+			return `The run failed.${detail}`;
+		default:
+			return `The run is stopped, so no agent is working.${detail}`;
+	}
+}
+
 /** How often a running project asks whether a model request is waiting for a provider limit. */
 const LIMIT_POLL_MS = 20_000;
 
@@ -683,6 +712,8 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 	const live = useProjectLive();
 	const store = useProjectStore();
 	const stages = useAsync(() => api.stages(), []);
+	// Feature titles name the per-feature stages; a project without the file names them by their keys.
+	const features = useAsync(() => api.projectFile<readonly FeatureEntry[]>(slug, "spec/features.json").then((list) => (Array.isArray(list) ? list : []), () => []), [slug]);
 	const run = live.run;
 	// With features designed in parallel, one feature's escalation waits while the others keep working.
 	const escalation = run !== undefined && isRunActive(run) ? run.escalation : undefined;
@@ -713,15 +744,34 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 	const target = stages.data ? mainArtifact(stages.data.stages, run, slug, listing ? existing.data?.entries : undefined) : undefined;
 	const commentBlocked = listing ? "Available once this stage has written its first file" : "Available while a stage with a main artifact is current";
 
+	const titleOf = stageTitles(run, stages.data?.stages ?? []);
+	const current = run.stages.find((stage) => stage.key === run.currentStage);
+
 	return (
-		<div className="page page--fill">
+		<div className="page lv">
 			<PageHeader
-				title="Run"
-				lead={run.detail ?? (run.status === "idle" ? "The run has not been started." : undefined)}
+				title="Live activity"
+				lead={run.status === "idle" ? "The run has not been started." : "What the run is doing now: the agents at work, each step they finish, and where every stage stands."}
+				meta={
+					<>
+						<StatusBadge table={RUN_STATUS} status={run.status} />
+						{current ? (
+							<span>
+								at{" "}
+								<Link className="ev-link" to={routes.stage(slug, current.key)}>
+									{stageName(current, features.data ?? []).item ?? current.title}
+								</Link>
+							</span>
+						) : null}
+						<span>
+							updated {formatTime(run.updatedAt)} · cost <strong className="lv-money">{formatMoney(run.costUsd)}</strong>
+						</span>
+					</>
+				}
 				actions={<RunControls slug={slug} run={run} />}
 			/>
 			{escalation ? (
-				<div className="banner banner--warning" role="alert">
+				<div className="banner banner--warning lv-banner" role="alert">
 					<Icon name="alert" />
 					<span>
 						<strong>Stage “{escalation.stageKey}” cannot go on by itself and waits for you.</strong> {ESCALATION_REASONS[escalation.reason] ?? escalation.reason}.
@@ -733,34 +783,42 @@ export default function Run({ slug }: { slug: string }): ReactNode {
 				</div>
 			) : null}
 			{running && models.data ? <LimitWaitBanner waits={models.data.waiting} /> : null}
-			<div className="run">
-				<section className="section run__stages" aria-labelledby="stages">
-					<h2 id="stages" className="section__title">
-						Stages
-					</h2>
-					<Async state={stages} what="the stage list">
-						{(data) => <Timeline slug={slug} run={run} requirements={data.stages} agents={live.agents} upstream={live.upstream} />}
-					</Async>
-					<div className="row run__comment">
-						<Button disabled={!target} onClick={() => target && setCommentOn(target)} title={target ? `Comment on ${target.path}` : commentBlocked}>
-							<Icon name="comment" /> Comment on the current stage
-						</Button>
-						{target ? (
-							<span className="ev-muted">
-								goes to <span className="ev-ref">{target.path}</span>
-							</span>
+			<div className="lv__grid">
+				<div className="lv__main">
+					<section className="section lv-now" aria-labelledby="now">
+						<h2 id="now" className="section__title">
+							Now
+						</h2>
+						{running ? (
+							<LiveAgents slug={slug} run={run} agents={live.agents} lastActivityAt={live.lastActivityAt} waits={models.data?.waiting} />
 						) : (
-							<span className="ev-muted touch-reason">{commentBlocked}.</span>
+							<p className="lv-now__quiet">
+								<Icon name={run.status === "failed" ? "alert" : run.status === "completed" ? "check" : run.status === "awaiting-gate" ? "person" : "stop"} />
+								<span>{quietText(run)}</span>
+							</p>
 						)}
+						<div className="lv-now__comment">
+							<Button disabled={!target} onClick={() => target && setCommentOn(target)} title={target ? `Comment on ${target.path}` : commentBlocked}>
+								<Icon name="comment" /> Comment on the current stage
+							</Button>
+							<span className="lv-now__target ev-muted">{target ? <>goes to <span className="ev-ref">{target.path}</span></> : `${commentBlocked}.`}</span>
+						</div>
+					</section>
+					<ActivityFeed slug={slug} activity={live.activity} titleOf={titleOf} running={running} />
+				</div>
+				<section className="section lv-stages" aria-labelledby="stages">
+					<div className="section__head">
+						<h2 id="stages" className="section__title">
+							Stages
+						</h2>
+						<Link className="ev-link" to={routes.overview(slug)}>
+							Overview
+						</Link>
 					</div>
+					<Async state={stages} what="the stage list">
+						{(data) => <Timeline slug={slug} run={run} requirements={data.stages} agents={live.agents} upstream={live.upstream} features={features.data ?? []} />}
+					</Async>
 				</section>
-				<ActivityFeed
-					slug={slug}
-					activity={live.activity}
-					titleOf={stageTitles(run, stages.data?.stages ?? [])}
-					running={running}
-					now={<LiveAgents slug={slug} run={run} agents={live.agents} lastActivityAt={live.lastActivityAt} waits={models.data?.waiting} />}
-				/>
 			</div>
 			{escalation && dismissed !== escalation.id ? <EscalationModal slug={slug} escalation={escalation} stage={run.stages.find((entry) => entry.key === escalation.stageKey)} onClose={() => setDismissed(escalation.id)} /> : null}
 			{commentOn ? <FeedbackDialog slug={slug} target={commentOn} onClose={() => setCommentOn(undefined)} onPosted={(item) => store.addFeedback(item)} /> : null}

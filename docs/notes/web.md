@@ -39,7 +39,7 @@ app: it talks to the origin it was loaded from.
 | `src/ui.tsx` | icons, status tables (`STAGE_STATUS`, `RUN_STATUS`, …), `Badge`, `Button`, `Modal`, `ErrorPanel`, `Empty`, `useAsync`/`Async`, `VirtualList`, formatting |
 | `src/components.tsx` | `ArtifactPane` (descriptor fetch + viewer + progress + 503 retry), `FeedbackDialog`, `RefLink`, `sourceLink` |
 | `src/theme.ts` | `system` / `light` / `dark`, stored under `eisler.theme`, applied as `data-theme` on `<html>` |
-| `src/screens/*.tsx` | one file per screen: Projects, Run, Gate, Artifacts, Reviews, Decisions, Analyses, Metrics, Feedback, Report, Transcript, Library |
+| `src/screens/*.tsx` | one file per screen: Projects, Overview, Stage, Run (Live activity), Gate, Artifacts, Decisions, Analyses, AnalysisReader, Metrics, Feedback, Report, Transcript, Library, Models (Reviews was removed by the concept B polish) |
 | `src/app.css` | layout only; no colour, size or font that is not an `--ev-*` variable (one exception: the modal scrim) |
 | `src/progress.tsx` | a stage's progress in words: `ROUND_CLASS`, `stallLook`, `figureLabel`, `historyRounds`, `Sparkline`, `StageProgressLine` (see "Harness v2" below) |
 | `src/unsettled.tsx` | library items that need an in-person check: `UnsettledBadge`, `UnsettledChecks`, `InPersonChecks`, `usesLibrary`, `KIND_NAMES` |
@@ -683,3 +683,37 @@ screen moved to `/projects/:slug/live`), `/projects/:slug/stages/:key[/:tab]` th
 `/projects/:slug/analyses/:id` the full-page analysis reader. The gate's body was rewritten
 (`src/gatefold.ts` folds assumptions and risks into decision cards by shared `decisionIds`). Rule for the new pages:
 the content area is the only scroll area.
+
+### Concept B polished into the whole app (2026-12-02)
+
+`packages/web/docs/concepts/b/README.md` lists every change by screen; `docs/concepts/b/polished/` holds the
+screenshots. What someone extending the app needs:
+
+- **Files.** `src/shell.css` holds the design tokens (they override the viewers' `--ev-*` defaults, light and dark),
+  the rail, the desktop top bar and the phone shell. Per-area styles: `src/css/live.css` (Live activity,
+  transcript), `src/css/files.css` (Artifacts, Library), `src/css/admin.css` (Projects, Models, Metrics, Feedback,
+  Decisions, Report). They load after `app.css` and `concept.css` (`main.tsx`).
+- **Navigation.** `projectItems` / `globalItems` in `App.tsx` are the only list of places; the rail, the phone's
+  bottom navigation (first four project items plus More) and the More sheet all read them. A place that belongs to
+  another (stage pages to Overview) says so with `also`. `parentOf(pathname)` is the phone's back arrow.
+- **Superseded screen.** `/projects/:slug/reviews` redirects (replace) to the overview; `Reviews.tsx` is deleted.
+  The waiver panel is on the stage Checks tab (latest round, failing checks), "Needs an in-person check" on the
+  overview (and on that tab when `verification.status` fails).
+- **Pages.** Use `PageHeader` (`crumbs`, `title`, `lead`, `meta`, `actions`; primary action last) and `.section`
+  cards; nothing inside a page sets `overflow: auto`. `.hide-phone` hides what the bottom navigation offers.
+- **Records cache.** `useProjectRecords` now caches per `ProjectStore` (a `WeakMap`), not per module: a test's or a
+  reopened project's fresh store starts empty. Before, one test's records leaked into the next.
+- **`.content { position: relative }`** now applies on every width (it was phone-only): on desktop, visually hidden
+  labels made the document itself scroll when something called `scrollIntoView`.
+- **Looking at real data safely.** `dev/serve-snapshot.ts` serves a copied workspace with the real server and no
+  harness: run state from `.eisler/run-state.json`, conversations read-only from `.eisler/run.sqlite`, analyses and
+  library through their real packages; starting, stopping, deciding and feedback are refused. `--gate-open` shows the
+  run waiting at its gate. The server refuses symlinks out of the project root, so a copy without
+  `gate/decision.json` (to see the undecided gate) needs real files: copy the small directories and hard-link
+  `analysis/` (`cp -al`). Point Vite at it (`EISLER_SERVER=http://127.0.0.1:8093 npx vite --port 5190`) to look at
+  source changes without a build. `dev/shots-concept-b.sh` takes the polished screenshots; `check-app.mjs` gained
+  `--scale` (scale 1 phone shots are cheap to look at) and runs the step `gate-change` for a route named
+  `21-gate-change`.
+- **Android WebView.** The page is ready for a wrapper: `viewport-fit=cover` with safe-area insets on the app bar,
+  bottom navigation and sheets; `theme-color` follows the theme; history navigation only (`pushState`), so the
+  wrapper's back button should call `goBack()` while `canGoBack()`. Not tried in a WebView.

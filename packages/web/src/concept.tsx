@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { AnalysesResponse, ChecksResponse, FeatureEntry, MetricsResponse, ReviewsResponse, StageRequirement } from "@eisler/contracts";
 import { api } from "./api.js";
 import { Link } from "./router.js";
-import { useProjectLive } from "./store.js";
+import { useProjectLive, useProjectStore } from "./store.js";
 import { Icon, cx, useAsync, type AsyncState } from "./ui.js";
 
 /*
@@ -20,7 +20,8 @@ export interface ProjectRecords {
 	readonly features: readonly FeatureEntry[];
 }
 
-const cache = new Map<string, Promise<ProjectRecords>>();
+/** One cache per open project (per store), so a project opened again, or a fresh store in a test, starts empty. */
+const caches = new WeakMap<object, Map<string, Promise<ProjectRecords>>>();
 
 /** Optional extras (metrics, features) must not take the whole page down when they are missing. */
 async function optional<T>(load: Promise<T>): Promise<T | undefined> {
@@ -46,16 +47,23 @@ async function loadRecords(slug: string): Promise<ProjectRecords> {
 /** The project's records, refetched when the event stream says checks, reviews, metrics or artifacts moved. */
 export function useProjectRecords(slug: string): AsyncState<ProjectRecords> {
 	const { versions } = useProjectLive();
+	const store = useProjectStore();
 	const key = `${slug}|${versions.records}|${versions.metrics}|${versions.artifacts}`;
 	return useAsync(() => {
+		let cache = caches.get(store);
+		if (!cache) {
+			cache = new Map();
+			caches.set(store, cache);
+		}
 		let pending = cache.get(key);
 		if (!pending) {
 			pending = loadRecords(slug);
-			pending.catch(() => cache.delete(key));
+			const owner = cache;
+			pending.catch(() => owner.delete(key));
 			cache.set(key, pending);
 		}
 		return pending;
-	}, [key]);
+	}, [store, key]);
 }
 
 export interface Crumb {

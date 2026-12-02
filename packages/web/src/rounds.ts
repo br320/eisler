@@ -1,5 +1,5 @@
 import { BLOCKING_SEVERITIES } from "@eisler/contracts";
-import type { AnalysisSummary, CheckResult, CriticKind, FeatureEntry, MetricsResponse, Review, ReviewVerdict, StageRequirement, StageState } from "@eisler/contracts";
+import type { AnalysisSummary, CheckResult, CriticKind, FeatureEntry, FindingResponse, MetricsResponse, Review, ReviewsResponse, ReviewVerdict, StageRequirement, StageState } from "@eisler/contracts";
 
 /**
  * Per-stage figures for the overview and the stage pages, folded from what the server returns (run state, checks of
@@ -134,4 +134,15 @@ export function conversationRounds(conversations: StageState["conversations"], r
 		rounds.set(conversation.conversationId, reviewRounds[index]);
 	}
 	return rounds;
+}
+
+/** The generator's latest answer to each finding of one review (a later responses file replaces an earlier one). */
+export function responsesTo(review: Review, all: ReviewsResponse["responses"]): FindingResponse[] {
+	const latest = new Map<string, FindingResponse>();
+	for (const file of [...all].filter((entry) => entry.stageKey === review.stageKey).sort((a, b) => a.iteration - b.iteration)) {
+		for (const response of file.responses) {
+			if (response.critic === review.critic && response.iteration === review.iteration) latest.set(response.findingId, response);
+		}
+	}
+	return [...latest.values()];
 }

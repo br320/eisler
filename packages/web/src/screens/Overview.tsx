@@ -1,12 +1,14 @@
 import { useMemo, type ReactNode } from "react";
 import type { AnalysisSummary, RunState, StageRequirement, StageState } from "@eisler/contracts";
+import { api } from "../api.js";
 import { Breadcrumbs, StatLink, useProjectRecords, type ProjectRecords } from "../concept.js";
 import { routes } from "../links.js";
 import { Sparkline } from "../progress.js";
 import { Link } from "../router.js";
 import { analysesByStage, analysisNeedsLook, costByStage, openNow, roundsByStage, stageName, type RoundSummary } from "../rounds.js";
 import { useProjectLive } from "../store.js";
-import { Async, Icon, RUN_STATUS, STAGE_STATUS, StatusBadge, cx, formatMoney, formatTime } from "../ui.js";
+import { Async, ErrorPanel, Icon, PageHeader, RUN_STATUS, STAGE_STATUS, StatusBadge, cx, formatMoney, formatTime, useAsync } from "../ui.js";
+import { InPersonChecks, usesLibrary } from "../unsettled.js";
 
 /** What one row of the overview says about a stage. Every number is a link into the stage page. */
 interface StageRow {
@@ -170,29 +172,12 @@ function Attention({ slug, run }: { slug: string; run: RunState }): ReactNode {
 }
 
 function Totals({ slug, run, rows, records }: { slug: string; run: RunState; rows: readonly StageRow[]; records: ProjectRecords }): ReactNode {
-	const current = rows.find((row) => row.state.key === run.currentStage);
 	const failing = rows.reduce((sum, row) => sum + row.failingChecks, 0);
 	const blocking = rows.reduce((sum, row) => sum + row.blocking, 0);
 	const toLook = records.analyses.filter(analysisNeedsLook).length;
 	const rounds = rows.reduce((sum, row) => sum + row.state.iteration, 0);
 	return (
 		<div className="ov__totals">
-			<div className="ov__state">
-				<StatusBadge table={RUN_STATUS} status={run.status} />
-				{current ? (
-					<span>
-						at{" "}
-						<Link className="ev-link" to={routes.stage(slug, current.state.key)}>
-							{current.name.title}
-							{current.name.item ? ` · ${current.name.item}` : ""}
-						</Link>
-					</span>
-				) : null}
-				<span className="ev-muted">updated {formatTime(run.updatedAt)}</span>
-				<Link className="ev-link ov__live" to={routes.live(slug)}>
-					Live activity
-				</Link>
-			</div>
 			<div className="ov__figures">
 				<StatLink to={routes.metrics(slug)} value={rounds} label="rounds in all" />
 				<StatLink to={firstWith(rows, (row) => row.failingChecks > 0, slug, "checks")} value={failing} label="failing checks" tone={failing > 0 ? "bad" : undefined} />
@@ -208,6 +193,35 @@ function Totals({ slug, run, rows, records }: { slug: string; run: RunState; row
 function firstWith(rows: readonly StageRow[], test: (row: StageRow) => boolean, slug: string, tab: "checks" | "reviews"): string {
 	const row = rows.find(test);
 	return row ? routes.stage(slug, row.state.key, tab) : routes.overview(slug);
+}
+
+/** Where the run is: its status, the stage it is at (a link) and when it last moved. */
+function RunWhere({ slug, run, rows }: { slug: string; run: RunState; rows: readonly StageRow[] | undefined }): ReactNode {
+	const current = rows?.find((row) => row.state.key === run.currentStage);
+	return (
+		<>
+			<StatusBadge table={RUN_STATUS} status={run.status} />
+			{current ? (
+				<span>
+					at{" "}
+					<Link className="ev-link" to={routes.stage(slug, current.state.key)}>
+						{current.name.title}
+						{current.name.item ? ` · ${current.name.item}` : ""}
+					</Link>
+				</span>
+			) : null}
+			<span>updated {formatTime(run.updatedAt)}</span>
+		</>
+	);
+}
+
+/** Library items the design uses that only an in-person check can settle; listed once the library stage ran. */
+function InPersonList({ slug }: { slug: string }): ReactNode {
+	const live = useProjectLive();
+	const inUse = usesLibrary(live.run);
+	const report = useAsync(() => (inUse ? api.statusReport(slug) : Promise.resolve(undefined)), [slug, inUse, live.versions.records]);
+	if (report.error) return <ErrorPanel compact title="Could not load the library status, so items that need an in-person check are not listed" error={report.error} onRetry={report.reload} />;
+	return <InPersonChecks items={report.data?.unsettled ?? []} />;
 }
 
 function Later({ run, requirements }: { run: RunState; requirements: readonly StageRequirement[] }): ReactNode {
@@ -229,9 +243,24 @@ export default function Overview({ slug }: { slug: string }): ReactNode {
 	if (!run) return null;
 	return (
 		<div className="page page--calm">
-			<Breadcrumbs items={[{ label: "Projects", to: routes.projects() }, { label: live.project?.name ?? slug }]} />
-			<h1 className="page-header__title">Overview</h1>
+			<PageHeader
+				crumbs={<Breadcrumbs items={[{ label: "Projects", to: routes.projects() }, { label: live.project?.name ?? slug }]} />}
+				title="Overview"
+				meta={<RunWhere slug={slug} run={run} rows={rows} />}
+				actions={
+					run.status === "awaiting-gate" ? (
+						<Link to={routes.gate(slug)} className="ev-button ev-button--primary">
+							<Icon name="gate" /> Open the gate
+						</Link>
+					) : (
+						<Link to={routes.live(slug)} className="ev-button hide-phone">
+							<Icon name="run" /> Live activity
+						</Link>
+					)
+				}
+			/>
 			<Attention slug={slug} run={run} />
+			<InPersonList slug={slug} />
 			<Async state={records} what="the checks, reviews and analyses">
 				{(data) =>
 					rows ? (

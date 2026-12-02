@@ -1,0 +1,870 @@
+/* files screens: see the header of shell.css for the tokens. Loaded after app.css, concept.css and shell.css. */
+
+/*
+ * Artifacts (screens/Artifacts.tsx), the viewer frame every screen shares (components.tsx ArtifactPane), and the
+ * Library (screens/Library.tsx).
+ *
+ * Artifacts on a desktop is an app pane: the list on the left (its own scroll, like a file browser), and the open
+ * artifact on the right, one scroll area: the viewer fills the first screen, what points at it and where it comes
+ * from follow below. On a phone it is the list or the artifact, and the content area is the only scroll.
+ */
+
+/* ---------- Artifacts: frame ---------- */
+
+.artifacts {
+	display: grid;
+	grid-template-columns: 288px minmax(0, 1fr);
+	height: 100%;
+	min-height: 520px;
+}
+
+.artifacts__left {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	border-right: 1px solid var(--ev-border);
+	background: var(--ev-surface);
+}
+
+.artifacts__left > .empty,
+.artifacts__left > .error-panel {
+	margin: var(--ev-space-4);
+}
+
+.artifacts__main {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-space-3);
+	min-width: 0;
+	min-height: 0;
+	padding: var(--ev-space-4) var(--ev-space-5) var(--ev-space-6);
+	overflow-y: auto;
+}
+
+.artifacts__bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ev-space-2) var(--ev-space-3);
+	min-height: 44px;
+}
+
+.artifacts__name {
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.artifacts__title {
+	margin: 0;
+	overflow: hidden;
+	font-size: var(--ev-text-xl);
+	font-weight: 650;
+	letter-spacing: -0.01em;
+	line-height: 1.3;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.artifacts__path {
+	overflow: hidden;
+	font-size: var(--ev-text-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The viewer fills the first screen of the column; what points at the artifact follows below it. */
+.artifacts__main > .artifact-pane {
+	flex: none;
+	height: calc(100% - 60px);
+	min-height: 440px;
+}
+
+/* ---------- Artifacts: the list ---------- */
+
+.tree {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.tree__head {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--ev-space-3);
+	padding: var(--ev-space-4) var(--ev-space-4) var(--ev-space-3);
+	border-bottom: 1px solid var(--ev-border);
+}
+
+.tree__heading {
+	display: flex;
+	align-items: center;
+	margin: 0;
+	font-size: var(--ev-text-xl);
+	font-weight: 650;
+	letter-spacing: -0.01em;
+}
+
+.tree__filter {
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.tree__scroll {
+	flex: 1 1 0;
+	padding: var(--ev-space-2) var(--ev-space-2) var(--ev-space-4);
+	overflow-y: auto;
+}
+
+.tree__group {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.tree__group + .tree__group {
+	margin-top: var(--ev-space-1);
+}
+
+.tree__kind {
+	display: flex;
+	align-items: center;
+	gap: var(--ev-space-1);
+	min-height: 32px;
+	padding: 0 var(--ev-space-2);
+	border-radius: var(--ev-radius-sm);
+	color: var(--ev-text-muted);
+	font-size: var(--ev-text-xs);
+	font-weight: 650;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	list-style: none;
+	cursor: pointer;
+	user-select: none;
+}
+
+.tree__kind::-webkit-details-marker {
+	display: none;
+}
+
+.tree__kind:hover {
+	color: var(--ev-text);
+}
+
+.tree__chevron {
+	width: 12px;
+	height: 12px;
+	transition: transform 120ms ease;
+}
+
+.tree__group[open] > .tree__kind .tree__chevron {
+	transform: rotate(90deg);
+}
+
+.tree__kindname {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tree__group[open] > .tree__kind {
+	margin-bottom: 2px;
+}
+
+.tree__group:last-child[open] {
+	margin-bottom: 0;
+}
+
+.tree__entry {
+	display: flex;
+	align-items: center;
+	gap: var(--ev-space-2);
+	min-height: 36px;
+	padding: 3px var(--ev-space-2) 3px calc(var(--ev-space-2) + 16px);
+	box-sizing: border-box;
+	border-radius: var(--ev-radius-sm);
+	color: var(--ev-text);
+	text-decoration: none;
+}
+
+.tree__entry:hover {
+	background: var(--app-hover);
+}
+
+.tree__entry[aria-current="page"] {
+	background: var(--ev-accent-soft);
+	color: var(--ev-accent);
+}
+
+.tree__entry[aria-current="page"] .tree__title {
+	font-weight: 650;
+}
+
+.tree__text {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-width: 0;
+	line-height: 1.3;
+}
+
+.tree__title {
+	overflow: hidden;
+	font-size: var(--ev-text-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tree__context {
+	overflow: hidden;
+	color: var(--ev-text-muted);
+	font-size: var(--ev-text-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tree__entry[aria-current="page"] .tree__context {
+	color: inherit;
+	opacity: 0.8;
+}
+
+.tree__changed {
+	flex: none;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--ev-accent);
+}
+
+.tree__none {
+	margin: 0;
+	padding: var(--ev-space-3) var(--ev-space-2);
+}
+
+/* ---------- Artifacts: nothing open yet ---------- */
+
+.artifacts__start {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-space-5);
+	width: 100%;
+	max-width: 880px;
+	padding-top: var(--ev-space-2);
+}
+
+.start-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: var(--ev-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.start-list__item {
+	display: flex;
+	align-items: center;
+	gap: var(--ev-space-3);
+	min-height: 56px;
+	padding: var(--ev-space-2) var(--ev-space-3);
+	box-sizing: border-box;
+	border: 1px solid var(--ev-border);
+	border-radius: var(--ev-radius);
+	color: var(--ev-text);
+	text-decoration: none;
+	transition:
+		border-color 120ms ease,
+		background-color 120ms ease;
+}
+
+.start-list__item:hover {
+	border-color: var(--ev-border-strong);
+	background: var(--app-hover);
+}
+
+.start-list__icon {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: var(--ev-radius);
+	background: var(--ev-accent-soft);
+	color: var(--ev-accent);
+}
+
+.start-list__text {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-width: 0;
+	line-height: 1.35;
+}
+
+.start-list__kind {
+	font-weight: 600;
+}
+
+.start-list__name {
+	overflow: hidden;
+	color: var(--ev-text-muted);
+	font-size: var(--ev-text-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.start-list__go {
+	flex: none;
+	color: var(--ev-text-muted);
+}
+
+/* ---------- Artifacts: what points at it, where it comes from ---------- */
+
+.details {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+	align-items: start;
+	gap: var(--ev-space-4);
+}
+
+.details__card {
+	gap: var(--ev-space-3);
+}
+
+.details__card > .ev-muted {
+	margin: 0;
+}
+
+.details__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ev-space-2);
+	padding-top: var(--ev-space-1);
+}
+
+.details__sub {
+	margin: var(--ev-space-2) 0 0;
+}
+
+.details .ev-marker-list {
+	margin: 0;
+}
+
+.note--open {
+	border-radius: var(--ev-radius-sm);
+	background: var(--ev-accent-soft);
+}
+
+a.ev-marker-list__row {
+	box-sizing: border-box;
+	border-radius: var(--ev-radius-sm);
+	text-decoration: none;
+}
+
+a.ev-marker-list__row:hover {
+	background: var(--app-hover);
+}
+
+/* ---------- The viewer frame (ArtifactPane) ---------- */
+
+.artifact-pane {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-height: 320px;
+	border-radius: var(--app-radius-lg);
+	background: var(--ev-surface);
+}
+
+.artifact-pane > .ev-viewer {
+	border-radius: var(--app-radius-lg);
+}
+
+.artifact-pane > .ev-message {
+	flex: 1 1 0;
+	border: 1px solid var(--ev-border);
+	border-radius: var(--app-radius-lg);
+}
+
+/* A file that could not be opened says so in one panel, rather than a tall red box the size of the viewer. */
+.artifact-pane:has(> .error-panel) {
+	flex: none;
+	height: auto;
+	min-height: 0;
+	background: none;
+}
+
+.artifacts__main > .artifact-pane:has(> .error-panel),
+.library__viewer .artifact-pane:has(> .error-panel) {
+	height: auto;
+	min-height: 0;
+}
+
+/* ---------- Library ---------- */
+
+.library__toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ev-space-2);
+	margin-top: calc(-1 * var(--ev-space-2));
+}
+
+.library__search {
+	flex: 1 1 320px;
+	max-width: 480px;
+	width: auto;
+	box-sizing: border-box;
+}
+
+.library__count,
+.library__fact {
+	color: var(--ev-text);
+	font-weight: 650;
+}
+
+.library__statuscount {
+	gap: var(--ev-space-1);
+}
+
+.library__title {
+	font-family: var(--ev-font-mono);
+	font-size: 0.86em;
+	font-weight: 650;
+	letter-spacing: -0.02em;
+	overflow-wrap: anywhere;
+}
+
+.library__viewer .artifact-pane {
+	flex: none;
+	height: 460px;
+}
+
+.library__viewer--bare {
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+.library__viewer--bare .artifact-pane {
+	height: 560px;
+}
+
+.section:has(> .partlist) {
+	gap: 0;
+}
+
+/* The parts list: one row per part, the whole row a link. Columns on a desktop, a card on a phone. */
+.partlist,
+.partlist__head {
+	--partlist-columns: minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1.9fr) 120px 80px;
+}
+
+.partlist__head {
+	display: grid;
+	grid-template-columns: var(--partlist-columns);
+	gap: var(--ev-space-4);
+	padding: var(--ev-space-3) var(--ev-space-5);
+	border-bottom: 1px solid var(--ev-border);
+	color: var(--ev-text-muted);
+	font-size: var(--ev-text-xs);
+	font-weight: 650;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+}
+
+.partlist {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.partlist > li + li {
+	border-top: 1px solid var(--ev-border);
+}
+
+.partlist__row {
+	display: grid;
+	grid-template-columns: var(--partlist-columns);
+	align-items: start;
+	gap: var(--ev-space-1) var(--ev-space-4);
+	padding: var(--ev-space-3) var(--ev-space-5);
+	color: var(--ev-text);
+	text-decoration: none;
+	transition: background-color 120ms ease;
+}
+
+.partlist__row:hover {
+	background: var(--app-hover);
+}
+
+.partlist > li:last-child .partlist__row {
+	border-radius: 0 0 var(--app-radius-lg) var(--app-radius-lg);
+}
+
+.partlist__part,
+.partlist__value {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	line-height: 1.4;
+}
+
+.partlist__ipn {
+	color: var(--ev-accent);
+	font-weight: 650;
+	overflow-wrap: anywhere;
+}
+
+.partlist__desc,
+.partlist__class {
+	color: var(--ev-text-muted);
+	font-size: var(--ev-text-sm);
+}
+
+.partlist__desc {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.partlist__items {
+	min-width: 0;
+	color: var(--ev-text-muted);
+	font-size: var(--ev-text-xs);
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+
+.partlist__used {
+	color: var(--ev-text-muted);
+	font-size: var(--ev-text-sm);
+	white-space: nowrap;
+}
+
+/* Part and item pages. */
+.items__row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-areas: "status name records";
+	align-items: baseline;
+	gap: var(--ev-space-1) var(--ev-space-3);
+}
+
+.items__status {
+	grid-area: status;
+}
+
+.items__name {
+	grid-area: name;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.items__records {
+	grid-area: records;
+	font-size: var(--ev-text-sm);
+	white-space: nowrap;
+}
+
+.items__usage {
+	margin-top: var(--ev-space-2);
+}
+
+.usage-list {
+	gap: var(--ev-space-1);
+}
+
+.offers .offers__source .ev-ref {
+	overflow-wrap: anywhere;
+}
+
+.evidence-list {
+	gap: 0;
+}
+
+.evidence {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-space-2);
+	padding: var(--ev-space-4) 0;
+	border-top: 1px solid var(--ev-border);
+}
+
+.evidence:first-child {
+	padding-top: var(--ev-space-1);
+	border-top: 0;
+}
+
+.evidence p {
+	margin: 0;
+}
+
+/* ---------- Narrower desktops ---------- */
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+	.artifacts {
+		grid-template-columns: 248px minmax(0, 1fr);
+	}
+
+	.details {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.partlist,
+	.partlist__head {
+		--partlist-columns: minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1.6fr) 110px;
+	}
+
+	.partlist__head > :last-child,
+	.partlist__used {
+		display: none;
+	}
+}
+
+/* ---------- Phones and tablets ---------- */
+
+@media (max-width: 1023px) {
+	/* The list, or the open artifact; the app bar's back arrow goes from the artifact to the list. */
+	.artifacts {
+		display: flex;
+		flex-direction: column;
+		height: auto;
+		min-height: 0;
+	}
+
+	.artifacts--open > .artifacts__left,
+	.artifacts:not(.artifacts--open) > .artifacts__main {
+		display: none;
+	}
+
+	.artifacts__left {
+		border: 0;
+		background: none;
+	}
+
+	.tree__head {
+		gap: var(--ev-space-3);
+		padding: var(--ev-space-4) var(--app-gutter-right) var(--ev-space-3) var(--app-gutter-left);
+		border: 0;
+	}
+
+	.tree__heading {
+		font-size: var(--app-title);
+	}
+
+	.tree__scroll {
+		margin: 0 var(--app-gutter-right) var(--ev-space-5) var(--app-gutter-left);
+		padding: var(--ev-space-1) var(--ev-space-2);
+		overflow: visible;
+		border: 1px solid var(--ev-border);
+		border-radius: var(--app-radius-lg);
+		background: var(--ev-surface);
+	}
+
+	.tree__group + .tree__group {
+		margin-top: 0;
+		border-top: 1px solid var(--ev-border);
+	}
+
+	.tree__kind {
+		min-height: 48px;
+	}
+
+	.tree__entry {
+		min-height: 52px;
+		padding-left: calc(var(--ev-space-2) + 16px);
+	}
+
+	.tree__title {
+		font-size: var(--ev-text-md);
+	}
+
+	.tree__group[open] {
+		padding-bottom: var(--ev-space-2);
+	}
+
+	.artifacts__main {
+		gap: var(--ev-space-3);
+		padding: var(--ev-space-3) var(--app-gutter-right) var(--ev-space-5) var(--app-gutter-left);
+		overflow: visible;
+	}
+
+	.artifacts__bar {
+		flex-wrap: wrap;
+		min-height: 0;
+	}
+
+	.artifacts__name {
+		flex: 1 1 160px;
+	}
+
+	.artifacts__title {
+		font-size: var(--ev-text-lg);
+	}
+
+	/*
+	 * Tall enough to work in, short enough that the page can be scrolled past it from the title or the details:
+	 * the screen less the app bar, the bottom navigation and the artifact's title.
+	 */
+	.artifacts__main > .artifact-pane {
+		height: max(320px, calc(100svh - 196px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+		min-height: 0;
+	}
+
+	/* A document (markdown, JSON, CSV, code, a block diagram) flows at its own height: the page is its one scroll. */
+	.artifacts__main > .artifact-pane:has(> .ev-viewer[data-viewer="text"]) {
+		height: auto;
+	}
+
+	.artifacts__main .ev-viewer[data-viewer="text"] {
+		height: auto;
+		min-height: 0;
+	}
+
+	.artifacts__main .ev-viewer[data-viewer="text"] :is(.ev-body, .ev-main, .ev-scroll) {
+		flex: none;
+		min-height: 0;
+	}
+
+	.artifacts__main .ev-viewer[data-viewer="text"] .ev-scroll {
+		overflow-x: auto;
+	}
+
+	/* Its comments and findings are listed right below the document (Details), with the same links. */
+	.artifacts__main .ev-viewer[data-viewer="text"] .ev-side {
+		display: none;
+	}
+
+	/* The page's own title names the artifact; the viewer's toolbar keeps only its controls, each easy to hit. */
+	.artifacts__main .ev-toolbar__title,
+	.artifacts__main .ev-toolbar > .ev-spacer {
+		display: none;
+	}
+
+	.artifacts__main .ev-toolbar > .ev-button,
+	.artifacts__main .ev-toolbar > a.ev-button {
+		flex: 1 1 auto;
+		justify-content: center;
+	}
+
+	.details {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--ev-space-3);
+	}
+
+	a.ev-marker-list__row {
+		min-height: 44px;
+	}
+
+	.details__actions > .ev-button {
+		flex: 1 1 auto;
+		justify-content: center;
+	}
+
+	/* Library */
+	.library__toolbar {
+		margin-top: 0;
+	}
+
+	.library__search {
+		flex-basis: 100%;
+		max-width: none;
+	}
+
+	.library__viewer .artifact-pane {
+		height: max(320px, calc(100svh - 240px));
+	}
+
+	.partlist__head {
+		display: none;
+	}
+
+	.partlist__row {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"part status"
+			"value value"
+			"items items";
+		gap: var(--ev-space-1) var(--ev-space-3);
+		padding: var(--ev-space-3) var(--ev-space-4);
+	}
+
+	.partlist__part {
+		grid-area: part;
+	}
+
+	.partlist__status {
+		grid-area: status;
+	}
+
+	.partlist__value {
+		flex-direction: row;
+		flex-wrap: wrap;
+		grid-area: value;
+		gap: 0 var(--ev-space-1);
+		font-size: var(--ev-text-sm);
+	}
+
+	.partlist__class::before {
+		content: "· ";
+	}
+
+	.partlist__items {
+		grid-area: items;
+	}
+
+	.partlist__used {
+		display: none;
+	}
+
+	.items__row {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"name records"
+			"status status";
+	}
+
+	.items__status {
+		justify-self: start;
+	}
+
+	/* Card tables (sources and offers, verification checks): an empty cell is a continuation, not a field. */
+	.offers td:empty,
+	.evidence__checks td:empty {
+		display: none;
+	}
+
+	.offers td.offers__source:not(:empty) {
+		padding-bottom: var(--ev-space-1);
+	}
+
+	.section--flush .offers tr {
+		padding-right: var(--ev-space-4);
+		padding-left: var(--ev-space-4);
+	}
+
+	.evidence__checks tr:first-child {
+		padding-top: 0;
+	}
+}
+
+/* Phone held sideways: little height, so the viewer takes what the bars leave. */
+@media (max-width: 1023px) and (max-height: 500px) {
+	.artifacts__main > .artifact-pane {
+		height: max(220px, calc(100svh - 150px));
+	}
+
+	.library__viewer .artifact-pane {
+		height: max(240px, calc(100svh - 100px));
+		min-height: 0;
+	}
+
+	.artifacts__path {
+		display: none;
+	}
+}

@@ -277,7 +277,7 @@ describe("run", () => {
 });
 
 describe("library items that need an in-person check", () => {
-	it("lists them on the checks screen, and marks them in a failing status check instead of offering a waiver", async () => {
+	it("lists them on the stage's checks tab, and marks them in a failing status check instead of offering a waiver", async () => {
 		// As `verification.status` reports them: an unsettled item is a warning, an unverified one an error.
 		const below = (name: string, kind: "footprint" | "symbol", path: string, unsettledIds?: string[]) => ({
 			issue: { code: unsettledIds ? "unsettled" : "below-minimum-status", severity: unsettledIds ? "warning" : "error", message: `${kind} ${name} is draft, below the required datasheet-verified`, at: { path: `library:${path}` } },
@@ -287,9 +287,9 @@ describe("library items that need an in-person check", () => {
 		const other = below("XT30", "symbol", "symbols/XT30.kicad_sym");
 		const failing = { ...data.checks[0]!.result, checkId: "verification.status", stageKey: "routing", iteration: 10, title: "Library release status", summary: "2 problem(s)", issues: [unsettled.issue, other.issue], data: { belowMinimum: [unsettled.item, other.item] } };
 		backend.overrides.push((request) => (request.path.endsWith("/checks") ? { status: 200, body: { results: [{ stageKey: "routing", iteration: 10, result: failing }] } } : undefined));
-		open(`${PROJECT}/reviews`);
+		open(`${PROJECT}/stages/routing/checks`);
 
-		const listed = (await screen.findByRole("heading", { name: /Needs an in-person check/ })).closest("section") ?? expect.fail("no section");
+		const listed = (await screen.findByRole("heading", { name: /Needs an in-person check/ }, { timeout: 3000 })).closest("section") ?? expect.fail("no section");
 		expect(within(listed).getByText("footprint.pin1")).toBeTruthy();
 		expect(within(listed).getByText(data.inductorPin1.reason)).toBeTruthy();
 		expect(within(listed).getByRole("link", { name: /Footprint L_Coilcraft_XAL7070/ }).getAttribute("href")).toBe("/library/items/footprint/L_Coilcraft_XAL7070");
@@ -316,10 +316,18 @@ describe("metrics", () => {
 		open(`${PROJECT}/metrics`);
 		const table = await screen.findByRole("table");
 		for (const heading of ["Rounds", "Progress", "Tokens", "Stall actions", "Compactions"]) expect(within(table).getByRole("columnheader", { name: heading })).toBeTruthy();
-		const library = within(table).getByText("library").closest("tr") ?? expect.fail("no library row");
+		const library = within(table).getByText("Library").closest("tr") ?? expect.fail("no library row");
 		expect(within(library).getByText("9 → 0")).toBeTruthy();
 		expect(within(library).getByText("cache 432 k read · 92 k written")).toBeTruthy();
 		expect(within(library).getByRole("img", { name: /oldest first: 9, 4, 4, 0$/ })).toBeTruthy();
+	});
+});
+
+describe("superseded screens", () => {
+	it("sends the old checks and reviews address to the overview, whose rows open each stage's checks", async () => {
+		open(`${PROJECT}/reviews`);
+		await waitFor(() => expect(window.location.pathname).toBe(PROJECT));
+		expect(screen.queryByRole("link", { name: "Checks and reviews" })).toBeNull();
 	});
 });
 

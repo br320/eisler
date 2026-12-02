@@ -24,6 +24,23 @@ export default {
 		await sleep(500);
 		return result;
 	},
+	// The undecided gate with one item marked "Change" and no note yet: the bar asks for the note.
+	"gate-change": async ({ evaluate, sleep }) => {
+		const result = await evaluate(`(() => { const radio = [...document.querySelectorAll(".gcard input[type=radio]")].find((input) => input.closest("label")?.textContent?.trim() === "Change"); if (!radio) return "FAIL: no Change choice"; radio.click(); radio.closest(".gcard")?.scrollIntoView({ block: "center" }); return "marked " + (radio.closest(".gcard")?.querySelector(".gcard__title")?.textContent ?? "").slice(0, 50); })()`);
+		await sleep(800);
+		return result;
+	},
+	"gate-note": async ({ evaluate, sleep }) => {
+		const result = await evaluate(click(".gbar__note"));
+		await sleep(500);
+		return result;
+	},
+	// The phone's More sheet (the full menu) opened from the bottom navigation.
+	more: async ({ evaluate, sleep }) => {
+		const result = await evaluate(click(".tabbar__item[aria-controls]"));
+		await sleep(600);
+		return result;
+	},
 	"checks-open": async ({ evaluate, sleep }) => {
 		const result = await evaluate(click(".card-fold > summary", 0));
 		await sleep(500);

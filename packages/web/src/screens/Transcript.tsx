@@ -1,7 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { TranscriptItem } from "@eisler/contracts";
 import { api } from "../api.js";
-import { AgentLiveCard, useNow } from "../live.js";
+import { Breadcrumbs, useProjectRecords } from "../concept.js";
+import { stageName } from "../rounds.js";
+import { routes } from "../links.js";
+import { AgentLiveCard, ROLE_LABELS, useNow } from "../live.js";
 import { useProjectLive } from "../store.js";
 import { Badge, Button, Empty, ErrorPanel, Loading, PageHeader, cx, formatTime } from "../ui.js";
 
@@ -98,13 +101,25 @@ export default function Transcript({ slug, conversation }: { slug: string; conve
 
 	const stage = live.run?.stages.find((candidate) => candidate.conversations.some((entry) => entry.conversationId === conversation));
 	const role = stage?.conversations.find((entry) => entry.conversationId === conversation)?.role;
+	const records = useProjectRecords(slug);
+	const name = stage ? stageName(stage, records.data?.features) : undefined;
 
-	if (!valid) return <Empty title="There is no such conversation">Open a transcript from a stage on the Run screen.</Empty>;
+	if (!valid) return <Empty title="There is no such conversation">Open a conversation from a stage's Conversation tab or from Live activity.</Empty>;
+	const who = role ? ROLE_LABELS[role] : "Conversation";
 	return (
 		<div className="page">
 			<PageHeader
-				title={`Conversation #${conversation}`}
-				lead={stage ? `${role} of stage ${stage.key} — everything the model was told and everything it said, as text.` : "Everything the model was told and everything it said, as text."}
+				crumbs={
+					<Breadcrumbs
+						items={[
+							{ label: live.project?.name ?? slug, to: routes.overview(slug) },
+							...(stage ? [{ label: name?.item ?? name?.title ?? stage.title, to: routes.stage(slug, stage.key, "conversation") }] : [{ label: "Live activity", to: routes.live(slug) }]),
+							{ label: `${who} #${conversation}` },
+						]}
+					/>
+				}
+				title={`${who} #${conversation}`}
+				lead={stage ? `The full transcript, as text: everything the model was told and everything it said in stage ${stage.key}.` : "The full transcript, as text: everything the model was told and everything it said."}
 				actions={
 					<Button busy={busy} onClick={() => void load(undefined, true)}>
 						Refresh
@@ -119,7 +134,7 @@ export default function Transcript({ slug, conversation }: { slug: string; conve
 			) : items.length === 0 && !agent ? (
 				<Empty title="This conversation is empty">Entries appear once the agent has been given its task.</Empty>
 			) : (
-				<section className="section section--flush">
+				<section className="section section--flush transcript-card">
 					{exhausted ? (
 						<p className="ev-muted transcript__start">Start of the conversation.</p>
 					) : (

@@ -15,6 +15,22 @@ export function storedTheme(): Theme {
 export function applyTheme(theme: Theme): void {
 	if (theme === "system") delete document.documentElement.dataset.theme;
 	else document.documentElement.dataset.theme = theme;
+	applyThemeColor(theme);
+}
+
+/** The app bar's surface in each theme; `index.html` holds the same two values for the first paint. */
+const BAR_COLOUR = { light: "#ffffff", dark: "#171a1f" } as const;
+
+/**
+ * The browser's (or an Android WebView wrapper's) status-bar colour follows the chosen theme: an explicit choice
+ * pins both `theme-color` tags to it, "system" restores one per colour scheme.
+ */
+function applyThemeColor(theme: Theme): void {
+	const tags = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+	for (const tag of tags) {
+		const scheme = (tag.getAttribute("media") ?? "").includes("dark") ? "dark" : "light";
+		tag.content = BAR_COLOUR[theme === "system" ? scheme : theme];
+	}
 }
 
 export function nextTheme(theme: Theme): Theme {

@@ -1,0 +1,627 @@
+/* live screens: see the header of shell.css for the tokens. Loaded after app.css, concept.css and shell.css. */
+
+/* ---------- Live activity: one scroll area (the content). Desktop: what happens now and the activity on the left,
+   the stages on the right; both columns flow with the page. ---------- */
+
+.lv__grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+	align-items: start;
+	gap: var(--ev-space-5);
+}
+
+.lv__main {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-space-5);
+	min-width: 0;
+}
+
+.lv-money {
+	color: var(--ev-text);
+	font-variant-numeric: tabular-nums;
+}
+
+.lv-banner {
+	border: 1px solid color-mix(in srgb, var(--ev-warning) 35%, var(--ev-border));
+	border-radius: var(--app-radius-lg);
+}
+
+.lv-count {
+	font-size: var(--ev-text-sm);
+	font-weight: 400;
+}
+
+/* Now */
+
+.lv-now__quiet {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ev-space-3);
+	margin: 0;
+	padding: var(--ev-space-3) var(--ev-space-4);
+	border-radius: var(--ev-radius);
+	background: var(--ev-surface-sunken);
+}
+
+.lv-now__quiet .icon {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin-top: 3px;
+	color: var(--ev-text-muted);
+}
+
+.lv-now__target {
+	margin: 0;
+	font-size: var(--ev-text-sm);
+	overflow-wrap: anywhere;
+}
+
+/* What the agents are doing now (live.tsx). */
+
+.live {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-space-3);
+	margin: 0;
+}
+
+.live__agent {
+	gap: var(--ev-space-2);
+	padding: var(--ev-space-3) var(--ev-space-4);
+	border: 1px solid var(--ev-border);
+	border-left: 3px solid var(--ev-accent);
+	border-radius: var(--ev-radius);
+}
+
+.live__head {
+	gap: var(--ev-space-1) var(--ev-space-3);
+}
+
+.live__status {
+	font-weight: 600;
+}
+
+.live__tail {
+	max-height: 7.5em;
+	padding: var(--ev-space-2) var(--ev-space-3);
+	border-radius: var(--ev-radius-sm);
+}
+
+/* Activity */
+
+.lv-filter {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ev-space-2);
+}
+
+.lv-filter__chip {
+	display: inline-flex;
+	align-items: center;
+	min-height: 30px;
+	box-sizing: border-box;
+	padding: 0 var(--ev-space-3);
+	border: 1px solid var(--ev-border);
+	border-radius: 15px;
+	background: var(--ev-surface);
+	color: var(--ev-text);
+	font: inherit;
+	font-size: var(--ev-text-sm);
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.lv-filter__chip:hover {
+	background: var(--app-hover);
+}
+
+.lv-filter__chip[aria-selected="true"] {
+	border-color: var(--ev-accent);
+	background: var(--ev-accent);
+	color: var(--ev-accent-contrast);
+}
+
+.feed__earlier {
+	align-self: flex-start;
+}
+
+.feed__list {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border: 1px solid var(--ev-border);
+	border-radius: var(--ev-radius);
+	background: var(--ev-surface);
+}
+
+.feed__row {
+	display: flex;
+	align-items: center;
+	gap: var(--ev-space-2);
+	box-sizing: border-box;
+	min-height: 32px;
+	padding: 0 var(--ev-space-3);
+	border-left: 3px solid transparent;
+	font-size: var(--ev-text-sm);
+	white-space: nowrap;
+}
+
+/* Text and tool rows are buttons (a tap shows the full text); zero specificity, so the row rules above still win. */
+:where(button.feed__row) {
+	width: 100%;
+	margin: 0;
+	border-width: 0 0 0 3px;
+	border-style: solid;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: var(--ev-text-sm);
+	text-align: left;
+	cursor: pointer;
+}
+
+.feed__row--generator {
+	border-left-color: color-mix(in srgb, var(--ev-accent) 55%, transparent);
+}
+
+.feed__row--critic {
+	border-left-color: var(--ev-border-strong);
+	background: color-mix(in srgb, var(--ev-surface-sunken) 60%, transparent);
+}
+
+.feed__row--head {
+	min-height: 40px;
+	border-top: 1px solid var(--ev-border);
+	font-weight: 600;
+}
+
+.feed__list > .feed__row--head:first-child,
+.feed__list > .feed__row--harness:first-child {
+	border-top: 0;
+}
+
+/* What the harness did by itself (reopened a stage, answered a stall): between the agents' steps, set apart. */
+.feed__row--harness {
+	border-top: 1px solid var(--ev-border);
+	border-left-color: var(--ev-warning);
+	background: var(--ev-warning-soft);
+	font-weight: 600;
+}
+
+.feed__row .icon {
+	flex: none;
+	width: 13px;
+	height: 13px;
+	color: var(--ev-text-muted);
+}
+
+.feed__row--harness .icon {
+	color: var(--ev-warning);
+}
+
+.feed__row--error,
+.feed__row--error .icon {
+	color: var(--ev-danger);
+}
+
+button.feed__row:hover {
+	background: var(--app-hover);
+}
+
+.feed__row--selected,
+button.feed__row--selected:hover {
+	background: var(--ev-accent-soft);
+}
+
+.feed__role {
+	padding: 1px 8px;
+	border: 1px solid var(--ev-border-strong);
+	border-radius: 10px;
+	font-size: var(--ev-text-xs);
+	letter-spacing: 0.02em;
+}
+
+.feed__role--generator {
+	border-color: var(--ev-accent);
+	background: var(--ev-accent);
+	color: var(--ev-accent-contrast);
+}
+
+.feed__row--head .ev-muted {
+	overflow: hidden;
+	font-weight: 400;
+	text-overflow: ellipsis;
+}
+
+.feed__transcript {
+	margin-left: auto;
+	font-weight: 400;
+}
+
+.feed__time {
+	flex: none;
+	color: var(--ev-text-muted);
+	font-size: var(--ev-text-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.feed__tool {
+	flex: none;
+	font-size: var(--ev-text-xs);
+}
+
+.feed__text {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.feed__detail {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ev-space-2);
+	padding: var(--ev-space-2) var(--ev-space-2) var(--ev-space-2) var(--ev-space-4);
+	border: 1px solid color-mix(in srgb, var(--ev-accent) 35%, var(--ev-border));
+	border-radius: var(--ev-radius);
+	background: var(--ev-accent-soft);
+}
+
+.feed__detail-text {
+	flex: 1 1 0;
+	min-width: 0;
+	margin: var(--ev-space-1) 0;
+	font-size: var(--ev-text-sm);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+/* Stages */
+
+.lv-stages {
+	gap: var(--ev-space-2);
+	padding-bottom: var(--ev-space-2);
+}
+
+.timeline {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.stage {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-space-2);
+	margin: 0 calc(-1 * var(--ev-space-5));
+	padding: var(--ev-space-3) var(--ev-space-5);
+	border-top: 1px solid var(--ev-border);
+}
+
+.timeline > .stage:first-child {
+	border-top: 0;
+}
+
+.stage--current {
+	box-shadow: inset 3px 0 0 var(--ev-accent);
+	background: color-mix(in srgb, var(--ev-accent-soft) 70%, transparent);
+}
+
+.stage--group {
+	gap: 0;
+	padding-bottom: 0;
+}
+
+.stage__grouphead {
+	display: flex;
+	align-items: baseline;
+	gap: var(--ev-space-2);
+	padding-bottom: var(--ev-space-2);
+}
+
+.stage__grouptitle {
+	font-weight: 650;
+}
+
+.timeline--nested .stage {
+	margin: 0 calc(-1 * var(--ev-space-5));
+	padding-left: calc(var(--ev-space-5) + var(--ev-space-4));
+}
+
+.timeline--nested > .stage:first-child {
+	border-top: 1px solid var(--ev-border);
+}
+
+.stage__head {
+	display: flex;
+	align-items: center;
+	gap: var(--ev-space-2) var(--ev-space-3);
+	min-width: 0;
+}
+
+.stage__head > .badge,
+.stage__head > .ev-badge {
+	flex: none;
+}
+
+.stage__title {
+	flex: 1 1 auto;
+	min-width: 0;
+	color: var(--ev-text);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+a.stage__title:hover {
+	color: var(--ev-accent);
+	text-decoration: underline;
+}
+
+.stage__iteration {
+	flex: none;
+	color: var(--ev-text-muted);
+	font-size: var(--ev-text-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.stage--later {
+	padding-top: var(--ev-space-2);
+	padding-bottom: var(--ev-space-2);
+}
+
+.stage[data-status="pending"] .stage__title,
+.stage[data-status="skipped"] .stage__title {
+	color: var(--ev-text-muted);
+	font-weight: 500;
+}
+
+.stage__open,
+.stage__note {
+	display: flex;
+	align-items: baseline;
+	gap: var(--ev-space-2);
+	margin: 0;
+	font-size: var(--ev-text-sm);
+	overflow-wrap: anywhere;
+}
+
+.stage__open {
+	color: var(--ev-danger);
+	font-weight: 600;
+}
+
+.stage__open .icon,
+.stage__note .icon {
+	position: relative;
+	top: 2px;
+	flex: none;
+	width: 13px;
+	height: 13px;
+}
+
+.stage__note {
+	color: var(--ev-text-muted);
+}
+
+.stage__note .icon {
+	color: var(--ev-warning);
+}
+
+.stage__agents {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-space-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: var(--ev-text-sm);
+}
+
+.stage__agent {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ev-space-2);
+	color: var(--ev-text);
+	text-decoration: none;
+}
+
+.stage__agent:hover strong {
+	color: var(--ev-accent);
+	text-decoration: underline;
+}
+
+.stage__agent .live__spinner {
+	width: 12px;
+	height: 12px;
+}
+
+.stage__override {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ev-space-1) var(--ev-space-2);
+	font-size: var(--ev-text-sm);
+}
+
+.stage__override-button {
+	margin-left: -8px;
+	font-size: var(--ev-text-sm);
+}
+
+/* ---------- Transcript ---------- */
+
+.transcript__item {
+	padding: var(--ev-space-4) var(--ev-space-5);
+	border-left-width: 3px;
+}
+
+.transcript__item:first-child {
+	border-top: 0;
+}
+
+.transcript__text {
+	margin: 0;
+	line-height: 1.55;
+}
+
+.transcript__more,
+.transcript__start {
+	border-bottom: 1px solid var(--ev-border);
+}
+
+.transcript__start {
+	margin: 0;
+	font-size: var(--ev-text-sm);
+	text-align: center;
+}
+
+/* ---------- Below 1180 px: one column, stages after the activity ---------- */
+
+@media (max-width: 1180px) {
+	.lv__grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 1023px) {
+	.lv__grid,
+	.lv__main {
+		gap: var(--ev-space-4);
+	}
+
+	.stage,
+	.timeline--nested .stage {
+		margin: 0 calc(-1 * var(--ev-space-4));
+		padding-right: var(--ev-space-4);
+		padding-left: var(--ev-space-4);
+	}
+
+	.timeline--nested .stage {
+		padding-left: calc(var(--ev-space-4) + var(--ev-space-3));
+	}
+
+	a.stage__title,
+	.stage__agent {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+	}
+
+	.stage__head {
+		margin: calc(-1 * var(--ev-space-2)) 0;
+	}
+
+	.stage__override-button,
+	.feed__earlier,
+	.lv-now__comment .ev-button {
+		min-height: 44px;
+	}
+
+	.lv-now__comment,
+	.lv-now__comment .ev-button {
+		width: 100%;
+	}
+
+	.lv-now__comment .ev-button {
+		justify-content: center;
+	}
+
+	.lv-filter__chip {
+		min-height: 44px;
+		border-radius: 22px;
+	}
+
+	.feed__row {
+		min-height: 44px;
+	}
+
+	.feed__row--head {
+		flex-wrap: wrap;
+		padding-top: var(--ev-space-1);
+		padding-bottom: var(--ev-space-1);
+	}
+
+	.feed__transcript {
+		display: inline-flex;
+		align-items: center;
+		min-height: 36px;
+	}
+
+	.live__link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		margin-left: 0;
+	}
+
+	.transcript__item {
+		padding: var(--ev-space-3) var(--ev-space-4);
+	}
+}
+
+.lv-now__comment {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ev-space-2) var(--ev-space-3);
+	padding-top: var(--ev-space-3);
+	border-top: 1px solid var(--ev-border);
+}
+
+.lv-quiet {
+	margin: 0;
+	font-size: var(--ev-text-sm);
+}
+
+.live__agent--waiting {
+	border-left-color: var(--ev-border-strong);
+}
+
+.live__agent--silent {
+	border-left-color: var(--ev-warning);
+	background: var(--ev-warning-soft);
+}
+
+/* Rows carry their own left rule; the list draws only its frame. */
+.feed__list > .feed__row:not(.feed__row--head):not(.feed__row--harness) {
+	padding-left: calc(var(--ev-space-3) + var(--ev-space-2));
+}
+
+/* `.ev-root pre` sets the monospace font with more weight than a single class; prose reads better proportional. */
+.transcript .transcript__text {
+	max-width: 125ch;
+	font-family: var(--ev-font);
+}
+
+.transcript .transcript__item--tool .transcript__text {
+	font-family: var(--ev-font-mono);
+}
+
+.stage__status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ev-space-1) var(--ev-space-3);
+}
+
+.stage__status > .badge {
+	flex: none;
+}
+
+.stage--later .stage__head {
+	margin: 0;
+}
+
+.stage--later .stage__title {
+	order: 2;
+}
+
+/* The progress line's parts flow in the status row, after the badge. */
+.stage__status > .stage__progress {
+	display: contents;
+}

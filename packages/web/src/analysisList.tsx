@@ -21,6 +21,18 @@ export function analysisVerdict(summary: AnalysisSummary): Verdict {
 	return pass ? { tone: "ok", icon: "check", label: "pass" } : { tone: "error", icon: "cross", label: "fail" };
 }
 
+/**
+ * Agents write analysis titles as whole sentences (often 200+ characters). A long title is split at its first
+ * colon: the part before it is the heading, the rest a line under it; without a colon it stays whole.
+ */
+export function splitTitle(title: string): { head: string; rest?: string } {
+	if (title.length <= 80) return { head: title };
+	const colon = title.indexOf(": ");
+	if (colon <= 0 || colon > 80) return { head: title };
+	const rest = title.slice(colon + 2);
+	return { head: title.slice(0, colon), rest: `${rest.charAt(0).toUpperCase()}${rest.slice(1)}` };
+}
+
 export function AnalysisList({ slug, analyses }: { slug: string; analyses: readonly AnalysisSummary[] }): ReactNode {
 	const sorted = [...analyses].sort((a, b) => Number(analysisNeedsLook(b)) - Number(analysisNeedsLook(a)) || a.definition.id.localeCompare(b.definition.id));
 	return (
@@ -29,6 +41,7 @@ export function AnalysisList({ slug, analyses }: { slug: string; analyses: reado
 				const verdict = analysisVerdict(summary);
 				const assertions = summary.latest?.assertions ?? [];
 				const failed = assertions.filter((assertion) => !assertion.pass).length;
+				const title = splitTitle(summary.definition.title || summary.definition.id);
 				return (
 					<li key={summary.definition.id}>
 						<Link className="list-rows__row" to={routes.analyses(slug, summary.definition.id)}>
@@ -36,8 +49,8 @@ export function AnalysisList({ slug, analyses }: { slug: string; analyses: reado
 								{verdict.label}
 							</Badge>
 							<span className="list-rows__main">
-								<strong>{summary.definition.title || summary.definition.id}</strong>
-								<span className="ev-muted list-rows__clamp">{summary.loadError ?? summary.definition.purpose}</span>
+								<strong>{title.head}</strong>
+								<span className="ev-muted list-rows__clamp">{summary.loadError ?? title.rest ?? summary.definition.purpose}</span>
 							</span>
 							<span className="ev-muted list-rows__figure">
 								{assertions.length > 0 ? `${assertions.length - failed}/${assertions.length} assertions` : `${summary.latest?.outputs.length ?? 0} outputs`}

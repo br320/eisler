@@ -3,6 +3,7 @@ import { PART_CLASSES } from "@eisler/contracts";
 import type { ArtifactEntry, AttestItemRequest, EvidenceRecord, ItemResponse, LibraryItemKind, LibraryItemRef, PartResponse, SourceRef, VerificationRecord } from "@eisler/contracts";
 import { api, urls } from "../api.js";
 import { ArtifactPane } from "../components.js";
+import { Breadcrumbs } from "../concept.js";
 import { routes } from "../links.js";
 import { Link, matchRoute } from "../router.js";
 import { Async, Badge, Button, Empty, ErrorPanel, Field, PageHeader, RELEASE_STATUS, StatusBadge, formatAge, formatMoney, formatTime, useAsync, useOwnerName, type IconName, type Tone } from "../ui.js";
@@ -45,62 +46,79 @@ function PartsList(): ReactNode {
 	}, [text]);
 	const state = useAsync(() => api.listParts(query === "" ? undefined : query), [query]);
 	return (
-		<div className="page">
+		<div className="page page--narrow">
 			<PageHeader
 				title="Library"
-				lead="Every part Eisler has made, each with the release status of its symbol, footprint and 3D model. Parts already here are preferred in new designs."
-				actions={<input className="ev-input library__search" type="search" placeholder="Search parts: value, part number, description" aria-label="Search parts" value={text} onChange={(event) => setText(event.target.value)} />}
+				lead="Every part Eisler has made, with the release status of its symbol, footprint and 3D model. Parts already here are preferred in new designs."
+				meta={state.data ? <PartsSummary parts={state.data.parts} searching={query !== ""} /> : undefined}
 			/>
+			<div className="library__toolbar">
+				<input className="ev-input library__search" type="search" placeholder="Search by value, part number or description" aria-label="Search parts" value={text} onChange={(event) => setText(event.target.value)} />
+			</div>
 			<Async state={state} what="the parts">
 				{(data) =>
 					data.parts.length === 0 ? (
-						<Empty title={query === "" ? "The library is empty" : `No part matches “${query}”`}>
+						<Empty icon="library" title={query === "" ? "The library is empty" : `No part matches “${query}”`}>
 							{query === "" ? "Parts are created by the concept stage of the first project, each from its datasheet." : "Search looks at the internal part number, value, description and manufacturer part numbers."}
 						</Empty>
 					) : (
-						<section className="section section--flush">
-							<div className="table-scroll">
-								<table className="ev-table table-cards">
-									<thead>
-										<tr>
-											<th>Part</th>
-											<th>Value</th>
-											<th>Class</th>
-											<th>Symbol · footprint · model</th>
-											<th>Lowest status</th>
-											<th className="ev-num">Used in</th>
-										</tr>
-									</thead>
-									<tbody>
-										{data.parts.map((part) => (
-											<tr key={part.ipn}>
-												<td>
-													<Link className="ev-link ev-ref strong" to={routes.part(part.ipn)}>
-														{part.ipn}
-													</Link>
-													<div className="ev-muted">{part.description}</div>
-												</td>
-												<td data-label="Value">{part.value}</td>
-												<td data-label="Class">{PART_CLASSES[part.class] ?? part.class}</td>
-												<td className="ev-ref" data-label="Items">
-													{part.symbol} · {part.footprint} · {part.model3d ?? "no model"}
-												</td>
-												<td data-label="Status">
-													<StatusBadge table={RELEASE_STATUS} status={part.status} />
-												</td>
-												<td className="ev-num" data-label="Used in">
-													{part.usageCount} design{part.usageCount === 1 ? "" : "s"}
-												</td>
-											</tr>
-										))}
-									</tbody>
-								</table>
+						<section className="section section--flush" aria-label="Parts">
+							<div className="partlist__head" aria-hidden="true">
+								<span>Part</span>
+								<span>Value</span>
+								<span>Symbol · footprint · model</span>
+								<span>Lowest status</span>
+								<span className="ev-num">Used in</span>
 							</div>
+							<ul className="partlist">
+								{data.parts.map((part) => (
+									<li key={part.ipn}>
+										<Link className="partlist__row" to={routes.part(part.ipn)}>
+											<span className="partlist__part">
+												<span className="partlist__ipn ev-ref">{part.ipn}</span>
+												<span className="partlist__desc">{part.description}</span>
+											</span>
+											<span className="partlist__value">
+												{part.value}
+												<span className="partlist__class">{PART_CLASSES[part.class] ?? part.class}</span>
+											</span>
+											<span className="partlist__items ev-ref">
+												{part.symbol} · {part.footprint} · {part.model3d ?? <span className="ev-muted">no model</span>}
+											</span>
+											<span className="partlist__status">
+												<StatusBadge table={RELEASE_STATUS} status={part.status} />
+											</span>
+											<span className="partlist__used ev-num">
+												{part.usageCount} design{part.usageCount === 1 ? "" : "s"}
+											</span>
+										</Link>
+									</li>
+								))}
+							</ul>
 						</section>
 					)
 				}
 			</Async>
 		</div>
+	);
+}
+
+/** How many parts there are, and how many sit at each release status. */
+function PartsSummary({ parts, searching }: { parts: readonly { status: string }[]; searching: boolean }): ReactNode {
+	const counts = new Map<string, number>();
+	for (const part of parts) counts.set(part.status, (counts.get(part.status) ?? 0) + 1);
+	return (
+		<>
+			<span>
+				<strong className="library__count">{parts.length}</strong> part{parts.length === 1 ? "" : "s"}
+				{searching ? " found" : ""}
+			</span>
+			{[...counts.entries()].map(([status, count]) => (
+				<span key={status} className="row library__statuscount">
+					<StatusBadge table={RELEASE_STATUS} status={status} /> {count}
+				</span>
+			))}
+		</>
 	);
 }
 
@@ -130,12 +148,33 @@ function ItemViewers({ items }: { items: readonly LibraryItemRef[] }): ReactNode
 function PartDetail({ ipn }: { ipn: string }): ReactNode {
 	const state = useAsync(() => api.getPart(ipn), [ipn]);
 	return (
-		<div className="page">
-			<PageHeader title={ipn} lead={<Link className="ev-link" to={routes.library()}>← All parts</Link>} />
+		<div className="page page--narrow">
+			<PageHeader
+				crumbs={<Breadcrumbs items={[{ label: "Library", to: routes.library() }, { label: ipn }]} />}
+				title={<span className="ev-ref library__title">{ipn}</span>}
+				lead={state.data?.part.description}
+				meta={state.data ? <PartFacts data={state.data} /> : undefined}
+			/>
 			<Async state={state} what="the part">
 				{(data) => <PartBody data={data} />}
 			</Async>
 		</div>
+	);
+}
+
+/** Under the part's title: its value and class, and the status of each of its library items. */
+function PartFacts({ data }: { data: PartResponse }): ReactNode {
+	return (
+		<>
+			<span>
+				<strong className="library__fact">{data.part.value}</strong> · {PART_CLASSES[data.part.class] ?? data.part.class}
+			</span>
+			{data.items.map((item) => (
+				<span key={`${item.kind}/${item.name}`} className="row library__statuscount">
+					{KIND_NAMES[item.kind]} <StatusBadge table={RELEASE_STATUS} status={item.status} />
+				</span>
+			))}
+		</>
 	);
 }
 
@@ -148,7 +187,6 @@ function PartBody({ data }: { data: PartResponse }): ReactNode {
 			<div className="split">
 				<section className="section split__main">
 					<h2 className="section__title">Record</h2>
-					<p className="prose prose--lead">{part.description}</p>
 					<dl className="facts facts--wide">
 						<dt>Value</dt>
 						<dd>{part.value}</dd>
@@ -181,12 +219,14 @@ function PartBody({ data }: { data: PartResponse }): ReactNode {
 					<ul className="plain-list items">
 						{items.map((item) => (
 							<li key={`${item.kind}/${item.name}`}>
-								<div className="row">
-									<StatusBadge table={RELEASE_STATUS} status={item.status} />
-									<Link className="ev-link" to={routes.item(item.kind, item.name)}>
+								<div className="items__row">
+									<span className="items__status">
+										<StatusBadge table={RELEASE_STATUS} status={item.status} />
+									</span>
+									<Link className="ev-link items__name" to={routes.item(item.kind, item.name)}>
 										{KIND_NAMES[item.kind]} <span className="ev-ref">{item.name}</span>
 									</Link>
-									<span className="ev-muted">
+									<span className="ev-muted items__records">
 										{item.evidence.length} record{item.evidence.length === 1 ? "" : "s"}
 									</span>
 								</div>
@@ -203,7 +243,7 @@ function PartBody({ data }: { data: PartResponse }): ReactNode {
 					{usage.length === 0 ? (
 						<p className="ev-muted">No design has used this part yet.</p>
 					) : (
-						<ul className="plain-list">
+						<ul className="plain-list usage-list">
 							{usage.map((entry, index) => (
 								<li key={index}>
 									<Link className="ev-link" to={routes.run(entry.project)}>
@@ -220,7 +260,7 @@ function PartBody({ data }: { data: PartResponse }): ReactNode {
 			<section className="section section--flush">
 				<h2 className="section__title section__title--inset">Sources and offers</h2>
 				<div className="table-scroll">
-					<table className="ev-table">
+					<table className="ev-table table-cards offers">
 						<thead>
 							<tr>
 								<th>Manufacturer part</th>
@@ -237,7 +277,7 @@ function PartBody({ data }: { data: PartResponse }): ReactNode {
 								const offers = source.offers && source.offers.length > 0 ? source.offers : [undefined];
 								return offers.map((offer, index) => (
 									<tr key={`${source.mpn}-${index}`}>
-										<td>
+										<td className="offers__source">
 											{index === 0 ? (
 												<>
 													<span className="ev-ref strong">{source.mpn}</span>
@@ -248,23 +288,27 @@ function PartBody({ data }: { data: PartResponse }): ReactNode {
 												</>
 											) : null}
 										</td>
-										<td>{index === 0 ? source.datasheet ? <SourceLink source={source.datasheet} /> : <span className="unknown">none stored</span> : null}</td>
+										<td data-label={index === 0 ? "Datasheet" : undefined}>{index === 0 ? source.datasheet ? <SourceLink source={source.datasheet} /> : <span className="unknown">none stored</span> : null}</td>
 										{offer ? (
 											<>
-												<td>
+												<td data-label="Distributor">
 													{offer.distributor}
 													{offer.sku ? <div className="ev-muted ev-ref">{offer.sku}</div> : null}
 												</td>
-												<td className="ev-num">
+												<td className="ev-num" data-label="Unit price">
 													{formatMoney(offer.unitPrice, offer.currency)} <span className="ev-muted">@ {offer.quantity}</span>
 												</td>
-												<td className="ev-num">{offer.stock === undefined ? <span className="unknown">unknown</span> : offer.stock.toLocaleString()}</td>
-												<td>
+												<td className="ev-num" data-label="Stock">
+													{offer.stock === undefined ? <span className="unknown">unknown</span> : offer.stock.toLocaleString()}
+												</td>
+												<td data-label="Evidence">
 													<a className="ev-link ev-ref" href={urls.libraryFile(`evidence/${offer.evidence}.json`)} target="_blank" rel="noreferrer" title={`“${offer.quote}”`}>
 														{offer.evidence}
 													</a>
 												</td>
-												<td title={offer.seenAt}>{formatAge(offer.seenAt)}</td>
+												<td title={offer.seenAt} data-label="Seen">
+													{formatAge(offer.seenAt)}
+												</td>
 											</>
 										) : (
 											<td colSpan={5} className="ev-muted">
@@ -341,9 +385,9 @@ function EvidenceCard({ record }: { record: EvidenceRecord }): ReactNode {
 					))}
 				</ul>
 			)}
-			{/* A phone scrolls the four columns inside this box instead of the page. */}
+			{/* On a phone each check is a card; on a desktop a row of four columns. */}
 			<div className="table-scroll">
-				<table className="ev-table">
+				<table className="ev-table table-cards evidence__checks">
 					<thead>
 						<tr>
 							<th>Check</th>
@@ -359,14 +403,14 @@ function EvidenceCard({ record }: { record: EvidenceRecord }): ReactNode {
 									{check.description}
 									<div className="ev-muted ev-ref">{check.id}</div>
 								</td>
-								<td>
+								<td data-label="Expected">
 									{check.expected}
 									<div>
 										<SourceLink source={check.source} />
 									</div>
 								</td>
-								<td>{check.observed}</td>
-								<td>
+								<td data-label="Observed">{check.observed}</td>
+								<td data-label="Result">
 									{check.undeterminable === true && !check.pass ? (
 										<Badge tone="warning" icon="person" title="No stored document settles this: check it in person">
 											in person
@@ -470,8 +514,8 @@ function ItemBody({ kind, name, data, onChanged }: { kind: LibraryItemKind; name
 	return (
 		<>
 			<div className="split">
-				<section className="section split__main library__viewer">
-					<h2 className="section__title">{KIND_NAMES[kind]}</h2>
+				{/* The viewer's own toolbar names the item, so its card carries no second title. */}
+				<section className="section split__main library__viewer library__viewer--bare" aria-label={`${KIND_NAMES[kind]} drawing`}>
 					<ArtifactPane entry={entry} version={data.status.contentHash} />
 				</section>
 				<div className="split__side stack">
@@ -528,8 +572,26 @@ function ItemBody({ kind, name, data, onChanged }: { kind: LibraryItemKind; name
 function ItemDetail({ kind, name }: { kind: LibraryItemKind; name: string }): ReactNode {
 	const state = useAsync(() => api.getItem(kind, name), [kind, name]);
 	return (
-		<div className="page">
-			<PageHeader title={`${KIND_NAMES[kind]} ${name}`} lead={<Link className="ev-link" to={routes.library()}>← All parts</Link>} />
+		<div className="page page--narrow">
+			<PageHeader
+				crumbs={<Breadcrumbs items={[{ label: "Library", to: routes.library() }, { label: `${KIND_NAMES[kind]} ${name}` }]} />}
+				title={
+					<>
+						{KIND_NAMES[kind]} <span className="ev-ref library__title">{name}</span>
+					</>
+				}
+				meta={
+					state.data ? (
+						<span className="row">
+							<StatusBadge table={RELEASE_STATUS} status={state.data.status.status} />
+							{state.data.status.unsettled?.length ? <UnsettledBadge checks={state.data.status.unsettled} /> : null}
+							<span>
+								{state.data.evidence.length} evidence record{state.data.evidence.length === 1 ? "" : "s"}
+							</span>
+						</span>
+					) : undefined
+				}
+			/>
 			<Async state={state} what="the library item">
 				{(data) => <ItemBody kind={kind} name={name} data={data} onChanged={state.reload} />}
 			</Async>
@@ -542,9 +604,25 @@ export default function Library({ rest }: { rest: string }): ReactNode {
 	if (part?.ipn !== undefined) return <PartDetail ipn={part.ipn} />;
 	const item = matchRoute("/items/:kind/:name", `/${rest}`);
 	if (item?.kind !== undefined && item.name !== undefined) {
-		if (!ITEM_KINDS.includes(item.kind as LibraryItemKind)) return <Empty title={`“${item.kind}” is not a kind of library item`}>Items are symbols, footprints and 3D models.</Empty>;
+		if (!ITEM_KINDS.includes(item.kind as LibraryItemKind))
+			return (
+				<div className="page page--narrow">
+					<Empty icon="library" title={`“${item.kind}” is not a kind of library item`}>
+						Items are symbols, footprints and 3D models.
+					</Empty>
+				</div>
+			);
 		return <ItemDetail kind={item.kind as LibraryItemKind} name={item.name} />;
 	}
-	if (rest !== "") return <Empty title="There is no library page at this address">Go back to the parts list.</Empty>;
+	if (rest !== "")
+		return (
+			<div className="page page--narrow">
+				<Empty icon="library" title="There is no library page at this address">
+					<Link className="ev-link" to={routes.library()}>
+						Go to the parts list
+					</Link>
+				</Empty>
+			</div>
+		);
 	return <PartsList />;
 }

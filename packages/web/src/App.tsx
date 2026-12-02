@@ -3,7 +3,7 @@ import { statusRank } from "@eisler/contracts";
 import type { StatusReport } from "@eisler/contracts";
 import { api, ApiError, onUnauthorized } from "./api.js";
 import { routes } from "./links.js";
-import { Link, matchRoute, useLocation } from "./router.js";
+import { Link, matchRoute, navigate, useLocation } from "./router.js";
 import { ProjectStore, ProjectStoreContext, useProjectLive } from "./store.js";
 import { nextTheme, useTheme } from "./theme.js";
 import { Button, ErrorPanel, Icon, Loading, RELEASE_STATUS, RUN_STATUS, StatusBadge, cx, formatMoney, useAsync, type IconName } from "./ui.js";
@@ -16,7 +16,6 @@ const AnalysisReader = lazy(() => import("./screens/AnalysisReader.js"));
 const Run = lazy(() => import("./screens/Run.js"));
 const Gate = lazy(() => import("./screens/Gate.js"));
 const Artifacts = lazy(() => import("./screens/Artifacts.js"));
-const Reviews = lazy(() => import("./screens/Reviews.js"));
 const Decisions = lazy(() => import("./screens/Decisions.js"));
 const Analyses = lazy(() => import("./screens/Analyses.js"));
 const Metrics = lazy(() => import("./screens/Metrics.js"));
@@ -32,13 +31,20 @@ interface NavItem {
 	readonly icon: IconName;
 	/** Pathnames under `to` belong to this item too. */
 	readonly prefix?: boolean;
+	/** Other pathname prefixes that belong to this item (a stage page belongs to the overview). */
+	readonly also?: readonly string[];
 	readonly attention?: boolean;
 }
 
+function isCurrent(item: NavItem, pathname: string): boolean {
+	if (pathname === item.to) return true;
+	if (item.prefix === true && pathname.startsWith(`${item.to}/`)) return true;
+	return (item.also ?? []).some((prefix) => pathname.startsWith(prefix));
+}
+
 function NavLink({ item, pathname }: { item: NavItem; pathname: string }): ReactNode {
-	const current = pathname === item.to || (item.prefix === true && pathname.startsWith(`${item.to}/`));
 	return (
-		<Link to={item.to} className="rail__link" aria-current={current ? "page" : undefined} title={item.label}>
+		<Link to={item.to} className="rail__link" aria-current={isCurrent(item, pathname) ? "page" : undefined} title={item.label}>
 			<Icon name={item.icon} />
 			<span className="rail__label">{item.label}</span>
 			{item.attention ? <span className="rail__attention" aria-label="needs you" /> : null}
@@ -54,52 +60,65 @@ interface RailProject {
 	readonly gateOpen: boolean;
 }
 
-function Rail({ pathname, project, open }: { pathname: string; project?: RailProject | undefined; open: boolean }): ReactNode {
-	const [theme, setTheme] = useTheme();
-	const top: NavItem[] = [
+function globalItems(): NavItem[] {
+	return [
 		{ to: routes.projects(), label: "Projects", icon: "projects" },
 		{ to: routes.library(), label: "Library", icon: "library", prefix: true },
 		{ to: routes.models(), label: "Models", icon: "wrench" },
 	];
-	const slug = project?.slug;
-	const inProject: NavItem[] =
-		slug === undefined
-			? []
-			: [
-					{ to: routes.overview(slug), label: "Overview", icon: "overview" },
-					{ to: routes.live(slug), label: "Live activity", icon: "run" },
-					{ to: routes.gate(slug), label: "Gate", icon: "gate", attention: project?.gateOpen },
-					{ to: routes.artifacts(slug), label: "Artifacts", icon: "files", prefix: true },
-					{ to: routes.reviews(slug), label: "Checks and reviews", icon: "review" },
-					{ to: routes.decisions(slug), label: "Decision log", icon: "log" },
-					{ to: routes.analyses(slug), label: "Analyses", icon: "chart", prefix: true },
-					{ to: routes.metrics(slug), label: "Capability", icon: "gauge" },
-					{ to: routes.feedback(slug), label: "Feedback", icon: "comment" },
-					{ to: routes.report(slug), label: "Report", icon: "slides" },
-				];
+}
+
+/**
+ * One way to each thing. Checks, reviews and conversations live on the stage pages the overview opens, so the
+ * project's navigation lists only the places that are not part of a stage.
+ */
+function projectItems(project: RailProject): NavItem[] {
+	const slug = project.slug;
+	const base = routes.overview(slug);
+	return [
+		{ to: base, label: "Overview", icon: "overview", also: [`${base}/stages/`] },
+		{ to: routes.gate(slug), label: "Gate", icon: "gate", attention: project.gateOpen },
+		{ to: routes.live(slug), label: "Live activity", icon: "run", also: [`${base}/agents/`] },
+		{ to: routes.artifacts(slug), label: "Artifacts", icon: "files", prefix: true },
+		{ to: routes.analyses(slug), label: "Analyses", icon: "chart", prefix: true },
+		{ to: routes.decisions(slug), label: "Decision log", icon: "log" },
+		{ to: routes.feedback(slug), label: "Feedback", icon: "comment" },
+		{ to: routes.report(slug), label: "Report", icon: "slides" },
+		{ to: routes.metrics(slug), label: "Cost and capability", icon: "gauge" },
+	];
+}
+
+function Rail({ pathname, project, open, onClose }: { pathname: string; project?: RailProject | undefined; open: boolean; onClose: () => void }): ReactNode {
+	const [theme, setTheme] = useTheme();
 	return (
 		<nav id="app-nav" className={cx("rail", open && "rail--open")} aria-label="Main">
-			<Link to={routes.projects()} className="rail__brand" title="Eisler">
-				<span className="rail__mark" aria-hidden="true">
-					E
-				</span>
-				<span className="rail__label">Eisler</span>
-			</Link>
-			<div className="rail__group">
-				{top.map((item) => (
-					<NavLink key={item.to} item={item} pathname={pathname} />
-				))}
+			<div className="rail__top">
+				<Link to={routes.projects()} className="rail__brand" title="Eisler">
+					<span className="rail__mark" aria-hidden="true">
+						E
+					</span>
+					<span className="rail__label">Eisler</span>
+				</Link>
+				<button type="button" className="rail__close" aria-label="Close the menu" onClick={onClose}>
+					<Icon name="cross" />
+				</button>
 			</div>
 			{project ? (
 				<div className="rail__group">
 					<div className="rail__heading rail__label" title={project.name}>
 						{project.name}
 					</div>
-					{inProject.map((item) => (
+					{projectItems(project).map((item) => (
 						<NavLink key={item.to} item={item} pathname={pathname} />
 					))}
 				</div>
 			) : null}
+			<div className="rail__group">
+				{project ? <div className="rail__heading rail__label">Eisler</div> : null}
+				{globalItems().map((item) => (
+					<NavLink key={item.to} item={item} pathname={pathname} />
+				))}
+			</div>
 			<div className="rail__foot">
 				<button type="button" className="rail__link" onClick={() => setTheme(nextTheme(theme))} title={`${THEME_LOOK[theme].label} (click to change)`}>
 					<Icon name={THEME_LOOK[theme].icon} />
@@ -110,28 +129,71 @@ function Rail({ pathname, project, open }: { pathname: string; project?: RailPro
 	);
 }
 
-/** Narrow screens (below 1024 px) only: the bar that holds the menu button. On wider screens CSS hides it. */
-function MobileBar({ title, to, project, navOpen, onMenu }: { title: string; to: string; project?: RailProject | undefined; navOpen: boolean; onMenu: () => void }): ReactNode {
+/** Where the phone's back button goes: the page this one was opened from in the app's own hierarchy. */
+export function parentOf(pathname: string): { to: string; label: string } | undefined {
+	const library = matchRoute("/library/*rest", pathname);
+	if (library?.rest) return { to: routes.library(), label: "Library" };
+	const project = matchRoute("/projects/:slug/*rest", pathname);
+	if (!project?.slug) return undefined;
+	const slug = project.slug;
+	const [section = "", next = ""] = (project.rest ?? "").split("/");
+	if (section === "") return { to: routes.projects(), label: "Projects" };
+	if (section === "analyses" && next !== "") return { to: routes.analyses(slug), label: "Analyses" };
+	if (section === "artifacts" && next !== "") return { to: routes.artifacts(slug), label: "Artifacts" };
+	if (section === "agents") return { to: routes.live(slug), label: "Live activity" };
+	return { to: routes.overview(slug), label: "Overview" };
+}
+
+/** Narrow screens (below 1024 px) only: the app bar. A back arrow to the parent page, and the place's name. */
+function MobileBar({ pathname, title }: { pathname: string; title: string }): ReactNode {
+	const parent = parentOf(pathname);
 	return (
 		<header className="mobilebar">
-			<button type="button" className="mobilebar__menu" aria-label="Menu" aria-expanded={navOpen} aria-controls="app-nav" onClick={onMenu}>
-				<Icon name="menu" />
-			</button>
-			<Link to={to} className="mobilebar__title">
-				{title}
-			</Link>
-			{project?.gateOpen ? (
-				<Link to={routes.gate(project.slug)} className="mobilebar__gate">
-					<Icon name="gate" /> Gate
+			{parent ? (
+				<Link to={parent.to} className="mobilebar__back" aria-label={`Back to ${parent.label}`}>
+					<Icon name="back" />
 				</Link>
-			) : null}
+			) : (
+				<Link to={routes.projects()} className="mobilebar__brand" aria-label="Eisler: projects">
+					<span className="rail__mark" aria-hidden="true">
+						E
+					</span>
+				</Link>
+			)}
+			<span className="mobilebar__title">{title}</span>
 		</header>
 	);
 }
 
+/** Narrow screens only: the bottom navigation. Four places and More, which opens the full menu as a sheet. */
+function TabBar({ pathname, project, moreOpen, onMore }: { pathname: string; project?: RailProject | undefined; moreOpen: boolean; onMore: () => void }): ReactNode {
+	const items = project ? projectItems(project).slice(0, 4) : globalItems();
+	const shortLabel: Readonly<Record<string, string>> = { "Live activity": "Live" };
+	const anyCurrent = items.some((item) => isCurrent(item, pathname));
+	return (
+		<nav className="tabbar" aria-label="Sections">
+			{items.map((item) => (
+				<Link key={item.to} to={item.to} className="tabbar__item" aria-current={isCurrent(item, pathname) ? "page" : undefined}>
+					<span className="tabbar__icon">
+						<Icon name={item.icon} />
+						{item.attention ? <span className="tabbar__dot" aria-label="needs you" /> : null}
+					</span>
+					<span className="tabbar__label">{shortLabel[item.label] ?? item.label}</span>
+				</Link>
+			))}
+			<button type="button" className="tabbar__item" aria-expanded={moreOpen} aria-controls="app-nav" aria-current={!anyCurrent && !moreOpen ? "page" : undefined} onClick={onMore}>
+				<span className="tabbar__icon">
+					<Icon name="menu" />
+				</span>
+				<span className="tabbar__label">More</span>
+			</button>
+		</nav>
+	);
+}
+
 /**
- * Rail, main column and (narrow screens) the menu bar. Below 1024 px the rail is a drawer the menu button opens;
- * it closes when the address changes, on Escape and on a tap outside it.
+ * Rail, main column and, on narrow screens, the app bar and the bottom navigation. Below 1024 px the rail is a
+ * sheet that More opens; it closes when the address changes, on Escape and on a tap outside it.
  */
 function Frame({ pathname, project, header, children }: { pathname: string; project?: RailProject; header?: ReactNode; children: ReactNode }): ReactNode {
 	const [navOpen, setNavOpen] = useState(false);
@@ -146,15 +208,22 @@ function Frame({ pathname, project, header, children }: { pathname: string; proj
 	}, [navOpen]);
 	return (
 		<>
-			<MobileBar title={project?.name ?? "Eisler"} to={project ? routes.run(project.slug) : routes.projects()} project={project} navOpen={navOpen} onMenu={() => setNavOpen((open) => !open)} />
-			<Rail pathname={pathname} project={project} open={navOpen} />
+			<MobileBar pathname={pathname} title={project?.name ?? "Eisler"} />
+			<Rail pathname={pathname} project={project} open={navOpen} onClose={() => setNavOpen(false)} />
 			{navOpen ? <div className="nav-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} /> : null}
 			<div className="app__main">
 				{header}
 				<main className="content">{children}</main>
 			</div>
+			<TabBar pathname={pathname} project={project} moreOpen={navOpen} onMore={() => setNavOpen((open) => !open)} />
 		</>
 	);
+}
+
+/** An old address whose screen another one replaced: goes there, without leaving the old one in the history. */
+function Redirect({ to }: { to: string }): ReactNode {
+	useEffect(() => navigate(to, { replace: true }), [to]);
+	return null;
 }
 
 function TokenHint(): ReactNode {
@@ -192,13 +261,21 @@ function TopBar({ slug }: { slug: string }): ReactNode {
 	const live = useProjectLive();
 	const run = live.run;
 	const showLibrary = usesLibrary(run);
+	const stage = run?.stages.find((candidate) => candidate.key === run.currentStage);
 	return (
 		<header className="topbar">
-			<Link to={routes.run(slug)} className="topbar__name">
+			<Link to={routes.overview(slug)} className="topbar__name">
 				{live.project?.name ?? slug}
 			</Link>
 			{run ? <StatusBadge table={RUN_STATUS} status={run.status} /> : null}
-			{run?.currentStage ? <span className="ev-muted">Stage: {run.stages.find((stage) => stage.key === run.currentStage)?.title ?? run.currentStage}</span> : null}
+			{stage ? (
+				<>
+					<span className="topbar__sep" aria-hidden="true" />
+					<span className="topbar__stage">
+						<Link to={routes.stage(slug, stage.key)}>{stage.title}</Link>
+					</span>
+				</>
+			) : null}
 			<span className="ev-spacer" />
 			{live.connection === "reconnecting" ? (
 				<span className="topbar__offline" role="status">
@@ -208,7 +285,7 @@ function TopBar({ slug }: { slug: string }): ReactNode {
 			{showLibrary ? <LibraryStatus slug={slug} from={live.versions.records} /> : null}
 			{run ? (
 				<span className="topbar__cost" title="Model cost of this run so far">
-					Cost {formatMoney(run.costUsd)}
+					Cost <strong>{formatMoney(run.costUsd)}</strong>
 				</span>
 			) : null}
 		</header>
@@ -222,7 +299,8 @@ function GateBanner({ slug }: { slug: string }): ReactNode {
 		<div className="banner" role="status">
 			<Icon name="person" />
 			<span>
-				<strong>The concept is ready for your decision.</strong> The run waits at the gate until you approve it or send it back.
+				<strong>The concept is ready for your decision.</strong>
+				<span className="hide-phone"> The run waits at the gate until you approve it or send it back.</span>
 			</span>
 			<Link to={routes.gate(slug)} className="ev-button ev-button--primary">
 				Open the gate
@@ -246,7 +324,8 @@ function ProjectScreen({ slug, rest, search, count }: { slug: string; rest: stri
 		case "artifacts":
 			return <Artifacts slug={slug} path={sub} search={search} openCount={count} />;
 		case "reviews":
-			return <Reviews slug={slug} />;
+			// Checks and reviews moved to each stage's page; the overview leads to them.
+			return <Redirect to={routes.overview(slug)} />;
 		case "decisions":
 			return <Decisions slug={slug} />;
 		case "analyses":

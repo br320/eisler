@@ -4,7 +4,7 @@ import { urls } from "../api.js";
 import { FeedbackDialog } from "../components.js";
 import { navigate } from "../router.js";
 import { useProjectLive, useProjectStore } from "../store.js";
-import { Button, Empty, Icon, PageHeader } from "../ui.js";
+import { Button, Empty, Icon, Loading, PageHeader } from "../ui.js";
 
 const REPORT_INDEX = "report/index.html";
 /**
@@ -95,11 +95,9 @@ export default function Report({ slug }: { slug: string }): ReactNode {
 			{probe === "present" ? (
 				<iframe key={version} ref={frame} className="report-frame" title="Design report" src={src} onLoad={adoptLinks} />
 			) : probe === "absent" ? (
-				<Empty title="The report is not written yet">It is the last stage of the run: once the release files exist, Eisler assembles the slideshow and it opens here.</Empty>
+				<Empty title="The report is not written yet" icon="slides">It is the last stage of the run: once the release files exist, Eisler assembles the slideshow and it opens here.</Empty>
 			) : (
-				<div className="ev-message" role="status">
-					Looking for the report…
-				</div>
+				<Loading what="the report" />
 			)}
 			{draft ? <FeedbackDialog slug={slug} target={draft} onClose={() => setDraft(undefined)} onPosted={(item) => store.addFeedback(item)} /> : null}
 		</div>

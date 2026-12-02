@@ -189,9 +189,12 @@ export function ErrorPanel({ title = "That did not work", error, onRetry, compac
 }
 
 /** Says what will appear here, and when. */
-export function Empty({ title, children }: { title: string; children?: ReactNode }): ReactNode {
+export function Empty({ title, children, icon = "circle" }: { title: string; children?: ReactNode; icon?: IconName }): ReactNode {
 	return (
 		<div className="empty">
+			<span className="empty__icon" aria-hidden="true">
+				<Icon name={icon} />
+			</span>
 			<strong className="empty__title">{title}</strong>
 			{children ? <p className="empty__text">{children}</p> : null}
 		</div>
@@ -200,7 +203,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 
 export function Loading({ what, detail }: { what: string; detail?: string }): ReactNode {
 	return (
-		<div className="ev-message" role="status">
+		<div className="ev-message loading" role="status">
 			<span className="ev-spinner" aria-hidden="true" />
 			<span>Loading {what}…</span>
 			{detail ? <span className="ev-muted">{detail}</span> : null}
@@ -208,12 +211,18 @@ export function Loading({ what, detail }: { what: string; detail?: string }): Re
 	);
 }
 
-export function PageHeader({ title, lead, actions }: { title: string; lead?: ReactNode; actions?: ReactNode }): ReactNode {
+/**
+ * The top of every page: breadcrumbs (hidden on phones, where the app bar's back arrow does their work), the
+ * title, a one-line lead, facts about the thing (`meta`) and the page's actions, primary one last.
+ */
+export function PageHeader({ title, lead, actions, crumbs, meta }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode; crumbs?: ReactNode; meta?: ReactNode }): ReactNode {
 	return (
 		<header className="page-header">
 			<div className="page-header__text">
+				{crumbs}
 				<h1 className="page-header__title">{title}</h1>
-				{lead ? <p className="ev-muted">{lead}</p> : null}
+				{lead ? <p className="page-header__lead">{lead}</p> : null}
+				{meta ? <div className="page-header__meta">{meta}</div> : null}
 			</div>
 			{actions ? <div className="page-header__actions">{actions}</div> : null}
 		</header>

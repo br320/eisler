@@ -6,7 +6,7 @@ import { ArtifactPane, FeedbackDialog, entryForPath } from "../components.js";
 import { anchorFromSearch, artifactLink, isLibraryPath, routes } from "../links.js";
 import { Link, navigate } from "../router.js";
 import { useProjectLive, useProjectStore } from "../store.js";
-import { Async, Button, Empty, FEEDBACK_STATUS, Icon, cx, formatTime, look, useAsync } from "../ui.js";
+import { Async, Button, Empty, FEEDBACK_STATUS, Icon, Loading, cx, formatTime, look, useAsync } from "../ui.js";
 
 const KIND_LABELS: Readonly<Record<ArtifactKind, string>> = {
 	brief: "Brief",
@@ -80,16 +80,30 @@ export function notesFor(path: string, feedback: readonly Feedback[], reviews: R
 	return notes;
 }
 
+/**
+ * What tells one entry from another with the same name: the folders between the top folder and the file
+ * (`concept/mechanics-thermal/proposal.md` → "mechanics-thermal", `checks/routing/03/x.json` → "routing · round 3").
+ * Falls back to the stage.
+ */
+export function entryContext(entry: ArtifactEntry): string | undefined {
+	const segments = entry.path.replace(/^library:/, "").split("/").slice(1, -1);
+	if (segments.length === 0) return entry.stage;
+	return segments.map((segment) => (/^\d+$/.test(segment) ? `round ${Number(segment)}` : segment.replace(/_+/g, " ").trim())).join(" · ");
+}
+
+/** Groups longer than this start folded, unless they hold the open artifact or a filter is typed. */
+const FOLD_AFTER = 8;
+
 function Tree({ slug, entries, selected, changed }: { slug: string; entries: readonly ArtifactEntry[]; selected: string; changed: ReadonlyMap<string, number> }): ReactNode {
 	const [filter, setFilter] = useState("");
+	const needle = filter.trim().toLowerCase();
 	const groups = useMemo(() => {
-		const needle = filter.trim().toLowerCase();
 		const shown = needle === "" ? entries : entries.filter((entry) => `${entry.title} ${entry.path} ${entry.stage ?? ""}`.toLowerCase().includes(needle));
 		return KIND_ORDER.map((kind) => ({
 			kind,
 			entries: shown.filter((entry) => entry.kind === kind).sort((a, b) => (a.stage ?? "").localeCompare(b.stage ?? "") || a.path.localeCompare(b.path)),
 		})).filter((group) => group.entries.length > 0);
-	}, [entries, filter]);
+	}, [entries, needle]);
 	const current = useRef<HTMLAnchorElement>(null);
 	// Braces matter: newer browsers return a promise from scrollIntoView, and an effect may only return a clean-up.
 	useEffect(() => {
@@ -98,25 +112,89 @@ function Tree({ slug, entries, selected, changed }: { slug: string; entries: rea
 
 	return (
 		<nav className="tree" aria-label="Artifacts">
-			<input className="ev-input tree__filter" type="search" placeholder="Filter artifacts" aria-label="Filter artifacts" value={filter} onChange={(event) => setFilter(event.target.value)} />
+			<div className="tree__head">
+				<h1 className="tree__heading">
+					Artifacts <span className="ev-count">{entries.length}</span>
+				</h1>
+				<input className="ev-input tree__filter" type="search" placeholder="Filter by name, folder or stage" aria-label="Filter artifacts" value={filter} onChange={(event) => setFilter(event.target.value)} />
+			</div>
 			<div className="tree__scroll">
 				{groups.length === 0 ? <p className="ev-muted tree__none">No artifact matches “{filter}”.</p> : null}
-				{groups.map((group) => (
-					<div key={group.kind} className="tree__group">
-						<h3 className="ev-label tree__kind">
-							{KIND_LABELS[group.kind]} <span className="ev-count">{group.entries.length}</span>
-						</h3>
-						{group.entries.map((entry) => (
-							<Link key={entry.path} ref={entry.path === selected ? current : undefined} to={artifactLink(slug, { path: entry.path })} className="tree__entry" aria-current={entry.path === selected ? "page" : undefined} title={entry.path}>
-								<span className="tree__title">{entry.title}</span>
-								{entry.stage !== undefined ? <span className="tree__stage">{entry.stage}</span> : null}
-								{changed.has(entry.path) ? <span className="tree__changed" title="Changed during this session" aria-label="changed" /> : null}
-							</Link>
-						))}
-					</div>
-				))}
+				{groups.map((group) => {
+					const open = needle !== "" || group.entries.length <= FOLD_AFTER || group.entries.some((entry) => entry.path === selected);
+					return (
+						<details key={`${group.kind}-${open}`} className="tree__group" open={open}>
+							<summary className="tree__kind">
+								<Icon name="chevron" className="tree__chevron" />
+								<span className="tree__kindname">{KIND_LABELS[group.kind]}</span>
+								<span className="ev-count">{group.entries.length}</span>
+							</summary>
+							{group.entries.map((entry) => {
+								const context = entryContext(entry);
+								return (
+									<Link key={entry.path} ref={entry.path === selected ? current : undefined} to={artifactLink(slug, { path: entry.path })} className="tree__entry" aria-current={entry.path === selected ? "page" : undefined} title={entry.path}>
+										<span className="tree__text">
+											<span className="tree__title">{entry.title}</span>
+											{context ? <span className="tree__context">{context}</span> : null}
+										</span>
+										{changed.has(entry.path) ? <span className="tree__changed" title="Changed during this session" aria-label="changed" /> : null}
+									</Link>
+								);
+							})}
+						</details>
+					);
+				})}
 			</div>
 		</nav>
+	);
+}
+
+/** The kinds a reader most often wants first, in that order: offered as shortcuts while nothing is open. */
+const START_KINDS: readonly ArtifactKind[] = ["schematic", "board", "model3d", "spec", "proposal", "block-diagram", "bom", "budget", "gate-package", "gerber-set", "report"];
+
+function Start({ slug, entries }: { slug: string; entries: readonly ArtifactEntry[] }): ReactNode {
+	const picks = START_KINDS.flatMap((kind) => {
+		const first = entries.filter((entry) => entry.kind === kind).sort((a, b) => a.path.localeCompare(b.path))[0];
+		return first ? [{ kind, entry: first, count: entries.filter((entry) => entry.kind === kind).length }] : [];
+	});
+	return (
+		<div className="artifacts__start">
+			<header className="page-header">
+				<div className="page-header__text">
+					<h2 className="page-header__title">Everything the run has produced</h2>
+					<p className="page-header__lead">
+						{entries.length} files, grouped by what they are. Schematics, boards, 3D models, gerbers, datasheets and documents all open here, with the comments and
+						findings that point into them.
+					</p>
+				</div>
+			</header>
+			{picks.length > 0 ? (
+				<section className="section" aria-labelledby="artifacts-start">
+					<h3 id="artifacts-start" className="section__title">
+						Start with
+					</h3>
+					<ul className="start-list">
+						{picks.map(({ kind, entry, count }) => (
+							<li key={kind}>
+								<Link className="start-list__item" to={artifactLink(slug, { path: entry.path })}>
+									<span className="start-list__icon" aria-hidden="true">
+										<Icon name="files" />
+									</span>
+									<span className="start-list__text">
+										<span className="start-list__kind">{KIND_LABELS[kind]}</span>
+										<span className="start-list__name">
+											{entry.title}
+											{count > 1 ? ` and ${count - 1} more` : ""}
+										</span>
+									</span>
+									<Icon name="chevron" className="start-list__go" />
+								</Link>
+							</li>
+						))}
+					</ul>
+				</section>
+			) : null}
+		</div>
 	);
 }
 
@@ -136,10 +214,10 @@ function Details(props: { slug: string; entry: ArtifactEntry; notes: readonly No
 	}, [props.openNote]);
 	return (
 		<aside className="details" aria-label="About this artifact">
-			<section className="ev-panel">
-				<h3 className="ev-panel__title">
+			<section className="section details__card">
+				<h2 className="section__title">
 					Comments and findings <span className="ev-count">{notes.length}</span>
-				</h3>
+				</h2>
 				{notes.length === 0 ? (
 					<p className="ev-muted">Nothing points at this artifact. Press “Comment” in the viewer (or C) to leave feedback on a place in it.</p>
 				) : (
@@ -161,12 +239,14 @@ function Details(props: { slug: string; entry: ArtifactEntry; notes: readonly No
 						))}
 					</ol>
 				)}
-				<Button onClick={props.onComment}>
-					<Icon name="comment" /> Comment on the whole artifact
-				</Button>
+				<div className="details__actions">
+					<Button onClick={props.onComment}>
+						<Icon name="comment" /> Comment on the whole artifact
+					</Button>
+				</div>
 			</section>
-			<section className="ev-panel">
-				<h3 className="ev-panel__title">Provenance</h3>
+			<section className="section details__card">
+				<h2 className="section__title">Provenance</h2>
 				<dl className="facts">
 					<dt>Path</dt>
 					<dd className="ev-ref">{entry.path}</dd>
@@ -214,9 +294,11 @@ function Details(props: { slug: string; entry: ArtifactEntry; notes: readonly No
 					<p className="ev-muted">No sources are recorded for this artifact.</p>
 				)}
 				{isFile ? (
-					<a className="ev-button details__download" href={urls.file(slug, entry.path)} download>
-						<Icon name="download" /> Download the raw file
-					</a>
+					<div className="details__actions">
+						<a className="ev-button details__download" href={urls.file(slug, entry.path)} download>
+							<Icon name="download" /> Download the raw file
+						</a>
+					</div>
 				) : null}
 			</section>
 		</aside>
@@ -252,7 +334,7 @@ export default function Artifacts({ slug, path, search, openCount }: { slug: str
 				<Async state={manifest} what="the artifact list">
 					{(data) =>
 						data.entries.length === 0 ? (
-							<Empty title="No artifacts yet">Files appear here as each stage produces them, starting with the specification derived from your brief.</Empty>
+							<Empty icon="files" title="No artifacts yet">Files appear here as each stage produces them, starting with the specification derived from your brief.</Empty>
 						) : (
 							<Tree slug={slug} entries={data.entries} selected={path} changed={live.changed} />
 						)
@@ -263,13 +345,12 @@ export default function Artifacts({ slug, path, search, openCount }: { slug: str
 				{entry ? (
 					<>
 						<div className="artifacts__bar">
-							<Link to={routes.artifacts(slug)} className="ev-button artifacts__back" aria-label="All artifacts">
-								<Icon name="chevron" className="icon--back" /> All
-							</Link>
-							<h1 className="artifacts__title" title={entry.path}>
-								{entry.title}
-							</h1>
-							<span className="ev-muted ev-ref artifacts__path">{entry.path}</span>
+							<div className="artifacts__name">
+								<h1 className="artifacts__title" title={entry.path}>
+									{entry.title}
+								</h1>
+								<span className="ev-muted ev-ref artifacts__path">{entry.path}</span>
+							</div>
 							<span className="ev-spacer" />
 							{isBoard ? (
 								<div className="ev-segmented" role="group" aria-label="View">
@@ -292,14 +373,14 @@ export default function Artifacts({ slug, path, search, openCount }: { slug: str
 							focusToken={openCount}
 							onAnchor={(anchor) => setDraft({ path: entry.path, anchor })}
 						/>
+						<Details slug={slug} entry={entry} notes={notes} openNote={openNote} onComment={() => setDraft({ path: entry.path, anchor: { kind: "artifact" } })} />
 					</>
 				) : path === "" ? (
-					<Empty title="Choose an artifact">Everything the run has produced is listed on the left, grouped by what it is. Schematics, boards, 3D models, gerbers, analyses and documents all open here.</Empty>
+					manifest.data && manifest.data.entries.length > 0 ? <Start slug={slug} entries={manifest.data.entries} /> : null
 				) : (
-					<div className="ev-message">Looking up {path}…</div>
+					<Loading what={path} />
 				)}
 			</div>
-			{entry ? <Details slug={slug} entry={entry} notes={notes} openNote={openNote} onComment={() => setDraft({ path: entry.path, anchor: { kind: "artifact" } })} /> : null}
 			{draft ? (
 				<FeedbackDialog
 					slug={slug}

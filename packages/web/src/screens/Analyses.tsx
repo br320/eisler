@@ -5,7 +5,7 @@ import { routes } from "../links.js";
 import { Link } from "../router.js";
 import { analysesByStage, analysisNeedsLook, stageName } from "../rounds.js";
 import { useProjectLive } from "../store.js";
-import { Async, Empty } from "../ui.js";
+import { Async, Empty, PageHeader } from "../ui.js";
 
 export { analysisVerdict } from "../analysisList.js";
 
@@ -15,11 +15,14 @@ export default function Analyses({ slug }: { slug: string; id?: string }): React
 	const records = useProjectRecords(slug);
 	return (
 		<div className="page page--calm">
-			<Breadcrumbs items={[{ label: live.project?.name ?? slug, to: routes.overview(slug) }, { label: "Analyses" }]} />
-			<h1 className="page-header__title">Analyses</h1>
+			<PageHeader
+				crumbs={<Breadcrumbs items={[{ label: live.project?.name ?? slug, to: routes.overview(slug) }, { label: "Analyses" }]} />}
+				title="Analyses"
+				lead="Every calculation and simulation of the run, by the stage that defined it. Failing, stale and unrun ones come first."
+			/>
 			<Async state={records} what="the analyses">
 				{(data) => {
-					if (data.analyses.length === 0) return <Empty title="No analyses yet">The concept stage defines the first ones (ripple, losses, thermal estimates) while it selects parts.</Empty>;
+					if (data.analyses.length === 0) return <Empty title="No analyses yet" icon="chart">The concept stage defines the first ones (ripple, losses, thermal estimates) while it selects parts.</Empty>;
 					const groups = [...analysesByStage(data.analyses).entries()];
 					return groups.map(([stageKey, analyses]) => {
 						const stage = live.run?.stages.find((entry) => entry.key === stageKey);

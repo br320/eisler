@@ -346,6 +346,28 @@ function ParallelSection({ value, onChanged }: { value: number; onChanged: (stat
 	);
 }
 
+/** Whether a design run can start, in one badge; shown under the title once the settings are loaded. */
+function ModelStatus({ status }: { status: ModelsStatus | undefined }): ReactNode {
+	if (!status) return null;
+	return (
+		<div className="health" aria-label="Model status">
+			{status.rolesFrom === "scripted" ? (
+				<Badge tone="warning" icon="alert">
+					Scripted agents (demo)
+				</Badge>
+			) : status.runsCanStart ? (
+				<Badge tone="ok" icon="check">
+					Design runs can start
+				</Badge>
+			) : (
+				<Badge tone="error" icon="cross">
+					Design runs cannot start
+				</Badge>
+			)}
+		</div>
+	);
+}
+
 export default function Models(): ReactNode {
 	const [version, setVersion] = useState(0);
 	const [pushed, setPushed] = useState<ModelsStatus>();
@@ -358,29 +380,14 @@ export default function Models(): ReactNode {
 	};
 
 	return (
-		<div className="page">
-			<PageHeader title="Models" lead="Which models do the design work, and how Eisler is allowed to use them." />
+		<div className="page page--narrow">
+			<PageHeader title="Models" lead="Which models do the design work, and how Eisler is allowed to use them." meta={<ModelStatus status={pushed ?? loaded.data} />} />
 			<Async state={loaded} what="the model settings">
 				{(data) => {
 					const status = pushed ?? data;
 					const shown = status.providers.filter((provider) => provider.canSignIn || provider.configuredVia !== null);
 					return (
 						<>
-							<div className="health" aria-label="Model status">
-								{status.rolesFrom === "scripted" ? (
-									<Badge tone="warning" icon="alert">
-										Scripted agents (demo)
-									</Badge>
-								) : status.runsCanStart ? (
-									<Badge tone="ok" icon="check">
-										Design runs can start
-									</Badge>
-								) : (
-									<Badge tone="error" icon="cross">
-										Design runs cannot start
-									</Badge>
-								)}
-							</div>
 							<LimitWaitBanner waits={status.waiting} offerSwitch={false} />
 							{!status.runsCanStart && status.rolesFrom !== "none" ? (
 								<ul className="notice-block" role="alert">
@@ -397,7 +404,7 @@ export default function Models(): ReactNode {
 								{status.maxParallelAgents === undefined ? null : <ParallelSection value={status.maxParallelAgents} onChanged={changed} />}
 							</div>
 							<p className="ev-muted prose-note">
-								A subscription has usage limits. When one is reached during a run, Eisler holds the request and continues when the limit resets; the Run page says so while it waits. API keys
+								A subscription has usage limits. When one is reached during a run, Eisler holds the request and continues when the limit resets; Live activity says so while it waits. API keys
 								are still supported: set the provider’s key in the server’s environment and the roles in <code>eisler.config.json</code>.
 							</p>
 						</>
