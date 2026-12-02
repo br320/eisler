@@ -107,6 +107,16 @@ Observed by the owner on the second run (`usb-pd-source`). Not acted on yet: can
 - **UI in general:** a major UX overhaul is wanted. Example: opening an analysis shows two separate scrollable
   containers, so parts of it cannot be seen easily. Nested scroll areas and content hidden behind them are a
   pattern to remove across the app, not only on that page.
+- **Navigation across the app.** Most of the app makes it hard to get to the information the owner wants to
+  review.
+  - **Agent conversations:** one long scrolling page.
+  - **Checks and reviews:** one long page of every stage's results. To review a later concept feature, the owner
+    collapses every open check above it or scrolls for a long time.
+  - **Wanted:** a structure that lets the owner go straight to one thing. For example:
+    - pick a stage, feature and round from a side list or index, and see only that;
+    - a summary row per stage (status, failing checks, open findings) that opens into detail;
+    - collapsed by default, with jump links;
+    - in conversations, jump to a round or a tool call, and filter by kind (answers, tool calls, check results).
 - **The gate repeats information.**
   - This run's gate package has 27 items: 10 decisions, 6 assumptions, 6 risks, 3 questions, the BOM and the
     budget, plus a 1000-character summary.
