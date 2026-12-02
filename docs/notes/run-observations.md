@@ -67,3 +67,35 @@ The owner wants proper standards for schematic layout: good visual layout and fl
     wire re-routing on move.
 - **After the run:** look at the finished sheets and the critics' reviews of the schematic stage to see what they
   caught and what they let through.
+
+## Concept stage goes too deep: block diagrams drawn like circuits (2026-12-01)
+
+Observed by the owner on the second run (`usb-pd-source`, harness v2). Not acted on yet: a candidate change.
+
+- **What the owner wants from concept:** flesh out ideas and settle the general architecture (blocks, the
+  interfaces between them, the key parts and the numbers that decide feasibility, cost and size). It is not
+  the place to design the circuit.
+- **What happens:** the agents build most of the design in concept. Its block diagrams read like schematics:
+  - `concept/usb-pd-port/block-diagram.mmd` (59 lines) names reference designators and transistor part
+    numbers (`Q14 SS8550 Y2`);
+  - it gives individual resistor and capacitor values (`R47 10 Ω`, `R44 4.7 MΩ`, `C54 47 pF C0G`);
+  - it carries decision ids and analysis results such as "hard-short peak 260.9 A ≤ 336 A".
+
+  The five feature diagrams total 193 lines. The same depth shows in cost and time: concept took about $600 and
+  more than a day before concept integration.
+- **Likely causes:**
+  - The concept brief and the critics' concept checklist ask for worst-case numbers at every corner, transient
+    and ESD proof for every input, lifecycle, errata and derating for every part. That can only be met by
+    designing the circuit.
+  - The block-diagram artifact is described only as "a Mermaid block diagram of the feature and its interfaces",
+    with no limit on its level.
+- **Possible change, for later:**
+  - **Block diagrams:** blocks and interfaces only (one box per function, arrows with the signal or power and its
+    rating); no reference designators, no passive values; at most about 10–15 boxes per feature.
+  - **What the concept must prove:** only what decides architecture, cost and size: topology choice against a real
+    alternative, key ICs, power and thermal budget, area. Move the circuit-level proofs (protection details,
+    gate-drive networks, divider values, per-part derating) to the schematic stage, where the schematic critics
+    already check them.
+  - **Critics:** narrow the concept checklist to match, so they stop asking for circuit detail.
+  - **A check:** for example `harness.block-diagram` (node count, no reference designators), if the brief alone does
+    not hold.
