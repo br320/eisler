@@ -38,6 +38,8 @@ const ICON_PATHS = {
 	library: "M3 2.5v11M6 2.5v11M9 3l3.5 10.2",
 	projects: "M2.5 4.5h4l1.5 1.5h5.5v6.5h-11z",
 	menu: "M2.5 4h11M2.5 8h11M2.5 12h11",
+	search: "M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.3 10.3l3.2 3.2",
+	inbox: "M2.5 9.5l1.5-6h8l1.5 6v4h-11zM2.5 9.5h3.5l1 1.5h2l1-1.5h3.5",
 	/* Progress of a stage: fewer items (down), more (up), unchanged (equal), fixed-and-broken (cycle). */
 	down: "M8 3v9.5M4.5 9L8 12.5 11.5 9",
 	up: "M8 13V3.5M4.5 7L8 3.5 11.5 7",

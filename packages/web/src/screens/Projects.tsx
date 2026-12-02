@@ -199,7 +199,7 @@ export default function Projects(): ReactNode {
 											.map((project) => (
 												<tr key={project.slug}>
 													<td>
-														<Link className="ev-link strong table-cards__primary" to={routes.run(project.slug)}>
+														<Link className="ev-link strong table-cards__primary" to={routes.home(project.slug)}>
 															{project.name}
 														</Link>
 														<div className="ev-muted ev-ref">{project.slug}</div>

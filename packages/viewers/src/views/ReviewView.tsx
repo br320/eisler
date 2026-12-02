@@ -8,9 +8,9 @@ const SEVERITY_TITLES: Readonly<Record<FindingSeverity, string>> = { blocker: "B
 const SEVERITY_TONES: Readonly<Record<FindingSeverity, Tone>> = { blocker: "error", major: "error", minor: "warning", note: "info" };
 const CRITIC_NAMES: Readonly<Record<Review["critic"], string>> = { blind: "Blind review", "design-review": "Design review" };
 
-function FindingCard({ finding, onOpenFinding }: { finding: Finding; onOpenFinding?: (at: ArtifactRef) => void }): ReactNode {
+function FindingCard({ finding, onOpenFinding, idPrefix }: { finding: Finding; onOpenFinding?: (at: ArtifactRef) => void; idPrefix?: string }): ReactNode {
 	return (
-		<li className="ev-issue" data-finding={finding.id}>
+		<li className="ev-issue" data-finding={finding.id} id={idPrefix === undefined ? undefined : `${idPrefix}${finding.id}`}>
 			<div className="ev-issue__head">
 				<code>{finding.id}</code>
 				<strong>{finding.title}</strong>
@@ -42,7 +42,8 @@ function FindingCard({ finding, onOpenFinding }: { finding: Finding; onOpenFindi
 }
 
 /** One critic's review: verdict, summary, then findings from most to least severe. */
-export function ReviewView({ review, onOpenFinding }: { review: Review; onOpenFinding?: (at: ArtifactRef) => void }): ReactNode {
+/** `findingIdPrefix`: each finding gets the element id `<prefix><finding id>`, so a host can link to one finding. */
+export function ReviewView({ review, onOpenFinding, findingIdPrefix }: { review: Review; onOpenFinding?: (at: ArtifactRef) => void; findingIdPrefix?: string }): ReactNode {
 	return (
 		<article className="ev-root ev-card" data-view="review" aria-label={`${CRITIC_NAMES[review.critic]} of ${review.stageKey}`}>
 			<header className="ev-card__header">
@@ -71,7 +72,7 @@ export function ReviewView({ review, onOpenFinding }: { review: Review; onOpenFi
 						</h3>
 						<ul className="ev-issues">
 							{findings.map((finding) => (
-								<FindingCard key={finding.id} finding={finding} onOpenFinding={onOpenFinding} />
+								<FindingCard key={finding.id} finding={finding} onOpenFinding={onOpenFinding} idPrefix={findingIdPrefix} />
 							))}
 						</ul>
 					</section>

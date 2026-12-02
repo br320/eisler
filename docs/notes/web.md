@@ -674,3 +674,14 @@ Issues for other owners:
   after a reload. `PartsListResponse` could carry `unsettled: number` per part for the parts list.
 - **harness**: the web reads `StageState.progress` for the row and `progress` events for the feed's stall rows; an
   action is listed when it is `critics`, `change-method`, `effort` or `arbitrate`.
+
+## Concept C: review queue, palette, reader, folded gate (2026-12-02, branch `ui-concept-c`)
+
+See `packages/web/docs/concepts/c/README.md` for the idea, screenshots and limits. In short: `/projects/:slug` is now
+the review queue (`screens/Home.tsx`) and the run timeline is `/projects/:slug/run`; Ctrl-K palette (`palette.tsx`);
+gate items folded into one card per decision (`gateCards.ts`); conversation reader with rounds and filters
+(`transcriptModel.ts`, `screens/Transcript.tsx`); Checks and reviews shows one stage and round (`?stage=&round=`);
+analyses open as a full-height document. `router.tsx`: `useScrollToHash`, `useSearchParam`, `scrollToElement` (use it
+instead of `scrollIntoView` for in-page jumps: the latter also scrolls the frame). Browser steps:
+`dev/flows-concept-c.mjs` (fails a route with a nested scroll area). Tests: `test/concept.test.ts` and three new
+cases in `test/app.test.tsx`; the run tests now open `/run`.

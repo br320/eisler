@@ -67,7 +67,7 @@ describe("projects", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Create and start" }));
 		await screen.findByRole("heading", { name: "Run" });
 		expect(bodyOf(backend.last("POST", "/api/projects"))).toEqual({ name: "Bench Meter", brief: "something like a USB power meter", start: true });
-		expect(window.location.pathname).toBe("/projects/bench-meter");
+		expect(window.location.pathname).toBe("/projects/bench-meter/run");
 	});
 
 	it("says so when the project was created but its run did not start, and reports why on Start", async () => {
@@ -126,7 +126,7 @@ describe("models", () => {
 
 describe("run", () => {
 	it("updates the timeline from the event stream and shows an owner-accepted stage as such", async () => {
-		open(PROJECT);
+		open(`${PROJECT}/run`);
 		const stages = await screen.findByRole("list", { name: "Stages" });
 		const row = (key: string): HTMLElement => stages.querySelector<HTMLElement>(`[data-stage="${key}"]`) ?? expect.fail(`no row for ${key}`);
 		expect(within(row("pcb-setup")).getByText("Accepted by owner")).toBeTruthy();
@@ -163,7 +163,7 @@ describe("run", () => {
 	});
 
 	it("shows a stage reopened by a later one, the later one waiting, and what the harness did in the activity", async () => {
-		open(PROJECT);
+		open(`${PROJECT}/run`);
 		const stages = await screen.findByRole("list", { name: "Stages" });
 		const row = (key: string): HTMLElement => stages.querySelector<HTMLElement>(`[data-stage="${key}"]`) ?? expect.fail(`no row for ${key}`);
 		await within(row("routing")).findByText("Reviewing");
@@ -192,7 +192,7 @@ describe("run", () => {
 		const thinking = { conversationId: 22, role: "generator", stageKey: "routing", phase: "thinking", since, lastActivityAt: new Date().toISOString(), thinking: "Weighing the return path of the VBUS loop", thinkingChars: 12_400 } as const;
 		// As after a reload or a restart of the service: the first state already says an answer is streaming.
 		backend.setRun(data.SLUG, { ...backend.run(data.SLUG), live: [thinking], lastActivityAt: thinking.lastActivityAt });
-		open(PROJECT);
+		open(`${PROJECT}/run`);
 		const now = await screen.findByRole("status", { name: "What the agents are doing now" });
 		expect(within(now).getByText("Thinking")).toBeTruthy();
 		expect(within(now).getByText(/for 1 min 3\d s/)).toBeTruthy();
@@ -216,7 +216,7 @@ describe("run", () => {
 		["Accept as is", "accept-as-is"],
 		["Stop the run", "stop"],
 	] as const)("the escalation window sends “%s”", async (button, action) => {
-		open("/projects/led-driver");
+		open("/projects/led-driver/run");
 		const dialog = await screen.findByRole("dialog");
 		expect(within(dialog).getByText(/reached the cost limit set for it/)).toBeTruthy();
 		expect(within(dialog).getByText(data.escalation.summary)).toBeTruthy();
@@ -228,7 +228,7 @@ describe("run", () => {
 
 	it("still shows an escalation of a run recorded when stages had a round limit", async () => {
 		backend.setRun("led-driver", { ...backend.run("led-driver"), escalation: data.oldEscalation });
-		open("/projects/led-driver");
+		open("/projects/led-driver/run");
 		const dialog = await screen.findByRole("dialog");
 		expect(within(dialog).getByText("iteration-limit")).toBeTruthy();
 		expect(within(dialog).getByText(/used every review round an older run allowed/)).toBeTruthy();
@@ -379,7 +379,7 @@ describe("gate", () => {
 
 	it("approves with one click and exactly the decision shown", async () => {
 		open("/projects/bench-supply/gate");
-		await screen.findByText("Four-switch buck-boost with TPS55288");
+		await screen.findByRole("heading", { name: "Four-switch buck-boost with TPS55288" });
 		expect(screen.getByText(/6 of 6 items approved as proposed/)).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Approve and continue" }));
 		await screen.findByText("You approved this round.");
@@ -416,13 +416,54 @@ describe("gate", () => {
 
 	it("refreshes when the gate was already decided elsewhere (409)", async () => {
 		open("/projects/bench-supply/gate");
-		await screen.findByText("Four-switch buck-boost with TPS55288");
+		await screen.findByRole("heading", { name: "Four-switch buck-boost with TPS55288" });
 		// Another window approved in the meantime.
 		backend.decisions.set("bench-supply", { round: 1, action: "approve", decidedBy: "someone else" });
 		backend.setRun("bench-supply", { ...backend.run("bench-supply"), status: "running", gate: { open: false, round: 1 } });
 		fireEvent.click(screen.getByRole("button", { name: "Approve and continue" }));
 		await screen.findByText(/The gate is not open: it was already decided/);
 		await screen.findByText("You approved this round.");
+	});
+});
+
+describe("review queue, palette and folded gate cards", () => {
+	it("opens the project on what needs the owner, with the gate's cards linking to each one", async () => {
+		open("/projects/bench-supply");
+		const decide = (await screen.findByRole("heading", { name: /^Decide/ })).closest("section") ?? expect.fail("no Decide section");
+		const gate = await within(decide).findByRole("link", { name: /The gate, round 1: 5 things to decide/ });
+		expect(gate.getAttribute("href")).toBe("/projects/bench-supply/gate");
+		expect(within(decide).getByRole("link", { name: /G-01 Four-switch buck-boost/ }).getAttribute("href")).toBe("/projects/bench-supply/gate#G-01");
+	});
+
+	it("finds a decision-log entry by its id with Ctrl-K and opens it", async () => {
+		open(`${PROJECT}/run`);
+		await screen.findByRole("list", { name: "Stages" });
+		fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+		const field = await screen.findByRole("combobox");
+		fireEvent.change(field, { target: { value: "D-0007" } });
+		const option = await screen.findByRole("option", { name: /Four-switch buck-boost.*D-0007/ });
+		expect(option.getAttribute("aria-selected")).toBe("true");
+		fireEvent.keyDown(field, { key: "Enter" });
+		await waitFor(() => expect(window.location.pathname + window.location.search).toBe(`${PROJECT}/decisions?id=D-0007`));
+		await screen.findByText(/Showing D-0007 only/);
+	});
+
+	it("sends a change to a card for every item folded into it", async () => {
+		open("/projects/bench-supply/gate");
+		const card = document.querySelector<HTMLElement>('li.gate-item[data-item="G-01"]') ?? (await screen.findByRole("heading", { name: "Four-switch buck-boost with TPS55288" })).closest<HTMLElement>("li.gate-item") ?? expect.fail("no card G-01");
+		expect(within(card).getByText(/Rests on 1 assumption/)).toBeTruthy();
+		fireEvent.click(within(card).getAllByLabelText("Change")[0] as HTMLElement);
+		fireEvent.change(within(card).getByLabelText(/What to change/), { target: { value: "Assume 50 °C" } });
+		fireEvent.click(screen.getByRole("button", { name: "Send back with changes" }));
+		await screen.findByText("You sent this round back with changes.");
+		expect(bodyOf(backend.last("POST", "/api/projects/bench-supply/gate"))).toEqual({
+			round: 1,
+			action: "redirect",
+			items: [
+				{ id: "G-01", action: "change", note: "Assume 50 °C" },
+				{ id: "G-02", action: "change", note: "Assume 50 °C" },
+			],
+		});
 	});
 });
 

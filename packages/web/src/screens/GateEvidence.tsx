@@ -5,7 +5,7 @@ import { api, ApiError, urls } from "../api.js";
 import { RefLink, sourceLink } from "../components.js";
 import { groupEvidence, type CitedAnalysis, type ItemEvidence } from "../evidence.js";
 import { artifactLink, routes } from "../links.js";
-import { Link, navigate } from "../router.js";
+import { Link, navigate, scrollToElement } from "../router.js";
 import { Badge, Button, ErrorPanel, Icon, cx, formatMoney, formatTime, useAsync, type AsyncState, type IconName, type Tone } from "../ui.js";
 import { analysisVerdict } from "./Analyses.js";
 
@@ -66,7 +66,8 @@ export function JumpLink({ to, className, children }: { to: string; className?: 
 			href={`#${to}`}
 			onClick={(event) => {
 				event.preventDefault();
-				document.getElementById(to)?.scrollIntoView({ block: "start", behavior: "smooth" });
+				const target = document.getElementById(to);
+				if (target) scrollToElement(target, { smooth: true });
 			}}
 		>
 			{children}

@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { statusRank } from "@eisler/contracts";
-import type { StatusReport } from "@eisler/contracts";
+import type { RunState, StatusReport } from "@eisler/contracts";
 import { api, ApiError, onUnauthorized } from "./api.js";
 import { routes } from "./links.js";
+import { CommandPalette, PaletteButton } from "./palette.js";
 import { Link, matchRoute, useLocation } from "./router.js";
 import { ProjectStore, ProjectStoreContext, useProjectLive } from "./store.js";
 import { nextTheme, useTheme } from "./theme.js";
@@ -10,6 +11,7 @@ import { Button, ErrorPanel, Icon, Loading, RELEASE_STATUS, RUN_STATUS, StatusBa
 import { usesLibrary } from "./unsettled.js";
 
 const Projects = lazy(() => import("./screens/Projects.js"));
+const Home = lazy(() => import("./screens/Home.js"));
 const Run = lazy(() => import("./screens/Run.js"));
 const Gate = lazy(() => import("./screens/Gate.js"));
 const Artifacts = lazy(() => import("./screens/Artifacts.js"));
@@ -30,10 +32,12 @@ interface NavItem {
 	/** Pathnames under `to` belong to this item too. */
 	readonly prefix?: boolean;
 	readonly attention?: boolean;
+	/** Only this exact path, not the paths below it (the project home is the prefix of every project screen). */
+	readonly exact?: boolean;
 }
 
 function NavLink({ item, pathname }: { item: NavItem; pathname: string }): ReactNode {
-	const current = pathname === item.to || (item.prefix === true && pathname.startsWith(`${item.to}/`));
+	const current = pathname === item.to || (item.exact !== true && item.prefix === true && pathname.startsWith(`${item.to}/`));
 	return (
 		<Link to={item.to} className="rail__link" aria-current={current ? "page" : undefined} title={item.label}>
 			<Icon name={item.icon} />
@@ -49,6 +53,9 @@ interface RailProject {
 	readonly slug: string;
 	readonly name: string;
 	readonly gateOpen: boolean;
+	/** Something waits for the owner: the gate or an escalation. */
+	readonly needsYou: boolean;
+	readonly run?: RunState | undefined;
 }
 
 function Rail({ pathname, project, open }: { pathname: string; project?: RailProject | undefined; open: boolean }): ReactNode {
@@ -63,8 +70,9 @@ function Rail({ pathname, project, open }: { pathname: string; project?: RailPro
 		slug === undefined
 			? []
 			: [
-					{ to: routes.run(slug), label: "Run", icon: "run" },
+					{ to: routes.home(slug), label: "What needs you", icon: "inbox", attention: project?.needsYou, exact: true },
 					{ to: routes.gate(slug), label: "Gate", icon: "gate", attention: project?.gateOpen },
+					{ to: routes.run(slug), label: "Run timeline", icon: "run" },
 					{ to: routes.artifacts(slug), label: "Artifacts", icon: "files", prefix: true },
 					{ to: routes.reviews(slug), label: "Checks and reviews", icon: "review" },
 					{ to: routes.decisions(slug), label: "Decision log", icon: "log" },
@@ -81,6 +89,7 @@ function Rail({ pathname, project, open }: { pathname: string; project?: RailPro
 				</span>
 				<span className="rail__label">Eisler</span>
 			</Link>
+			<PaletteButton className="rail__search" />
 			<div className="rail__group">
 				{top.map((item) => (
 					<NavLink key={item.to} item={item} pathname={pathname} />
@@ -116,6 +125,7 @@ function MobileBar({ title, to, project, navOpen, onMenu }: { title: string; to:
 			<Link to={to} className="mobilebar__title">
 				{title}
 			</Link>
+			<PaletteButton compact className="mobilebar__search" />
 			{project?.gateOpen ? (
 				<Link to={routes.gate(project.slug)} className="mobilebar__gate">
 					<Icon name="gate" /> Gate
@@ -131,7 +141,13 @@ function MobileBar({ title, to, project, navOpen, onMenu }: { title: string; to:
  */
 function Frame({ pathname, project, header, children }: { pathname: string; project?: RailProject; header?: ReactNode; children: ReactNode }): ReactNode {
 	const [navOpen, setNavOpen] = useState(false);
+	const { search } = useLocation();
 	useEffect(() => setNavOpen(false), [pathname]);
+	// One scroll area per page: a new page (or a new stage, round or filter in its query) starts at the top, unless the
+	// address names a place on the page (`#…`), which the screen scrolls to itself.
+	useEffect(() => {
+		if (window.location.hash === "") document.querySelector(".content")?.scrollTo({ top: 0 });
+	}, [pathname, search]);
 	useEffect(() => {
 		if (!navOpen) return;
 		const onKey = (event: KeyboardEvent): void => {
@@ -142,7 +158,8 @@ function Frame({ pathname, project, header, children }: { pathname: string; proj
 	}, [navOpen]);
 	return (
 		<>
-			<MobileBar title={project?.name ?? "Eisler"} to={project ? routes.run(project.slug) : routes.projects()} project={project} navOpen={navOpen} onMenu={() => setNavOpen((open) => !open)} />
+			<CommandPalette slug={project?.slug} run={project?.run} />
+			<MobileBar title={project?.name ?? "Eisler"} to={project ? routes.home(project.slug) : routes.projects()} project={project} navOpen={navOpen} onMenu={() => setNavOpen((open) => !open)} />
 			<Rail pathname={pathname} project={project} open={navOpen} />
 			{navOpen ? <div className="nav-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} /> : null}
 			<div className="app__main">
@@ -190,7 +207,7 @@ function TopBar({ slug }: { slug: string }): ReactNode {
 	const showLibrary = usesLibrary(run);
 	return (
 		<header className="topbar">
-			<Link to={routes.run(slug)} className="topbar__name">
+			<Link to={routes.home(slug)} className="topbar__name">
 				{live.project?.name ?? slug}
 			</Link>
 			{run ? <StatusBadge table={RUN_STATUS} status={run.status} /> : null}
@@ -232,6 +249,8 @@ function ProjectScreen({ slug, rest, search, count }: { slug: string; rest: stri
 	const sub = tail.join("/");
 	switch (section) {
 		case "":
+			return <Home slug={slug} />;
+		case "run":
 			return <Run slug={slug} />;
 		case "gate":
 			return <Gate slug={slug} />;
@@ -318,7 +337,7 @@ function ProjectFrame({ slug, pathname, children }: { slug: string; pathname: st
 	return (
 		<Frame
 			pathname={pathname}
-			project={{ slug, name: live.project?.name ?? slug, gateOpen: live.run?.status === "awaiting-gate" }}
+			project={{ slug, name: live.project?.name ?? slug, gateOpen: live.run?.status === "awaiting-gate", needsYou: live.run?.status === "awaiting-gate" || live.run?.escalation !== undefined, run: live.run }}
 			header={
 				<>
 					<TopBar slug={slug} />

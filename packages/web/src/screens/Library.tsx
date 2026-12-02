@@ -206,7 +206,7 @@ function PartBody({ data }: { data: PartResponse }): ReactNode {
 						<ul className="plain-list">
 							{usage.map((entry, index) => (
 								<li key={index}>
-									<Link className="ev-link" to={routes.run(entry.project)}>
+									<Link className="ev-link" to={routes.home(entry.project)}>
 										{entry.project}
 									</Link>{" "}
 									× {entry.quantity} <span className="ev-muted">· {formatTime(entry.at)}</span>

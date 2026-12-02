@@ -1,14 +1,16 @@
-import { Fragment, useMemo, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { ArtifactRef, CheckResult, CriticKind, FindingResponse, Review, ReviewsResponse } from "@eisler/contracts";
 import { BLOCKING_SEVERITIES } from "@eisler/contracts";
 import { CheckResultView, ReviewView } from "@eisler/viewers";
 import { api } from "../api.js";
-import { artifactLink } from "../links.js";
-import { navigate } from "../router.js";
+import { attentionStage, stageSummaries, type StageSummary } from "../attention.js";
+import { artifactLink, routes } from "../links.js";
+import { ROLE_LABELS } from "../live.js";
+import { Link, navigate, useScrollToHash, useSearchParam } from "../router.js";
 import { useProjectLive } from "../store.js";
 import { InPersonChecks, usesLibrary, type UnsettledItem } from "../unsettled.js";
 import { WaiverPanel } from "../waivers.js";
-import { Async, Badge, CHECK_STATUS, Empty, ErrorPanel, PageHeader, StatusBadge, VERDICT_STATUS, look, useAsync } from "../ui.js";
+import { Async, Badge, CHECK_STATUS, Empty, ErrorPanel, PageHeader, STAGE_STATUS, StatusBadge, VERDICT_STATUS, cx, look, useAsync } from "../ui.js";
 
 interface Round {
 	readonly iteration: number;
@@ -56,7 +58,7 @@ function ReviewColumn({ review, responses, onOpen }: { review: Review | undefine
 	const blocking = review.findings.filter((finding) => BLOCKING_SEVERITIES.includes(finding.severity));
 	return (
 		<>
-			<ReviewView review={review} onOpenFinding={onOpen} />
+			<ReviewView review={review} onOpenFinding={onOpen} findingIdPrefix={`f-${review.critic}-`} />
 			{blocking.length > 0 ? (
 				<div className="responses">
 					<h4 className="ev-label">Generator’s answers to the blocking findings</h4>
@@ -97,12 +99,13 @@ function RoundView({ slug, round, responses, latest, unsettled }: { slug: string
 					<h4 className="ev-label">Deterministic checks (run before any critic)</h4>
 					{failing.map((check) => (
 						<Fragment key={check.checkId}>
+							<span id={`c-${check.checkId}`} className="anchor" />
 							<CheckResultView result={check} onOpenIssue={open} />
 							{latest ? <WaiverPanel slug={slug} result={check} unsettled={unsettled} /> : null}
 						</Fragment>
 					))}
 					{passing.map((check) => (
-						<details key={check.checkId} className="check-fold">
+						<details key={check.checkId} className="check-fold" id={`c-${check.checkId}`}>
 							<summary>
 								<StatusBadge table={CHECK_STATUS} status={check.status} /> <span className="ev-ref">{check.checkId}</span> {check.title} <span className="ev-muted">— {check.summary}</span>
 							</summary>
@@ -146,38 +149,145 @@ function roundSummary(round: Round): ReactNode {
 	);
 }
 
+function StageIndex({ slug, summaries, selected }: { slug: string; summaries: readonly StageSummary[]; selected: string | undefined }): ReactNode {
+	return (
+		<nav className="stage-index" aria-label="Stages">
+			<p className="ev-label">Stages</p>
+			{/* Phones: the index is a picker, so the selected stage is on the first screen. */}
+			<select className="ev-input stage-index__pick" aria-label="Stage" value={selected ?? ""} onChange={(event) => navigate(routes.reviews(slug, event.target.value))}>
+				{summaries.map(({ stage, failingChecks, openFindings }) => (
+					<option key={stage.key} value={stage.key}>
+						{stage.item ?? stage.title} — {stage.status}
+						{failingChecks.length > 0 ? `, ${failingChecks.length} checks failing` : ""}
+						{openFindings.length > 0 ? `, ${openFindings.length} open` : ""}
+					</option>
+				))}
+			</select>
+			<ol className="plain-list stage-index__list">
+				{summaries.map(({ stage, failingChecks, openFindings, rounds, stalled }) => (
+					<li key={stage.key}>
+						<Link className={cx("stage-index__row", stage.key === selected && "stage-index__row--current")} to={routes.reviews(slug, stage.key)} aria-current={stage.key === selected ? "page" : undefined}>
+							<span className="stage-index__title">
+								<StatusBadge table={STAGE_STATUS} status={stage.status} />
+								<span>{stage.item ?? stage.title}</span>
+							</span>
+							<span className="stage-index__facts">
+								{failingChecks.length > 0 ? (
+									<Badge tone="error" icon="cross">
+										{failingChecks.length} check{failingChecks.length === 1 ? "" : "s"}
+									</Badge>
+								) : null}
+								{openFindings.length > 0 ? (
+									<Badge tone="warning" icon="alert">
+										{openFindings.length} open
+									</Badge>
+								) : null}
+								{stalled ? (
+									<Badge tone="warning" icon="equal">
+										stalled
+									</Badge>
+								) : null}
+								<span className="ev-muted">{rounds.length === 0 ? "no rounds" : `${rounds.length} round${rounds.length === 1 ? "" : "s"}`}</span>
+							</span>
+						</Link>
+					</li>
+				))}
+			</ol>
+		</nav>
+	);
+}
+
+function RoundTabs({ slug, stageKey, rounds, selected }: { slug: string; stageKey: string; rounds: readonly Round[]; selected: number }): ReactNode {
+	return (
+		<nav className="chips round-tabs" aria-label="Rounds">
+			<span className="ev-label">Round</span>
+			{rounds.map((round) => {
+				const failed = round.checks.some((check) => check.status !== "pass");
+				const revise = round.reviews.some((review) => review.verdict === "revise");
+				return (
+					<Link
+						key={round.iteration}
+						className={cx("chip", round.iteration === selected && "chip--current")}
+						to={routes.reviews(slug, stageKey, round.iteration)}
+						aria-current={round.iteration === selected ? "page" : undefined}
+						title={failed ? "Checks failing" : revise ? "A critic asked for changes" : round.reviews.length > 0 ? "Accepted" : "Checks pass"}
+					>
+						{round.iteration}
+						{failed || revise ? <span className="chip__flag" aria-label={failed ? "checks failing" : "changes asked"} /> : null}
+					</Link>
+				);
+			})}
+		</nav>
+	);
+}
+
+/**
+ * Checks and reviews, one stage and one round at a time: a stage index (status, failing checks, open findings,
+ * rounds) beside the selected stage. `?stage=` and `?round=` say what is open, so every place can be linked to.
+ */
 export default function Reviews({ slug }: { slug: string }): ReactNode {
 	const live = useProjectLive();
+	const stageParam = useSearchParam("stage");
+	const roundParam = Number.parseInt(useSearchParam("round") ?? "", 10);
 	const state = useAsync(async () => {
-		const [checks, reviews] = await Promise.all([api.checks(slug, true), api.reviews(slug)]);
-		return { checks, reviews };
+		const [latest, checks, reviews] = await Promise.all([api.checks(slug), api.checks(slug, true), api.reviews(slug)]);
+		return { latest, checks, reviews };
 	}, [slug, live.versions.records]);
 	// The design's library snapshot exists from the library stage on; before that the report has nothing to say.
 	const inUse = usesLibrary(live.run);
 	const report = useAsync(() => (inUse ? api.statusReport(slug) : Promise.resolve(undefined)), [slug, inUse, live.versions.records]);
 	const unsettled = report.data?.unsettled ?? [];
-	const order = useMemo(() => new Map((live.run?.stages ?? []).map((stage, index) => [stage.key, index])), [live.run?.stages]);
+	useScrollToHash(state.data !== undefined);
 
 	return (
 		<div className="page">
-			<PageHeader title="Checks and reviews" lead="Every round of every stage: the deterministic checks first, then the blind critic and the design-review critic side by side." />
+			<PageHeader title="Checks and reviews" lead="Pick a stage and a round: its deterministic checks first, then the blind critic and the design-review critic side by side." />
 			{report.error ? <ErrorPanel compact title="Could not load the library status, so items that need an in-person check are not listed" error={report.error} onRetry={report.reload} /> : null}
 			<InPersonChecks items={unsettled} />
 			<Async state={state} what="the checks and reviews">
-				{({ checks, reviews }) => {
-					const stages = groupRounds(checks.results, reviews.reviews).sort((a, b) => (order.get(a.stageKey) ?? 999) - (order.get(b.stageKey) ?? 999) || a.stageKey.localeCompare(b.stageKey));
-					if (stages.length === 0) return <Empty title="No checks or reviews yet">Results appear here when the first stage finishes its first round of checks.</Empty>;
-					return stages.map((stage) => (
-						<section key={stage.stageKey} className="section" aria-label={`Stage ${stage.stageKey}`}>
-							<h2 className="section__title">{live.run?.stages.find((candidate) => candidate.key === stage.stageKey)?.title ?? stage.stageKey} <span className="ev-muted ev-ref">{stage.stageKey}</span></h2>
-							{stage.rounds.map((round, index) => (
-								<details key={round.iteration} className="fold" open={index === 0}>
-									<summary className="fold__summary">{roundSummary(round)}</summary>
-									<RoundView slug={slug} round={round} responses={reviews.responses} latest={index === 0} unsettled={unsettled} />
-								</details>
-							))}
-						</section>
-					));
+				{({ latest, checks, reviews }) => {
+					const run = live.run;
+					if (!run) return null;
+					const summaries = stageSummaries(run, latest, reviews, checks);
+					const grouped = new Map(groupRounds(checks.results, reviews.reviews).map((stage) => [stage.stageKey, stage.rounds]));
+					if (grouped.size === 0) return <Empty title="No checks or reviews yet">Results appear here when the first stage finishes its first round of checks.</Empty>;
+					const selected = stageParam !== undefined && summaries.some((summary) => summary.stage.key === stageParam) ? stageParam : attentionStage(summaries, run.currentStage);
+					const stage = summaries.find((summary) => summary.stage.key === selected);
+					const rounds = grouped.get(selected ?? "") ?? [];
+					const round = rounds.find((candidate) => candidate.iteration === roundParam) ?? rounds[0];
+					return (
+						<div className="index-split">
+							<StageIndex slug={slug} summaries={summaries} selected={selected} />
+							<section className="section index-split__main" aria-label={`Stage ${selected ?? ""}`}>
+								{stage ? (
+									<header className="index-split__head">
+										<h2 className="section__title">
+											{stage.stage.title} <span className="ev-muted ev-ref">{stage.stage.key}</span>
+										</h2>
+										<StatusBadge table={STAGE_STATUS} status={stage.stage.status} />
+										{stage.stage.conversations.length > 0 ? (
+											<span className="chips">
+												{stage.stage.conversations.slice(-4).map((entry) => (
+													<Link key={entry.conversationId} className="chip" to={routes.transcript(slug, entry.conversationId, round ? { round: round.iteration } : undefined)}>
+														{ROLE_LABELS[entry.role] ?? entry.role} #{entry.conversationId}
+													</Link>
+												))}
+											</span>
+										) : null}
+									</header>
+								) : null}
+								{round ? (
+									<>
+										<RoundTabs slug={slug} stageKey={selected ?? ""} rounds={rounds} selected={round.iteration} />
+										<div className="row round__title">{roundSummary(round)}</div>
+										<RoundView slug={slug} round={round} responses={reviews.responses} latest={round === rounds[0]} unsettled={unsettled} />
+									</>
+								) : (
+									<Empty title="No rounds yet">This stage has not finished a round of checks.</Empty>
+								)}
+							</section>
+						</div>
+					);
 				}}
 			</Async>
 		</div>

@@ -3,9 +3,9 @@ import type { AnalysisSummary, ArtifactEntry, ViewDescriptor } from "@eisler/con
 import { api, urls } from "../api.js";
 import { ArtifactPane } from "../components.js";
 import { routes } from "../links.js";
-import { Link } from "../router.js";
+import { Link, navigate } from "../router.js";
 import { useProjectLive } from "../store.js";
-import { Async, Badge, Empty, Icon, PageHeader, cx, formatTime, useAsync, type IconName, type Tone } from "../ui.js";
+import { Async, Badge, Empty, Icon, PageHeader, formatTime, useAsync, type IconName, type Tone } from "../ui.js";
 
 interface Verdict {
 	readonly tone: Tone;
@@ -25,7 +25,6 @@ export function analysisVerdict(summary: AnalysisSummary): Verdict {
 
 function AnalysisList({ slug, analyses, selected }: { slug: string; analyses: readonly AnalysisSummary[]; selected: string | undefined }): ReactNode {
 	return (
-		<div className="table-scroll">
 		<table className="ev-table table-cards">
 			<thead>
 				<tr>
@@ -63,10 +62,48 @@ function AnalysisList({ slug, analyses, selected }: { slug: string; analyses: re
 				})}
 			</tbody>
 		</table>
-		</div>
 	);
 }
 
+/** Previous and next analysis in list order, and a picker for any other: moving on without going back to the list. */
+function AnalysisNav({ slug, analyses, id }: { slug: string; analyses: readonly AnalysisSummary[]; id: string }): ReactNode {
+	const index = analyses.findIndex((summary) => summary.definition.id === id);
+	const previous = analyses[index - 1];
+	const next = analyses[index + 1];
+	return (
+		<nav className="row doc-nav" aria-label="Analyses">
+			<Link to={routes.analyses(slug)} className="ev-button">
+				<Icon name="back" /> All analyses
+			</Link>
+			<select className="ev-input doc-nav__pick" aria-label="Open another analysis" value={id} onChange={(event) => navigate(routes.analyses(slug, event.target.value))}>
+				{analyses.map((summary) => (
+					<option key={summary.definition.id} value={summary.definition.id}>
+						{summary.definition.title || summary.definition.id} — {analysisVerdict(summary).label}
+					</option>
+				))}
+			</select>
+			<span className="ev-spacer" />
+			{previous ? (
+				<Link to={routes.analyses(slug, previous.definition.id)} className="ev-button" title={previous.definition.title}>
+					<Icon name="chevron" className="icon--back" /> Previous
+				</Link>
+			) : null}
+			{next ? (
+				<Link to={routes.analyses(slug, next.definition.id)} className="ev-button" title={next.definition.title}>
+					Next <Icon name="chevron" />
+				</Link>
+			) : null}
+			<span className="ev-muted">
+				{index + 1} of {analyses.length}
+			</span>
+		</nav>
+	);
+}
+
+/**
+ * The list of analyses, or one analysis as a document. The page is the only scroll area: the list is not a box inside
+ * it, and the open analysis grows to its full height instead of scrolling inside a frame.
+ */
 export default function Analyses({ slug, id }: { slug: string; id: string | undefined }): ReactNode {
 	const live = useProjectLive();
 	const state = useAsync(() => api.analyses(slug), [slug, live.versions.artifacts, live.versions.records]);
@@ -78,31 +115,27 @@ export default function Analyses({ slug, id }: { slug: string; id: string | unde
 	const view = useMemo<ViewDescriptor | undefined>(() => (id === undefined ? undefined : { kind: "analysis", analysisId: id, filesUrl: urls.file(slug, `analysis/${id}`) }), [slug, id]);
 
 	return (
-		<div className="page page--fill">
-			<PageHeader title="Analyses" lead="Calculations, simulations and thermal estimates: scripts with recorded inputs, tied to the design revision they ran against." />
+		<div className="page">
+			{id === undefined ? <PageHeader title="Analyses" lead="Calculations, simulations and thermal estimates: scripts with recorded inputs, tied to the design revision they ran against." /> : null}
 			<Async state={state} what="the analyses">
 				{(data) =>
 					data.analyses.length === 0 ? (
 						<Empty title="No analyses yet">The concept stage defines the first ones (ripple, losses, thermal estimates) while it selects parts.</Empty>
-					) : (
-						// Below 1024 px: the list, or the open analysis with a button back to the list (as on Artifacts).
-						<div className={cx("analyses", entry !== undefined && "analyses--open")}>
-							<section className="section section--flush analyses__list">
-								<AnalysisList slug={slug} analyses={data.analyses} selected={id} />
-							</section>
-							<Link to={routes.analyses(slug)} className="ev-button artifacts__back analyses__back">
-								<Icon name="chevron" className="icon--back" /> All analyses
-							</Link>
-							{entry && view ? (
-								selected?.loadError ? (
-									<Empty title="This analysis could not be loaded">{selected.loadError}</Empty>
-								) : (
-									<ArtifactPane slug={slug} entry={entry} view={view} version={`${selected?.latest?.runId ?? ""}|${selected?.runCount ?? 0}`} />
-								)
+					) : entry && view && id !== undefined ? (
+						<>
+							<AnalysisNav slug={slug} analyses={data.analyses} id={id} />
+							{selected === undefined ? (
+								<Empty title={`There is no analysis "${id}"`}>Pick one from the list above.</Empty>
+							) : selected.loadError ? (
+								<Empty title="This analysis could not be loaded">{selected.loadError}</Empty>
 							) : (
-								<Empty title="Choose an analysis">Its inputs with their sources, the exact command, results, assertions and charts open here, with every earlier run to compare against.</Empty>
+								<ArtifactPane slug={slug} entry={entry} view={view} version={`${selected.latest?.runId ?? ""}|${selected.runCount}`} flow />
 							)}
-						</div>
+						</>
+					) : (
+						<section className="section section--flush">
+							<AnalysisList slug={slug} analyses={data.analyses} selected={id} />
+						</section>
 					)
 				}
 			</Async>

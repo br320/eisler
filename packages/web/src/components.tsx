@@ -4,7 +4,7 @@ import { ArtifactViewer, anchorLabel, type Marker, type ViewerLoaders } from "@e
 import { api, ApiError } from "./api.js";
 import { artifactLink, routes } from "./links.js";
 import { Link, navigate } from "./router.js";
-import { Button, ErrorPanel, Field, Icon, Modal, formatTime, useAsync, useOwnerName } from "./ui.js";
+import { Button, ErrorPanel, Field, Icon, Modal, cx, formatTime, useAsync, useOwnerName } from "./ui.js";
 
 /* ---------- Feedback ---------- */
 
@@ -168,6 +168,11 @@ export interface ArtifactPaneProps {
 	focus?: Anchor;
 	focusToken?: string | number;
 	onAnchor?: (anchor: Anchor) => void;
+	/**
+	 * A document (an analysis): the viewer takes the height of its content and the page scrolls, instead of a
+	 * box of fixed height with its own scroll bar inside the page's.
+	 */
+	flow?: boolean;
 }
 
 /** Fetches an artifact's `ViewDescriptor` and renders the matching viewer in a sized box. */
@@ -222,7 +227,7 @@ export function ArtifactPane(props: ArtifactPaneProps): ReactNode {
 			/>
 		);
 	}
-	return <div className="artifact-pane">{body}</div>;
+	return <div className={cx("artifact-pane", props.flow && "artifact-pane--flow")}>{body}</div>;
 }
 
 /** An entry for a path the manifest does not list (library files, a link into a directory). */
