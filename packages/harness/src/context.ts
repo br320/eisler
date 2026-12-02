@@ -16,7 +16,9 @@ export const MASK_STEP_TOKENS = 100_000;
 /** The newest part of the context that is never masked. */
 export const KEEP_RECENT_TOKENS = 60_000;
 /** Conversation size compaction aims for on large-window models; the app can configure another. */
-export const DEFAULT_CONTEXT_TARGET_TOKENS = 250_000;
+// 250k (the first v2 setting) made features that inherit much upstream work compact every ~28 calls and spend
+// their time re-reading what they lost (2026-12-01, battery-monitor: 15 compactions in 421 calls, no file written).
+export const DEFAULT_CONTEXT_TARGET_TOKENS = 600_000;
 
 const IMAGE_TOKENS = 1_600;
 const LARGE_RESULT_CHARS = 16_000;

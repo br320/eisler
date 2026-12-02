@@ -396,7 +396,7 @@ what was built.
    - Review rounds that stop improving climb the same ladder (without critics).
 5. **Continue messages** carry the round (no cap), the progress line, the action's instructions, and the state block
    (`stateBlock`: decisions of this stage, files changed, distinct failed tool calls, the progress note). When the
-   generator's latest request was over 150k tokens, the gate asks pi durable to compact it with
+   generator's latest request was over 400k tokens, the gate asks pi durable to compact it with
    `COMPACTION_INSTRUCTIONS` (through `ProjectContext.compact`).
 6. **Escalation** remains only for:
    - a check whose result is `error` three rounds in a row (`check-error`);
@@ -409,8 +409,8 @@ Every round appends a `ProgressRecord` to `metrics/progress.jsonl`, sets `StageS
 ### Context
 
 - **Compaction thresholds:** for every catalog model whose window is larger than the target plus 32k, compaction
-  runs at the target (default 250 000, `limits.contextTargetTokens`) with a background start 50k earlier. Configured
-  `compactionModelOverrides` win. `keepRecentTokens` stays 40 000.
+  runs at the target (default 600 000; 250 000 until 2026-12-01, when it made features that inherit much upstream work compact every ~28 calls, `limits.contextTargetTokens`) with a background start 60k earlier. Configured
+  `compactionModelOverrides` win. `keepRecentTokens` is 80 000. Running generators are brought onto the current policy when the service starts (`followRoles`). Generators keep extracted facts in `reviews/<stage>/notes.md` as they go.
 - **Masking** (`maskStaleContext` in the generator extension's `beforeRequest`, stored history untouched):
   - nothing happens below 150k;
   - above it, at ratchet levels of 100k, everything older than the newest ~60k is eligible: images become a stub;

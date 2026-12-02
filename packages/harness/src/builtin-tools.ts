@@ -227,7 +227,7 @@ export function createBuiltinTools(project: ProjectContext): { readonly tools: r
 	);
 
 	function writableReason(agent: Readonly<EislerAgentState>, relative: string): string | undefined {
-		const own = [reviewsRel(agent.stageKey, "package.md"), reviewsRel(agent.stageKey, "responses.json"), reviewsRel(agent.stageKey, "progress.md")];
+		const own = [reviewsRel(agent.stageKey, "package.md"), reviewsRel(agent.stageKey, "responses.json"), reviewsRel(agent.stageKey, "progress.md"), reviewsRel(agent.stageKey, "notes.md")];
 		// The two waiver files of the layout checks: a finding that is right on purpose, with its reason; critics judge them.
 		const allowed = ["spec/**", "concept/**", "gate/package.json", "pcb/*.md", "pcb/escape-waivers.json", "kicad/layout-waivers.json", ...own];
 		if (allowed.some((pattern) => matchesPattern(pattern, relative))) return undefined;

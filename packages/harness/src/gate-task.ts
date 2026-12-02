@@ -51,7 +51,7 @@ type GateCheckpoint =
 type GateRuntime = TaskRuntime<null, GateCheckpoint, YieldDecision | null, object>;
 
 /** Context size at which the gate compacts the generator at a round boundary, where the prompt cache is cold anyway. */
-export const BOUNDARY_COMPACTION_TOKENS = 150_000;
+export const BOUNDARY_COMPACTION_TOKENS = 400_000;
 
 /** What a compaction must keep; the summary is the generator's only memory of the cut part. */
 export const COMPACTION_INSTRUCTIONS = [

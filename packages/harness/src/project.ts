@@ -194,13 +194,13 @@ export class ProjectRuntime {
 			try {
 				const models = typeof options.models === "function" ? options.models() : options.models;
 				for (const model of models.getModels()) {
-					if (model.contextWindow > target + 32_768) computed[`${model.provider}/${model.id}`] = { reserveTokens: model.contextWindow - target, backgroundTokens: 50_000 };
+					if (model.contextWindow > target + 32_768) computed[`${model.provider}/${model.id}`] = { reserveTokens: model.contextWindow - target, backgroundTokens: 60_000 };
 				}
 			} catch (error) {
 				report("compaction-settings", `The model catalog could not be read for compaction thresholds: ${(error as Error).message}`);
 			}
 			const modelOverrides = { ...computed, ...(options.limits?.compactionModelOverrides ?? {}) };
-			return { enabled: true, keepRecentTokens: 40_000, ...(Object.keys(modelOverrides).length > 0 ? { modelOverrides } : {}) };
+			return { enabled: true, keepRecentTokens: 80_000, ...(Object.keys(modelOverrides).length > 0 ? { modelOverrides } : {}) };
 		};
 
 		const context: ProjectContext = {
@@ -602,6 +602,14 @@ export class ProjectRuntime {
 					if (!listed.active || role === undefined) continue;
 					const id = listed.conversationId as ConversationId;
 					const stored = await tx.doc(AgentDoc, id);
+					// A running generator follows the current compaction policy too, not the one it was created with.
+					if (listed.role === "generator") {
+						const compaction = this.#context.agentChange("generator", stage.stage).compaction ?? null;
+						if (JSON.stringify(stored.compaction ?? null) !== JSON.stringify(compaction)) {
+							await configure(tx, id, { compaction });
+							count += 1;
+						}
+					}
 					if (stored.model?.provider === role.model.provider && stored.model.modelId === role.model.modelId && stored.thinkingLevel === role.thinkingLevel) continue;
 					await configure(tx, id, { model: role.model, thinkingLevel: role.thinkingLevel ?? null });
 					(await agentDoc(tx, listed.conversationId)).model = this.#context.modelOf(listed.role);

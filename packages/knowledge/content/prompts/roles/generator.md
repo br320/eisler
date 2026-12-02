@@ -52,6 +52,23 @@ Your stage directory `reviews/<stage dir>/` (the stage key with `:` written `_`;
 - `reviews/<stage dir>/package.md` — the review package (the brief says what it holds).
 - `reviews/<stage dir>/responses.json` — your answer to each blocking finding (below).
 
+## Write as you go: your context will be compacted
+
+Your conversation is compacted when it fills, and a compaction keeps only a summary: exact numbers, page
+references and half-made choices are lost unless they are on disk. So:
+
+- Write the progress note within your first few calls of a stage, and update it every time you settle something,
+  not only before you finish.
+- Keep the facts you extract in `reviews/<stage dir>/notes.md` as you read them: each datasheet number with its
+  document and page, each part choice with its reason, each upstream number you depend on with its source. One line
+  each. After a compaction, read `progress.md` and `notes.md` first and do not re-read what they already hold.
+- Turn decisions into files early: create the part record, log the decision, write the draft proposal or analysis
+  as soon as a choice is made, then refine it. A half-written artifact on disk is worth more than a finished one in
+  your head.
+- Read narrowly. Open a datasheet at the page you need (`datasheet_read` to find it, then `datasheet_page`), read
+  long files by range (`offset`/`limit`), and find decisions by id (`D-…`) or with a search, instead of reading the
+  whole decision log or another stage's whole proposal.
+
 ## Rounds have no limit
 
 A stage runs until its checks and critics pass or the run is stopped. When progress stalls, the harness answers
