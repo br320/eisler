@@ -99,3 +99,24 @@ Observed by the owner on the second run (`usb-pd-source`, harness v2). Not acted
   - **Critics:** narrow the concept checklist to match, so they stop asking for circuit detail.
   - **A check:** for example `harness.block-diagram` (node count, no reference designators), if the brief alone does
     not hold.
+
+## Web UI needs a major overhaul; the gate repeats itself (2026-12-01)
+
+Observed by the owner on the second run (`usb-pd-source`). Not acted on yet: candidates for a later change.
+
+- **UI in general:** a major UX overhaul is wanted. Example: opening an analysis shows two separate scrollable
+  containers, so parts of it cannot be seen easily. Nested scroll areas and content hidden behind them are a
+  pattern to remove across the app, not only on that page.
+- **The gate repeats information.**
+  - This run's gate package has 27 items: 10 decisions, 6 assumptions, 6 risks, 3 questions, the BOM and the
+    budget, plus a 1000-character summary.
+  - The owner found much of it overlapping: the same fact appears as a decision, an assumption and a risk, and
+    again in the summary.
+  - This is partly a harness matter. The concept-integration brief and `harness.gate-package` let the generator
+    list every decision it logged.
+- **Possible change, for later:**
+  - The gate package states each fact once: one item per thing the owner decides, related decisions,
+    assumptions and risks folded into it, and a cap of about 10–12 items.
+  - The page groups the items by what the owner must decide, not by kind.
+  - The check rejects near-duplicate items.
+  - A UI pass with one scroll area per page.
