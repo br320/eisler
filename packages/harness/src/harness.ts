@@ -118,8 +118,11 @@ export async function createHarness(options: HarnessOptions): Promise<EislerHarn
 			const paths = await requireProject(project);
 			const gatePackage = await readJson<GatePackage>(`${paths.gate}/package.json`);
 			if (gatePackage === undefined) return undefined;
-			// Open feedback is added on the way out; `gate/package.json` stays what the generator wrote.
-			return { ...gatePackage, feedback: (await listFeedback(paths)).filter((item) => item.status === "open") };
+			// Open feedback is added on the way out; `gate/package.json` stays what the generator wrote. The round is the
+			// run's, not the generator's: a package that numbered its own review rounds (round 2 at gate round 1) made every
+			// decision the page sent bounce as "wrong-round" (2026-12-01).
+			const round = (await open(project)).state.gate?.round;
+			return { ...gatePackage, ...(round === undefined ? {} : { round }), feedback: (await listFeedback(paths)).filter((item) => item.status === "open") };
 		},
 
 		async decideGate(project, decision) {
