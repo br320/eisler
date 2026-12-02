@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { AGENT_ROLES, STAGE_IDS } from "@eisler/contracts";
 import type { ListProjectsResponse, ProjectResponse } from "@eisler/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { NO_MODEL_MESSAGE, STAGE_WRITE_TOOLS, compose, createModelSetup, loadConfig, main, parseConfig, planBind, stageOffersWriteTool, toolPolicy } from "../src/index.js";
+import { NO_MODEL_MESSAGE, STAGE_WRITE_TOOLS, compose, createModelSetup, loadConfig, main, parseConfig, planBind, stageOffersWriteTool, tailnetSignInEnabled, toolPolicy } from "../src/index.js";
 import type { Composition } from "../src/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -42,6 +42,14 @@ describe("configuration and bind rules", () => {
 		expect(await planBind(["127.0.0.1", "tailscale"], "t", async () => undefined)).toEqual({ addresses: ["127.0.0.1"], waitingForTailscale: true, warnings: [] });
 		expect(await planBind(["127.0.0.1", "tailscale"], "t", async () => "100.64.0.7")).toMatchObject({ addresses: ["127.0.0.1", "100.64.0.7"], waitingForTailscale: false });
 		expect((await planBind(["0.0.0.0"], "t")).warnings[0]).toMatch(/every interface/);
+	});
+
+	it("turns tailnet sign-in on by default only when the server listens on Tailscale", () => {
+		expect(tailnetSignInEnabled(undefined)).toBe(false);
+		expect(tailnetSignInEnabled({ bind: ["127.0.0.1", "tailscale"] })).toBe(true);
+		expect(tailnetSignInEnabled({ bind: ["100.64.0.1"] })).toBe(true);
+		expect(tailnetSignInEnabled({ bind: ["127.0.0.1", "tailscale"], tailnetSignIn: false })).toBe(false);
+		expect(() => parseConfig({ models: "faux", server: { tailnetSignIn: "yes" } })).toThrow(/tailnetSignIn/);
 	});
 });
 

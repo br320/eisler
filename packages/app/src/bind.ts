@@ -22,6 +22,18 @@ export function tailscaleAddress(): Promise<string | undefined> {
 	});
 }
 
+/** True for 100.64.0.0/10 and fd7a:115c:a1e0::/48, Tailscale's address ranges. */
+function isTailscaleRange(address: string): boolean {
+	const v4 = /^100\.(\d+)\.\d+\.\d+$/.exec(address);
+	return v4 ? Number(v4[1]) >= 64 && Number(v4[1]) <= 127 : /^fd7a:115c:a1e0:/i.test(address);
+}
+
+/** Whether tailnet identity sign-in is on: as configured, else when the server listens on Tailscale. */
+export function tailnetSignInEnabled(server: { bind?: readonly string[]; tailnetSignIn?: boolean } | undefined): boolean {
+	if (server?.tailnetSignIn !== undefined) return server.tailnetSignIn;
+	return (server?.bind ?? DEFAULT_BIND).some((entry) => entry === TAILSCALE || isTailscaleRange(entry));
+}
+
 export interface BindPlan {
 	/** Addresses that can be bound now, in the configured order, without duplicates. */
 	readonly addresses: string[];

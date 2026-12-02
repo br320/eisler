@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Eisler</string>
+    <string name="settings_title">Server address</string>
+    <string name="settings_hint">The Eisler server, e.g. http://myhost.example.ts.net:8081/</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_reset">Use the default</string>
+    <string name="settings_invalid">Enter an http:// or https:// address</string>
+    <string name="offline_title">Cannot reach Eisler</string>
+    <string name="offline_body">Tailscale must be on. Open the Tailscale app on this phone, connect, then try again.\n\nIf Tailscale is on, the Eisler server may be stopped or the address may be wrong.</string>
+    <string name="offline_retry">Try again</string>
+    <string name="offline_settings">Change address</string>
+    <string name="download_started">Downloading %1$s</string>
+    <string name="download_failed">Could not download: %1$s</string>
+    <string name="shortcut_settings">Server address</string>
+</resources>

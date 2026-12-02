@@ -17,13 +17,13 @@ import * as knowledge from "@eisler/knowledge";
 import * as partsPackage from "@eisler/parts";
 import type { Parts } from "@eisler/parts";
 import * as report from "@eisler/report";
-import { startServer } from "@eisler/server";
+import { createTailnetIdentity, startServer } from "@eisler/server";
 import type { EislerServer } from "@eisler/server";
 import * as sim from "@eisler/sim";
 import { LIBRARY_GITIGNORE, PROJECT_GITIGNORE, initWorkspace, openVersionStore, sha256File } from "@eisler/store";
 import * as verificationPackage from "@eisler/verification";
 import type { Verification } from "@eisler/verification";
-import { planBind, tailscaleAddress } from "./bind.js";
+import { planBind, tailnetSignInEnabled, tailscaleAddress } from "./bind.js";
 import type { BindPlan } from "./bind.js";
 import { DEFAULT_PORT, defaultWorkspace, saveMaxParallelAgents, saveModelRoles } from "./config.js";
 import type { EislerConfig } from "./config.js";
@@ -86,6 +86,8 @@ export interface Composition {
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** The built frontend, when `npm run build:web` has been run. */
 export const STATIC_DIR = resolve(packageRoot, "..", "web", "dist-static");
+/** The signed Android app, when `deploy/build-apk.sh` has been run; served at `/eisler.apk`. */
+export const ANDROID_APK = resolve(packageRoot, "..", "..", "android", "dist", "eisler.apk");
 
 function isInside(root: string, path: string): boolean {
 	return path === root || path.startsWith(root.endsWith(sep) ? root : root + sep);
@@ -290,6 +292,9 @@ async function build(config: EislerConfig, options: ComposeOptions, { log, works
 		const staticDir = existsSync(join(STATIC_DIR, "index.html")) ? STATIC_DIR : undefined;
 		if (staticDir === undefined) log(`The web frontend is not built (${STATIC_DIR} is missing): serving the API only. Run "npm run build:web".`);
 		const stages = harness.stageRequirements();
+		// One identity checker for every listener, so its cache is shared. Without a token the server is open anyway.
+		const tailnetIdentity = token !== undefined && tailnetSignInEnabled(config.server) ? createTailnetIdentity() : undefined;
+		if (tailnetIdentity !== undefined) log("Tailnet sign-in is on: devices of this host's Tailscale user need no token (server.tailnetSignIn).");
 		/** The model lines of the health response: why runs are refused, and how the models in use are authorised. */
 		const modelHealth = async (): Promise<{ modelProblems?: readonly string[]; modelsVia?: ("subscription" | "api-key")[] }> => {
 			const problems = await currentModelProblems();
@@ -310,6 +315,8 @@ async function build(config: EislerConfig, options: ComposeOptions, { log, works
 				host,
 				port,
 				...(token === undefined ? {} : { authToken: token }),
+				...(tailnetIdentity === undefined ? {} : { tailnetIdentity }),
+				androidApk: ANDROID_APK,
 				health: async () => ({
 					kicad: await kicad.version().then(
 						(version) => ({ available: true, version }),

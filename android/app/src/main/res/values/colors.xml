@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The web app's accent and surfaces (packages/viewers/src/styles/viewers.css). -->
+    <color name="accent">#2358C7</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_sunken">#F3F4F6</color>
+    <color name="text">#1F2328</color>
+    <color name="text_muted">#59636E</color>
+    <color name="icon_background">#2358C7</color>
+    <color name="icon_foreground">#FFFFFF</color>
+</resources>

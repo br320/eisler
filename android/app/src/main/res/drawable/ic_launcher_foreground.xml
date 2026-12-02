@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Package body with rounded corners -->
+    <path android:fillColor="@color/icon_foreground"
+        android:pathData="M40,36h28a4,4 0 0 1 4,4v28a4,4 0 0 1 -4,4h-28a4,4 0 0 1 -4,-4v-28a4,4 0 0 1 4,-4z" />
+    <!-- Pin 1 mark -->
+    <path android:fillColor="@color/icon_background"
+        android:pathData="M45,45m-3.5,0a3.5,3.5 0 1 1 7,0a3.5,3.5 0 1 1 -7,0" />
+    <!-- Pins -->
+    <path android:fillColor="@color/icon_foreground"
+        android:pathData="M40,28h4v9h-4zM40,71h4v9h-4zM28,40h9v4h-9zM71,40h9v4h-9zM48,28h4v9h-4zM48,71h4v9h-4zM28,48h9v4h-9zM71,48h9v4h-9zM56,28h4v9h-4zM56,71h4v9h-4zM28,56h9v4h-9zM71,56h9v4h-9zM64,28h4v9h-4zM64,71h4v9h-4zM28,64h9v4h-9zM71,64h9v4h-9z" />
+</vector>

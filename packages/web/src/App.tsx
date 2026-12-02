@@ -45,6 +45,9 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }): React
 
 const THEME_LOOK = { system: { icon: "auto", label: "Theme: system" }, light: { icon: "sun", label: "Theme: light" }, dark: { icon: "moon", label: "Theme: dark" } } as const;
 
+/** The Android app adds `EislerAndroid/<version>` to its WebView's user agent; it needs no download link. */
+const inAndroidApp = (): boolean => typeof navigator !== "undefined" && navigator.userAgent.includes("EislerAndroid/");
+
 interface RailProject {
 	readonly slug: string;
 	readonly name: string;
@@ -97,6 +100,12 @@ function Rail({ pathname, project, open }: { pathname: string; project?: RailPro
 				</div>
 			) : null}
 			<div className="rail__foot">
+				{inAndroidApp() ? null : (
+					<a href="/eisler.apk" download="eisler.apk" className="rail__link" title="Get the Android app (needs Tailscale on the phone)">
+						<Icon name="download" />
+						<span className="rail__label">Get the Android app</span>
+					</a>
+				)}
 				<button type="button" className="rail__link" onClick={() => setTheme(nextTheme(theme))} title={`${THEME_LOOK[theme].label} (click to change)`}>
 					<Icon name={THEME_LOOK[theme].icon} />
 					<span className="rail__label">{THEME_LOOK[theme].label}</span>

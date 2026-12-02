@@ -674,3 +674,9 @@ Issues for other owners:
   after a reload. `PartsListResponse` could carry `unsettled: number` per part for the parts list.
 - **harness**: the web reads `StageState.progress` for the row and `progress` events for the feed's stall rows; an
   action is listed when it is `critics`, `change-method`, `effort` or `arbitrate`.
+
+## "Get the Android app" (added 2026-12-02)
+
+`App.tsx`, rail footer: a plain `<a href="/eisler.apk" download>` above the theme switch, hidden when the user agent
+contains `EislerAndroid/` (the app's WebView). The server guards `/eisler.apk` like `/api` (token or tailnet
+identity); 404 until `deploy/build-apk.sh` has run. No test added.

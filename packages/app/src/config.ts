@@ -22,6 +22,11 @@ export interface EislerConfig {
 		bind?: string[];
 		/** Default 8080. */
 		port?: number;
+		/**
+		 * Tailnet identity sign-in: devices of this host's own Tailscale user need no token (Tailscale's `whois`
+		 * vouches for them). Default: on when `bind` includes `"tailscale"` or a Tailscale address.
+		 */
+		tailnetSignIn?: boolean;
 	};
 	models: "faux" | Record<AgentRole, RoleModelConfig>;
 	/**
@@ -123,14 +128,20 @@ export function parseConfig(value: unknown, file: string = CONFIG_FILE): EislerC
 	}
 	if (value.server !== undefined) {
 		if (!isRecord(value.server)) fail(file, `"server" must be an object`);
-		knownKeys(file, "server.", value.server, ["bind", "port"]);
+		knownKeys(file, "server.", value.server, ["bind", "port", "tailnetSignIn"]);
 		const { bind } = value.server;
 		if (bind !== undefined && (!Array.isArray(bind) || bind.length === 0 || bind.some((address) => typeof address !== "string" || address === ""))) {
 			fail(file, `"server.bind" must be a non-empty list of addresses (an IP address or "tailscale")`);
 		}
 		const port = optionalNumber(file, "server.port", value.server.port, 0);
 		if (port !== undefined && (!Number.isInteger(port) || port > 65535)) fail(file, `"server.port" must be an integer from 0 to 65535`);
-		config.server = { ...(bind === undefined ? {} : { bind: bind as string[] }), ...(port === undefined ? {} : { port }) };
+		const { tailnetSignIn } = value.server;
+		if (tailnetSignIn !== undefined && typeof tailnetSignIn !== "boolean") fail(file, `"server.tailnetSignIn" must be true or false`);
+		config.server = {
+			...(bind === undefined ? {} : { bind: bind as string[] }),
+			...(port === undefined ? {} : { port }),
+			...(tailnetSignIn === undefined ? {} : { tailnetSignIn }),
+		};
 	}
 	if (value.limits !== undefined) {
 		if (!isRecord(value.limits)) fail(file, `"limits" must be an object`);

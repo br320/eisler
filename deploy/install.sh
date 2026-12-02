@@ -140,6 +140,10 @@ The frontend build failed on this host. On a small machine (Raspberry Pi) build 
 EOF
 	exit 1
 fi
+# The Android app (/eisler.apk) is optional: no SDK → a note; a failed build → a warning, the service still installs.
+if ! "$DEPLOY_DIR/build-apk.sh" --if-sdk; then
+	echo "WARNING: the Android app could not be built (see above); /eisler.apk answers 404 until deploy/build-apk.sh succeeds" >&2
+fi
 
 # ── 3. data directory, token, config ────────────────────────────────────────────────────────────────────────
 step "Data directory, environment file, config"

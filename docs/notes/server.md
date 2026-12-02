@@ -283,3 +283,52 @@ Body `{ stageKey, enabled, reason?, decidedBy? }` (`SetReviewDespiteChecksReques
 `setReviewDespiteChecks` or the stage has not started in this run. `POST /escalation` also takes optional
 `reviewDespiteChecks: boolean` and `decidedBy`: with `action: "retry"` the override is turned on before the retry.
 The only way to set the override; behaviour lives in the harness (see harness notes).
+
+## Tailnet identity sign-in and `/eisler.apk` (added 2026-12-02)
+
+`src/tailnet.ts`, `ServerOptions.tailnetIdentity`, `ServerOptions.androidApk`; tests `test/tailnet.test.ts` (3 tests).
+
+**Rule.** With `authToken` set, a request to `/api/*` or `/eisler.apk` that carries no valid token (query, bearer,
+cookie) is let in when its source address is a Tailscale address (100.64.0.0/10, fd7a:115c:a1e0::/48; `::ffff:`
+mapped IPv4 unwrapped) and `tailnetIdentity.check(address, port)` allows it. Allowed only when Tailscale says the
+device's owner is this host's user (user id and login name both match), the device is not tagged, not shared in
+(`Node.Sharer` set), and the address is not one of this host's own Tailscale addresses. Everything else is 401
+`unauthorized`, with the reason in the message. Loopback and LAN addresses never reach `whois`: the token rule as
+before. Without `authToken` the server is open as before and `tailnetIdentity` is not consulted. The application
+shell (`/`, assets) is still served to anyone who can connect (it holds no data).
+
+```ts
+import { createTailnetIdentity, startServer } from "@eisler/server";
+await startServer({ ..., authToken, tailnetIdentity: createTailnetIdentity(), androidApk: "/repo/android/dist/eisler.apk" });
+// tests: createTailnetIdentity({ self: async () => ({ userId, loginName, addresses }), whois: async (ip) => peer })
+```
+
+**Where the identity comes from** (`localTailscale()`): `GET /localapi/v0/whois?addr=<ip>:<port>` and
+`/localapi/v0/status?peers=false` on `/run/tailscale/tailscaled.sock` (Host header `local-tailscaled.sock`); when the
+socket cannot be used, `tailscale whois --json <ip>` / `tailscale status --json --peers=false`. A 404 / "no match" is
+"unknown device" (refused). Status must be `BackendState: Running`. Timeouts 3 s.
+
+**Cache.** One verdict per address for 60 s (allowed or refused); a failure to ask Tailscale is kept 5 s, so a stopped
+tailscaled is not asked on every request yet recovery is quick. This host's own identity is cached 60 s. Expired
+entries are pruned on write. Consequence: a device removed from the tailnet keeps access for up to 60 s.
+
+**Why this is safe enough.** The server listens only on loopback and the Tailscale address. On the Tailscale
+interface every packet is WireGuard-authenticated per peer key, and Tailscale only accepts from a peer the source
+address assigned to that peer; tailscaled also installs a netfilter rule (`ts-input`) that drops 100.64.0.0/10
+sources arriving on any other interface, so a LAN host cannot spoof a tailnet source (and could not complete a TCP
+handshake blind anyway). The source address therefore names one device, and `whois` names its owner, checked per
+device by Tailscale's own sign-in (here GitHub `br320@github`). The token remained a single shared secret in a link;
+the identity rule removes that link from the phone without opening the server to other users' or shared devices.
+What it does not protect against: anyone who controls one of the owner's signed-in devices (as with the token
+cookie on that device), and this host's own processes are deliberately kept on the token (own address refused).
+Fail closed: Tailscale down, unknown address, odd answer → 401.
+
+**Logging.** `auth: let in <device> (<login>) from <ip> by Tailscale identity` once per device; `auth: refused <ip>:
+<reason>` once per distinct reason (at most 100 kept).
+
+**`GET /eisler.apk`**: `androidApk` streamed with `Content-Type: application/vnd.android.package-archive`,
+`Content-Disposition: attachment; filename="eisler.apk"`, ETag/ranges as every file. Behind the same auth as `/api`
+(token or tailnet identity). No option → 404; option but no file → 404 "has not been built … (deploy/build-apk.sh)".
+
+**Plumbing fact.** `@hono/node-server` calls `fetch(request, { incoming, outgoing })`; the peer is
+`incoming.socket.remoteAddress/remotePort`. `EislerApp.fetch` now passes that `env` through (`NodeEnv` type).

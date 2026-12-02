@@ -83,16 +83,31 @@ env file — no display, no terminal — which is how the server runs KiCad.
   after that the plain address works in that browser.
 - Every `/api` route answers 401 without the token. The application shell (`/`, static JavaScript and CSS, no
   design data) is served without it and shows that the token is needed.
+- **Your own devices need no token** (tailnet sign-in, on by default when `bind` includes `"tailscale"`): a
+  request from a Tailscale address is let in when `tailscale whois` says the device belongs to the same Tailscale
+  user as this host. Other users' devices, tagged devices, devices shared in from another tailnet, and this host's
+  own Tailscale address still need the token; if Tailscale does not answer, the request is refused. Turn it off
+  with `"tailnetSignIn": false` under `server` in `~/eisler-data/eisler.config.json` and `eislerctl restart`.
+  Reasoning: `docs/notes/server.md`, "Tailnet identity sign-in".
 - **Firewall**: nothing to open. `tailscale0` is its own interface and tailnet traffic does not pass the LAN
   rules. If `sudo ufw status` shows an active firewall with a default-deny on `tailscale0`, allow it with
   `sudo ufw allow in on tailscale0 to any port <port> proto tcp`.
 - **Optional HTTPS name** (not required, not the default): `tailscale serve --bg <port>` proxies
   `https://<node>.<tailnet>.ts.net` to `127.0.0.1:<port>` (HTTPS must be enabled for the tailnet). `bind` can
   then be reduced to `["127.0.0.1"]`.
+  Requests through `tailscale serve` arrive from `127.0.0.1`, so they need the token (no tailnet sign-in).
 - **A LAN without Tailscale** (a Pi on a bench): put that interface's address in `server.bind` by hand. The
   token is then the only protection, over plain HTTP. `0.0.0.0` is never written by the installer.
 - Tailscale starting after Eisler is fine: Eisler serves localhost at once and adds the Tailscale address when
   it appears (checked every 15 s).
+
+### Android app
+
+`deploy/build-apk.sh` builds `android/dist/eisler.apk` (about 30 KiB; `install.sh` runs it when the Android SDK is
+present and only warns if it fails). The server offers it at `http://<node>.<tailnet>.ts.net:<port>/eisler.apk`
+and the web UI's menu has "Get the Android app". On the phone: Tailscale on, open that link, allow the install.
+The release key is `android/keystore/` (git-ignored): back it up, since an update signed with another key cannot
+replace the installed app. Details: `android/README.md`.
 
 ### Models
 
