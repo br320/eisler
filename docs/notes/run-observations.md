@@ -212,3 +212,15 @@ Requested by the owner after the second run. Not acted on yet: a candidate chang
     change above.
   - **Neutral presentation:** the package states facts, alternatives and evidence. Conclusions are the reviewer's,
     so the blind/non-blind critic split stays meaningful.
+
+## Revisit agent memory, and measure what each part of the harness is worth (2026-12-06)
+
+The owner pointed to "The bitter lesson for agent memory" (hatchery.build) and Harness² (google-research/harness2).
+They want to revisit how information is stored and made available to agents, and to find a better way to evaluate
+how much each element of the harness helps technically, using capable models to do much of that work. The
+comparison and a three-layer evaluation plan are in `docs/reviews/agent-memory-and-harness-evaluation.md`. In
+short:
+- Eisler compresses for the agent: clipped injections and compaction.
+- Its verbatim record (`run.sqlite`) is not searchable by agents.
+- Re-reading context dominates run 2's cost.
+- Nothing measures whether a check, critic or tool changed an outcome.
